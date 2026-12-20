@@ -106,6 +106,31 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Failed to list hosts:\s*(.+)$/, replace: "列出主机失败：$1" },
 	{ re: /^Failed to add server:\s*(.+)$/, replace: "添加服务器失败：$1" },
 	{ re: /^Failed to connect to\s+"(.+?)":\s*(.+)$/, replace: '连接 "$1" 失败：$2' },
+	{ re: /^Failed to reconnect to\s+"(.+?)"\.\s*Check server status and logs\.?$/, replace: '重新连接 "$1" 失败，请检查服务器状态与日志。' },
+	{ re: /^Failed to reconnect to\s+"(.+?)":\s*(.+)$/, replace: '重新连接 "$1" 失败：$2' },
+	{ re: /^Failed to (clear auth|enable server|disable server|list servers|remove server|reload MCP|reauthorize server):\s*(.+)$/, replace: (_m, op, err) => {
+		const map: Record<string, string> = {
+			"clear auth": "清除授权",
+			"enable server": "启用服务器",
+			"disable server": "禁用服务器",
+			"list servers": "列出服务器",
+			"remove server": "移除服务器",
+			"reload MCP": "重载 MCP",
+			"reauthorize server": "重新授权服务器",
+		};
+		return `${map[op] ?? op}失败：${err}`;
+	} },
+	{ re: /^Server\s+"(.+?)"\s+not found\.?$/, replace: '未找到服务器 "$1"。' },
+	{ re: /^Server\s+"(.+?)"\s+is already (enabled|disabled)\.?$/, replace: (_m, n, st) => `服务器 "${n}" 已处于${st === "enabled" ? "启用" : "禁用"}状态。` },
+	{ re: /^Authentication failed for\s+"(.+?)":\s*(.+)$/, replace: '"$1" 认证失败：$2' },
+	{ re: /^Authentication required for\s+"(.+?)":\s*(.+)$/, replace: '"$1" 需要认证：$2' },
+	{ re: /^OAuth flow failed for\s+"(.+?)":\s*(.+)$/, replace: '"$1" 的 OAuth 流程失败：$2' },
+	{ re: /^Server name required\.\s*Usage:\s*(.+)$/, replace: "需要提供服务器名称。用法：$1" },
+	{ re: /^Unknown option:\s*(.+)$/, replace: "未知选项：$1" },
+	{ re: /^Missing value for\s+(.+?)\.?$/, replace: "缺少参数值：$1" },
+	{ re: /^Invalid --transport value\.\s*Use http or sse\.?$/, replace: "无效的 --transport 值，请使用 http 或 sse。" },
+	{ re: /^Use either --url or -- <command\.\.\.>,\s*not both\.?$/, replace: "请仅使用 --url 或 -- <command...> 之一，不要同时指定。" },
+	{ re: /^--token requires --url \(HTTP\/SSE transport\)\.?$/, replace: "--token 需要配合 --url（HTTP/SSE 传输）使用。" },
 
 	// Composer right-side empty-field placeholder hints (`composer-hints.ts`, `interactive-mode.ts`)
 	{ re: /^to see\s+(\d+)\s+running agents?$/, replace: "查看 $1 个运行中的智能体" },
@@ -617,6 +642,31 @@ const FOOTER_SEGMENT_RE = new RegExp(
 const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/^(\s*※\s*)recap:\s*/i, "$1回顾："],
 	[/\bSession deleted:\s*([^.]+)\.\s*New session:\s*([^\s(]+)\s*\(([^)]+)\)\.?/g, "会话已删除：$1。新会话：$2（$3）。"],
+	[/\bSession deleted:\s*([^.]+)\.\s*New session:\s*([^\s(]+)\s*\(([^)]+)\)\.?/g, "会话已删除：$1。新会话：$2（$3）。"],
+	[/\bshared by (\d+) sessions\b/g, "$1 个会话共享"],
+	[/\brunning, pid (\d+)\b/g, "运行中，pid $1"],
+	[/(●\s*)connected\b/g, "$1已连接"],
+	[/(◌\s*)connecting\b/g, "$1连接中"],
+	[/(○\s*)not connected\b/g, "$1未连接"],
+	[/(◌\s*)inactive\b/g, "$1未启用"],
+	[/(◌\s*)disabled\b/g, "$1已禁用"],
+	[/(◌\s*)skipped:/g, "$1已跳过："],
+	[/(◌\s*)replaced:/g, "$1已替代："],
+	[/\bUser level\b/g, "用户级"],
+	[/\bProject level\b/g, "项目级"],
+	[/\bReplaced by built-ins\b/g, "已被内置工具替代"],
+	[/\bOther platforms\b/g, "其他平台"],
+	[/\bNo resources available on connected servers\./g, "已连接服务器上暂无可用资源。"],
+	[/\bNo prompts available on connected servers\./g, "已连接服务器上暂无可用提示词。"],
+	[/\bNo servers support notifications\./g, "暂无支持通知的服务器。"],
+	[/\binactive \(notifications disabled\)/g, "未激活（通知已禁用）"],
+	[/\bno active subscriptions\b/g, "无活跃订阅"],
+	[/\bsubscribed \((\d+) URIs?\)/g, "已订阅（$1 个 URI）"],
+	[/\bnot supported\b/g, "不支持"],
+	[/\b\(mcp\.notifications setting\)/g, "（mcp.notifications 设置）"],
+	[/\b\(discovered servers\):/g, "（自动发现的服务器）："],
+	[/\b\(o2ctl mcp mount, not saved\):/g, "（o2ctl mcp mount，未保存）："],
+	[/\b\(\/mcp enable <name> connects one anyway\):/g, "（可通过 /mcp enable <name> 强制连接）："],
 	[/\b(\d+)\s+models in catalog:/g, "目录中有 $1 个模型："],
 	[/\b(\d+)\s+matching settings?\b/g, "$1 项匹配设置"],
 	[/\b(\d+)\s+matches\b/g, "$1 处匹配"],
@@ -2148,6 +2198,145 @@ export function postProcessAssistantMetaRow(row: string): string {
 			}
 		}
 
+		return cur;
+	});
+
+	return changed ? out : row;
+}
+
+const MCP_CANVAS_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+	// Live connection animation (`mcpConnectingBlock` & `#waitForServerConnectionWithAnimation`)
+	[/Connecting to "([^"]+)"\.\.\./g, '正在连接 "$1"…'],
+	[/Connected to "([^"]+)", but failed to refresh tools:\s*/g, '已连接至 "$1"，但刷新工具失败：'],
+	[/Connected to "([^"]+)"/g, '已连接至 "$1"'],
+	[/"([^"]+)" is still connecting\.\.\./g, '"$1" 仍在连接中…'],
+	[/Connection check complete for "([^"]+)"/g, '"$1" 连接检查完成'],
+	[/Could not connect to "([^"]+)" yet/g, '暂时无法连接到 "$1"'],
+	[/Failed to connect to "([^"]+)":/g, '连接 "$1" 失败：'],
+
+	// `/mcp add` wizard complete / cancel
+	[/\+\s*Added server "([^"]+)" to (\S+) config/g, '+ 已将服务器 "$1" 添加至 $2 配置'],
+	[/-\s*Removed server "([^"]+)" from (\S+) config/g, '- 已从 $2 配置移除服务器 "$1"'],
+	[/Successfully connected to server/g, "已成功连接至服务器"],
+	[/Successfully connected to "([^"]+)"/g, '已成功连接至 "$1"'],
+	[/Server is connecting in background\.\.\./g, "服务器正在后台连接中…"],
+	[/Server added but not yet connected/g, "服务器已添加，但尚未连接"],
+	[/Server creation cancelled\./g, "已取消创建服务器。"],
+	[/Tip: Press (.+?) or (.+?) anytime to cancel/g, "提示：随时按 $1 或 $2 取消"],
+	[/in a few seconds\./g, "（几秒后）。"],
+	[/to test the connection\./g, "以测试连接。"],
+	[/to see all configured servers\./g, "查看所有已配置的服务器。"],
+
+	// `/mcp test` hint block & output
+	[/Testing connection to "([^"]+)"\.\.\. \((.+?) to cancel\)/g, '正在测试 "$1" 连接…（按 $2 取消）'],
+	[/Testing connection to "([^"]+)"\.\.\./g, '正在测试 "$1" 连接…'],
+	[/Tested connection to "([^"]+)"\./g, '已完成 "$1" 连接测试。'],
+	[/Cancelled connection test for "([^"]+)"\./g, '已取消 "$1" 连接测试。'],
+	[/Connection test for "([^"]+)" failed\./g, '"$1" 连接测试失败。'],
+	[/^(\s*)Available tools:\s*$/gm, "$1可用工具："],
+	[/^(\s*)Server:\s+/gm, "$1服务器："],
+	[/^(\s*)Tools:\s+(\d+)/gm, "$1工具数：$2"],
+
+	// `/mcp enable` / `disable` / `reauth` / `unauth` / `reload` / `reconnect`
+	[/Server "([^"]+)" is already enabled\./g, '服务器 "$1" 已处于启用状态。'],
+	[/Server "([^"]+)" is already disabled\./g, '服务器 "$1" 已处于禁用状态。'],
+	[/Enabled "([^"]+)" \(([^)]+) config\)/g, '已启用 "$1"（$2 配置）'],
+	[/Enabled "([^"]+)"/g, '已启用 "$1"'],
+	[/Disabled "([^"]+)" \(([^)]+) config\)/g, '已禁用 "$1"（$2 配置）'],
+	[/Disabled "([^"]+)"/g, '已禁用 "$1"'],
+	[/No stored OAuth auth to remove for "([^"]+)"\./g, '"$1" 没有可移除的已保存 OAuth 授权。'],
+	[/Cleared auth for "([^"]+)" \(([^)]+) config\)/g, '已清除 "$1" 的授权（$2 配置）'],
+	[/Reauthorizing "([^"]+)"\.\.\./g, '正在重新授权 "$1"…'],
+	[/Reauthorized "([^"]+)" \(([^)]+) config\)/g, '已重新授权 "$1"（$2 配置）'],
+	[/Reloading MCP servers and runtime tools\.\.\./g, "正在重载 MCP 服务器与运行时工具…"],
+	[/MCP reload complete/g, "MCP 重载完成"],
+	[/^(\s*)Connected servers:\s+(\d+)/gm, "$1已连接服务器：$2"],
+	[/^(\s*)Connecting servers:\s+(\d+)/gm, "$1连接中服务器：$2"],
+	[/Reconnecting to "([^"]+)"\.\.\./g, '正在重新连接 "$1"…'],
+	[/Reconnected to "([^"]+)"/g, '已重新连接至 "$1"'],
+	[/Some servers failed to connect:/g, "部分服务器连接失败："],
+
+	// OAuth flow (`mcpOAuthBlock` & `mcpNoteBlock`)
+	[/OAuth Authorization Required/g, "需要 OAuth 授权"],
+	[/Preparing browser authorization\.\.\./g, "正在准备浏览器授权…"],
+	[/Waiting for authorization\.\.\. \(Press (.+?) to cancel, 5 minute timeout\)/g, "等待授权中…（按 $1 取消，5 分钟超时）"],
+	[/Headless\? Paste the redirect URL or code with \/login <value>\./g, "无头环境？请使用 /login <value> 粘贴回调 URL 或授权码。"],
+	[/→ Attempting to open browser\.\.\./g, "→ 正在尝试打开浏览器…"],
+	[/Alternative if browser did not open:/g, "如果浏览器未自动打开，请手动访问："],
+	[/✓ Authorization completed in browser\./g, "✓ 已在浏览器中完成授权。"],
+
+	// Tips & split `Status:` / `Run ` runs
+	[/Tip: Check that the command or URL is correct\./g, "提示：请检查命令或 URL 是否正确。"],
+	[/Tip: Check file\/command permissions\./g, "提示：请检查文件/命令权限。"],
+	[/Tip: Check that the server is running and the URL\/port is correct\./g, "提示：请确认服务器正在运行且 URL/端口正确。"],
+	[/Tip: The server may be slow or unresponsive\. Try increasing the timeout\./g, "提示：服务器响应较慢或无响应，可尝试增大超时时间。"],
+	[/Tip: Check your authentication credentials\./g, "提示：请检查你的认证凭据。"],
+	[/Tip: Check file permissions for the config directory\./g, "提示：请检查配置目录的文件权限。"],
+	[/Tip: Insufficient disk space\./g, "提示：磁盘空间不足。"],
+	[/Tip: Run \/mcp list to see available servers\./g, "提示：运行 /mcp list 查看可用服务器。"],
+	[/Tip: Use \/mcp list to see existing servers\./g, "提示：使用 /mcp list 查看现有服务器。"],
+];
+
+const MCP_CANVAS_FAST_RE =
+	/(?:Connecting to "|Connected to "|still connecting|Connection check complete|Could not connect to "|Failed to connect to "|Added server "|Removed server "|Successfully connected|Server is connecting|Server added|Server creation cancelled|Testing connection to "|Tested connection to "|Cancelled connection test|Connection test for "|Available tools:|^\s*Tools:\s+\d+|Server "|Enabled "|Disabled "|No stored OAuth auth|Cleared auth for "|Reauthorizing "|Reauthorized "|Reloading MCP|MCP reload complete|Connected servers:|Connecting servers:|Reconnecting to "|Reconnected to "|Some servers failed to connect|OAuth Authorization Required|Preparing browser authorization|Waiting for authorization|Headless\? Paste|Attempting to open browser|Alternative if browser|Authorization completed in browser|Tip: (?:Check|The server|Insufficient|Run \/mcp|Use \/mcp|Press )|\/mcp (?:list|test)|Status:)/;
+
+const MCP_STATUS_WORD_MAP: Readonly<Record<string, string>> = {
+	Connected: "已连接",
+	Connecting: "连接中",
+	"Not connected yet": "尚未连接",
+	connected: "已连接",
+	connecting: "连接中",
+	"not connected": "未连接",
+};
+
+/**
+ * Surgical ANSI-safe post-processor for bare `<canvas>` (`AnsiText`) nodes emitted by `/mcp`
+ * action commands (`ruledTextView`, `mcpNoteBlock`, `mcpOAuthBlock`, `mcpConnectingBlock`,
+ * `mcpTestHintBlock`). Zero overhead and zero false positives on unrelated canvases.
+ */
+export function postProcessMcpCanvasRow(row: string): string {
+	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
+	const plain = row.replace(ANSI_RE, "");
+	if (!MCP_CANVAS_FAST_RE.test(plain)) return row;
+
+	const hasMcpCmd = plain.includes("/mcp ");
+	const hasStatusPrefix = /\bStatus:\s*/.test(plain);
+	let changed = false;
+
+	const out = row.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
+		if (ansi !== undefined) return ansi;
+		if (!text) return match;
+		let cur = text;
+
+		for (const [re, rep] of MCP_CANVAS_RULES) {
+			if (re.test(cur)) {
+				cur = cur.replace(re, rep);
+				changed = true;
+			}
+			re.lastIndex = 0;
+		}
+		if (hasMcpCmd && /^(\s*)Run\s+$/.test(cur)) {
+			cur = cur.replace(/^(\s*)Run(\s+)$/, "$1运行$2");
+			changed = true;
+		}
+		if (hasStatusPrefix) {
+			if (/^(\s*)Status:\s*$/.test(cur)) {
+				cur = cur.replace(/^(\s*)Status:\s*$/, "$1状态：");
+				changed = true;
+			} else if (/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*)$/.test(cur)) {
+				cur = cur.replace(
+					/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*)$/,
+					(_m, pre: string, st: string, post: string) => `${pre}状态：${MCP_STATUS_WORD_MAP[st] ?? st}${post}`,
+				);
+				changed = true;
+			} else {
+				const trimmed = cur.trim();
+				if (trimmed in MCP_STATUS_WORD_MAP) {
+					cur = cur.replace(trimmed, MCP_STATUS_WORD_MAP[trimmed]!);
+					changed = true;
+				}
+			}
+		}
 		return cur;
 	});
 

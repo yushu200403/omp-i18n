@@ -34,5 +34,13 @@
   "Memory Diagnostics": "记忆诊断",
   "Memory payload is empty.": "记忆载荷为空。",
   "Keyboard Shortcuts": "快捷键",
-  "Mental models are disabled (hindsight.mentalModelsEnabled = false).": "心智模型已禁用（hindsight.mentalModelsEnabled = false）。"
+  "Mental models are disabled (hindsight.mentalModelsEnabled = false).": "心智模型已禁用（hindsight.mentalModelsEnabled = false）。",
+  "MCP Resources": "MCP 资源",
+  "MCP Prompts": "MCP 提示词",
+  "MCP Notifications": "MCP 通知",
+  "No resources available on connected servers.": "已连接服务器上暂无可用资源。",
+  "No prompts available on connected servers.": "已连接服务器上暂无可用提示词。",
+  "No servers support notifications.": "暂无支持通知的服务器。",
+  "Reloading MCP servers and runtime tools...": "正在重载 MCP 服务器与运行时工具…",
+  "MCP reload complete": "MCP 重载完成"
 }

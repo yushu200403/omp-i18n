@@ -14,6 +14,7 @@ import {
 	isEnabled,
 	postProcessAssistantMetaRow,
 	postProcessChromeRow,
+	postProcessMcpCanvasRow,
 	postProcessToolRow,
 	translateErrorText,
 	translateGlobal,
@@ -644,6 +645,20 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 			const nextRows = block.rows.map(r => {
 				if (typeof r !== "string") return r;
 				const t = postProcessChromeRow(r, cx.width, role);
+				if (t !== r) changed = true;
+				return t;
+			});
+			if (changed) {
+				return { ...block, rows: nextRows };
+			}
+		}
+
+		// Bare `AnsiText` `<canvas>` nodes emitted by `/mcp` action commands (strictly fast-gated)
+		if (kind === "canvas" && !role && block && Array.isArray(block.rows) && block.rows.length > 0) {
+			let changed = false;
+			const nextRows = block.rows.map(r => {
+				if (typeof r !== "string") return r;
+				const t = postProcessMcpCanvasRow(r);
 				if (t !== r) changed = true;
 				return t;
 			});

@@ -12,6 +12,7 @@
  */
 import {
 	isEnabled,
+	postProcessAssistantMetaRow,
 	postProcessChromeRow,
 	postProcessToolRow,
 	translateErrorText,
@@ -554,6 +555,22 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 		}
 
 		const role = fixedRole ?? hostPaint.roleOf(node);
+		// For `omp.assistant` / `omp.assistant.rewound`, NEVER mutate reply props/prose;
+		// only post-process the exact metadata rows above/below replies (`tok this turn`, `Thinking`, `request`, `recovered`, `Error:`, markers).
+		if (role === "omp.assistant" || role?.startsWith("omp.assistant.")) {
+			const block = orig(node, cx);
+			if (block && Array.isArray(block.rows) && block.rows.length > 0) {
+				let changed = false;
+				const nextRows = block.rows.map(r => {
+					if (typeof r !== "string") return r;
+					const t = postProcessAssistantMetaRow(r);
+					if (t !== r) changed = true;
+					return t;
+				});
+				if (changed) return { ...block, rows: nextRows };
+			}
+			return block;
+		}
 		if (SKIP_KINDS.has(kind) || isSkippedRole(role)) {
 			return orig(node, cx);
 		}

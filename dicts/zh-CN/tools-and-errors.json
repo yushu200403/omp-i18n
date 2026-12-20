@@ -221,5 +221,14 @@
   "Context length exceeded": "超出上下文窗口上限",
   "Connection refused": "连接被拒绝",
   "Connection reset": "连接被重置",
-  "to retry": "重试"
+  "to retry": "重试",
+  "Agent Hub": "子代理中心",
+  "No agents in this session": "当前会话暂无子代理",
+  "No agents in this session. Finished, parked and killed subagents stay with the session that created them.": "当前会话暂无子代理。已完成、已挂起和已终止的子代理仍归属于创建它们的会话。",
+  "Finished, parked, and killed subagents remain with the session that created them.": "已完成、已挂起和已终止的子代理仍归属于创建它们的会话。",
+  "Resume that session with omp-dev --continue, or spawn a task here.": "可使用 omp --continue 恢复该会话，或在此处派发新任务。",
+  "Loading saved agents…": "正在加载已保存的子代理…",
+  "Select an agent to inspect": "选择子代理以查看详情",
+  "No matching activity": "没有匹配的活动",
+  "No agent activity recorded yet": "暂无子代理活动记录"
 }

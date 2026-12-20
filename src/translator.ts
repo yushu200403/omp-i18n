@@ -388,15 +388,24 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	[" · thinking ", " · 思考 "],
 	["--models scope", "--models 范围"],
 	// Agent Hub / Copy / Link Browser / Jobs / Extensions / Usage / PTY / Pause / Tree
-	["Shared workspace · per-agent LoC not attributable", "共享工作区 · 无法按智能体统计改动行数"],
+	["Shared workspace · per-agent LoC not attributable", "共享工作区 · 无法按子代理统计改动行数"],
 	["Read-only · 0 LoC", "只读 · 0 行改动"],
-	["Select an agent to inspect", "选择智能体以查看详情"],
+	["Select an agent to inspect", "选择子代理以查看详情"],
 	["No response or tool activity yet", "暂无回复或工具活动"],
-	["1 Agents", "1 智能体"],
+	["No agents in this session. Finished, parked and killed subagents stay with the session that created them.", "当前会话暂无子代理。已完成、已挂起和已终止的子代理仍归属于创建它们的会话。"],
+	["Finished, parked, and killed subagents remain with the session that created them.", "已完成、已挂起和已终止的子代理仍归属于创建它们的会话。"],
+	["Resume that session with omp-dev --continue, or spawn a task here.", "可使用 omp --continue 恢复该会话，或在此处派发新任务。"],
+	["No agents in this session", "当前会话暂无子代理"],
+	["Loading saved agents…", "正在加载已保存的子代理…"],
+	["No matching activity", "没有匹配的活动"],
+	["No agent activity recorded yet", "暂无子代理活动记录"],
+	["1 Agents", "1 子代理"],
 	["2 Activity", "2 活动"],
 	["By parent", "按父级"],
 	["Recent activity", "最近活动"],
 	["fallback →", "回退 →"],
+	["agent time —", "子代理耗时 —"],
+	["Usage —", "用量 —"],
 	["usage —", "用量 —"],
 	["search: ", "搜索："],
 	["Select an extension", "选择扩展"],
@@ -409,7 +418,7 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["input forwarded to PTY", "输入已转发至 PTY"],
 	["Background jobs", "后台任务"],
 	["Extension links", "扩展链接"],
-	["Agent Hub", "智能体中心"],
+	["Agent Hub", "子代理中心"],
 	["Usage · Details", "用量 · 详情"],
 	["no limits", "无限制"],
 	["syncing…", "同步中…"],
@@ -1211,7 +1220,7 @@ export function translateTipValue(val: unknown): unknown {
 
 /** `omp.hub` (Alt+A / double-tap left) colon-delimited key hints & status labels. */
 const HUB_COLON_HINTS: ReadonlyArray<readonly [RegExp, string]> = [
-	[/:agents\b/g, ":智能体"],
+	[/:agents\b/g, ":子代理"],
 	[/:activity\b/g, ":活动"],
 	[/:select\b/g, ":选择"],
 	[/:roster\b/g, ":花名册"],
@@ -1238,13 +1247,46 @@ const HUB_EXACT_MAP: Readonly<Record<string, string>> = {
 	Task: "任务",
 	Current: "当前",
 	Usage: "用量",
+	usage: "用量",
 	Lineage: "层级",
 	Changes: "变更",
+	following: "跟随中",
+	paused: "已暂停",
 	running: "运行中",
 	idle: "空闲",
 	parked: "挂起",
 	aborted: "已中止",
 	"read-only": "只读",
+	"just now": "刚刚",
+};
+
+/** Model Hub / Browser top `Kind:` and `Roles:` segment-track tab labels. */
+const MODEL_KIND_TAB_MAP: Readonly<Record<string, string>> = {
+	all: "全部",
+	All: "全部",
+	chat: "对话",
+	Chat: "对话",
+	tiny: "微型",
+	Tiny: "微型",
+	image: "图像",
+	Image: "图像",
+	tts: "语音合成",
+	TTS: "语音合成",
+	stt: "语音识别",
+	STT: "语音识别",
+	search: "搜索",
+	Search: "搜索",
+	judge: "评审",
+	Judge: "评审",
+	embedding: "嵌入向量",
+	Embedding: "嵌入向量",
+	rerank: "重排",
+	Rerank: "重排",
+	video: "视频",
+	Video: "视频",
+	kind: "专用",
+	kinds: "专用",
+	Kinds: "专用",
 };
 
 /**
@@ -1257,6 +1299,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 	const isModelScreen =
 		role === "omp.model-hub" || role === "omp.model-picker" || role === "omp.model-browser";
 	const isHubScreen = role === "omp.hub" || role === "omp.agents" || role === "omp.agent-hub";
+	const plainRow = row.replace(ANSI_RE, "");
+	const isModelKindRow =
+		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
 
 	let changed = false;
 	const out = row.replace(
@@ -1268,6 +1313,14 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 
 			// 0. Model Hub / Model Browser uppercase & lowercase role tags/chips & thinking-level labels
 			if (isModelScreen) {
+				// Top `Kind:` / `Roles:` segment-track tabs (`all`, `chat`, `tiny`, `image`, `tts`, `stt`, `search`, `judge`, `embedding`, `rerank`, `video`, `kinds`)
+				if (isModelKindRow) {
+					const km = cur.match(/^(\s*)(all|All|chat|Chat|tiny|Tiny|image|Image|tts|TTS|stt|STT|search|Search|judge|Judge|embedding|Embedding|rerank|Rerank|video|Video|kind|kinds|Kinds)(\s*)$/);
+					if (km && MODEL_KIND_TAB_MAP[km[2]!]) {
+						changed = true;
+						return `${km[1]}${MODEL_KIND_TAB_MAP[km[2]!]}${km[3]}`;
+					}
+				}
 				// Whole-run exact tag (uppercase padded in Roles table, or lowercase chip after status glyph)
 				const tagMatch = cur.match(
 					/^(\s*(?:[^\w\s/-]+\s+)?)(DEFAULT|SMOL|SLOW|VISION|PLAN|COMMIT|TINY|MEMORY|TASK|ADVISOR|WIDGET|IMAGE|WEB|SPEECH|DICTATION|JUDGE|default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge|current)(\s*)$/,
@@ -1360,6 +1413,31 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				if (/\b(\d+)\s+tools\b/.test(cur)) {
 					cur = cur.replace(/\b(\d+)\s+tools\b/g, "$1 工具");
 					changed = true;
+				}
+				// Agent Hub usage / metrics / counts / relative age
+				const hubRules: ReadonlyArray<readonly [RegExp, string]> = [
+					[/\b(\d+)\/(\d+)\s+measured\b/g, "$1/$2 已统计"],
+					[/\b(\d+)\/(\d+)\s+timed\b/g, "$1/$2 已计时"],
+					[/\bagent time\s*—/g, "子代理耗时 —"],
+					[/\bagent time\b/g, "子代理耗时"],
+					[/\b(\d[\d,]*)\s+req\b/g, "$1 请求"],
+					[/\b(\d[\d,]*)\s+tok\b/g, "$1 Token"],
+					[/\busage(?=\s*(?:·|—|$))/g, "用量"],
+					[/\bjust now\b/g, "刚刚"],
+					[/\bfollowing\b/g, "跟随中"],
+					[/\bpaused\b/g, "已暂停"],
+					[/\b(\d+[smhd])\s+ago\b/g, "$1 前"],
+					[/\bactive\s+(?=\d|—)/g, "活跃 "],
+					[/\b(\d+)\s+children\b/g, "$1 个子代理"],
+					[/\bSpawned by\s+/g, "由谁创建："],
+					[/\bRegistered\s+/g, "注册于 "],
+				];
+				for (const [re, rep] of hubRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep);
+						changed = true;
+					}
+					re.lastIndex = 0;
 				}
 			}
 			// 1. Exact whole-run dictionary lookup (handles hardcoded English labels/sentences inside chrome painters!)
@@ -1907,4 +1985,154 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 
 	if (!changed) return row;
 	return realignRowBorders(row, out, targetWidth);
+}
+
+/**
+ * Surgical ANSI-safe post-processor strictly for metadata annotations above/below
+ * `omp.assistant` / `omp.assistant.rewound` replies (NEVER touches Markdown prose or code!):
+ *   - `omp.turn.usage`: `◷ 1.2k tok · 3.4s this turn`
+ *   - `pulseRow`: `✻ Thinking · 120 · 42.3 toks/s`
+ *   - `omp.assistant.request`: `⠋ attempt 1 · waiting · retry 1/3 · waited 2s · ping 1s ago · sent 4s ago`
+ *   - `omp.assistant.recovered`: `↻ Recovered after 2 retries`
+ *   - `omp.error`: `Error: ...`, `… +N more lines (Ctrl+O to expand)`
+ *   - `omp.marker.*`: `Served ... · requested ... · via ...`, `Cache miss · N tokens`
+ *   - `omp.assistant.abort`: `Request failed`, `Aborted`, `Operation aborted`
+ */
+export function postProcessAssistantMetaRow(row: string): string {
+	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
+	const plain = row.replace(ANSI_RE, "");
+
+	const isTurnUsage = /\bthis turn\b|\btok(?:s)?\s+this turn\b/.test(plain);
+	const isPulse = /^\s*[✻✼❉❊✺✹✸✶]\s+Thinking\b/.test(plain);
+	const isRequestLine =
+		/\battempt\s+\d+\s*·|\bretry\s+\d+(?:\/\d+)?\b|\bwaited\s+\d|\bping\s+\d|\bsent\s+\d|\bresponse headers\b|\btook\s+\d/.test(plain);
+	const isRecovered = /^\s*↻\s*Recovered after\s+\d+\s+(?:retry|retries)\b/.test(plain);
+	const isErrorLine =
+		/^\s*(?:[^\w\s]+\s+)?Error:\s*/.test(plain) ||
+		/^\s*…\s*\+\d+\s+more lines?\s*\([^)]+to expand\)/.test(plain);
+	const isMarkerLine =
+		/\bServed\s+\S+\s*·\s*requested\s+\S+\s*·\s*via\s+/.test(plain) ||
+		/\bCache miss\s*·\s*[\d,.kKmM]+\s+tokens?\b/.test(plain);
+	const isAbortLine = /^\s*(?:Request failed|Aborted|Operation aborted|Cancelled|Canceled)\s*$/.test(plain);
+
+	if (!isTurnUsage && !isPulse && !isRequestLine && !isRecovered && !isErrorLine && !isMarkerLine && !isAbortLine) {
+		return row;
+	}
+
+	let changed = false;
+	const out = row.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
+		if (ansi !== undefined) return ansi;
+		if (!text) return match;
+		let cur = text;
+
+		if (isTurnUsage) {
+			const rules: ReadonlyArray<readonly [RegExp, string]> = [
+				[/\bthis turn\b/g, "本轮"],
+				[/\btoks\/s\b/g, "Token/s"],
+				[/\btok\/s\b/g, "Token/s"],
+				[/\btokens\b/g, "Token"],
+				[/\btok\b/g, "Token"],
+				[/\breads\b/g, "读取"],
+				[/\bwrites\b/g, "写入"],
+			];
+			for (const [re, rep] of rules) {
+				if (re.test(cur)) {
+					cur = cur.replace(re, rep);
+					changed = true;
+				}
+				re.lastIndex = 0;
+			}
+		}
+
+		if (isPulse) {
+			if (/\bThinking\b/.test(cur)) {
+				cur = cur.replace(/\bThinking\b/, "思考中");
+				changed = true;
+			}
+			if (/\btoks\/s\b/.test(cur)) {
+				cur = cur.replace(/\btoks\/s\b/g, "Token/s");
+				changed = true;
+			}
+		}
+
+		if (isRequestLine) {
+			const rules: ReadonlyArray<readonly [RegExp, string]> = [
+				[/\battempt\s+(\d+)\s*·/g, "第 $1 次尝试 ·"],
+				[/\bretry\s+(\d+)\/(\d+)\b/g, "重试 $1/$2"],
+				[/\bretry\s+(\d+)\b/g, "重试 $1"],
+				[/\bwaited\s+(\S+)/g, "已等待 $1"],
+				[/\btook\s+(\S+)/g, "耗时 $1"],
+				[/\bping\s+(\S+)\s+ago\b/g, "距上次心跳 $1 前"],
+				[/\bsent\s+(\S+)\s+ago\b/g, "发送于 $1 前"],
+				[/\bresponse headers\b/g, "响应头"],
+				[/\breceiving\b/g, "接收中"],
+				[/\brestarting\b/g, "重启中"],
+				[/\bwaiting\b/g, "等待中"],
+				[/\bsilent\b/g, "静默"],
+				[/\bended\b/g, "已结束"],
+			];
+			for (const [re, rep] of rules) {
+				if (re.test(cur)) {
+					cur = cur.replace(re, rep);
+					changed = true;
+				}
+				re.lastIndex = 0;
+			}
+		}
+
+		if (isRecovered) {
+			const m = cur.match(/↻\s*Recovered after\s+(\d+)\s+(?:retry|retries)\b/);
+			if (m) {
+				cur = cur.replace(m[0], `↻ 重试 ${m[1]} 次后已恢复`);
+				changed = true;
+			}
+		}
+
+		if (isErrorLine) {
+			if (/\bError:\s*/.test(cur)) {
+				const errBody = cur.replace(/^(\s*)Error:\s*/, "");
+				const lead = cur.match(/^(\s*)/)?.[1] ?? "";
+				cur = `${lead}错误：${translateErrorText(errBody)}`;
+				changed = true;
+			}
+			const moreM = cur.match(/…\s*\+(\d+)\s+more lines?\s*\((.+?)\s+to expand\)/);
+			if (moreM) {
+				cur = cur.replace(moreM[0], `… 还有 ${moreM[1]} 行（${moreM[2]} 展开）`);
+				changed = true;
+			}
+		}
+
+		if (isMarkerLine) {
+			const rules: ReadonlyArray<readonly [RegExp, string]> = [
+				[/\bServed\s+(\S+)\s*·\s*requested\s+(\S+)\s*·\s*via\s+(\S+)/g, "实际服务 $1 · 请求 $2 · 经由 $3"],
+				[/\bCache miss\s*·\s*([\d,.kKmM]+)\s+tokens?\b/g, "缓存未命中 · $1 Token"],
+			];
+			for (const [re, rep] of rules) {
+				if (re.test(cur)) {
+					cur = cur.replace(re, rep);
+					changed = true;
+				}
+				re.lastIndex = 0;
+			}
+		}
+
+		if (isAbortLine) {
+			const map: Readonly<Record<string, string>> = {
+				"Request failed": "请求失败",
+				Aborted: "已中止",
+				"Operation aborted": "操作已中止",
+				Cancelled: "已取消",
+				Canceled: "已取消",
+			};
+			const t = cur.trim();
+			if (t in map) {
+				cur = cur.replace(t, map[t]!);
+				changed = true;
+			}
+		}
+
+		return cur;
+	});
+
+	return changed ? out : row;
 }

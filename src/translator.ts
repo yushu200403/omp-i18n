@@ -190,6 +190,12 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Invalid --port value\.\s*Must be an integer between 1 and 65535\.?$/, replace: "无效的 --port 值，必须是 1 到 65535 之间的整数。" },
 	{ re: /^Usage:\s*\/(memory|ssh|mcp)\s+(.+)$/, replace: "用法：/$1 $2" },
 	{ re: /^mm (list|show|history|refresh|seed|reload|delete) failed:\s*(.+)$/, replace: "mm $1 失败：$2" },
+	// Autoresearch notifications & git warnings (`autoresearch/index.ts`, `autoresearch/git.ts`)
+	{ re: /^Reset worktree to baseline\s+([^\s.]+)\.?$/, replace: "已将工作树重置至基线 $1。" },
+	{ re: /^Failed to reset worktree to baseline:\s*(.+)$/, replace: "重置工作树至基线失败：$1" },
+	{ re: /^Unable to inspect git status before starting autoresearch:\s*(.+)$/, replace: "启动自动研究前无法检查 Git 状态：$1" },
+	{ re: /^Failed to create autoresearch branch\s+(\S+):\s*(.+)$/, replace: "创建自动研究分支 $1 失败：$2" },
+	{ re: /^Worktree is dirty\s*\((.+?)\)\.\s*Commit or stash these changes before starting autoresearch\s*—\s*a fresh autoresearch\/\* branch needs a clean baseline\.?$/, replace: "工作树存在未提交修改（$1）。启动自动研究前请先提交或暂存 — 新的 autoresearch/* 分支需要干净基线。" },
 	{ re: /^Mental Models\s+—\s+(.+)$/, replace: "心智模型 — $1" },
 	{ re: /^History\s+—\s+(.+)$/, replace: "历史记录 — $1" },
 	{ re: /^Mental model not found:\s*(.+)$/, replace: "未找到心智模型：$1" },
@@ -1373,6 +1379,11 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		role === "omp.model-hub" || role === "omp.model-picker" || role === "omp.model-browser";
 	const isHubScreen = role === "omp.hub" || role === "omp.agents" || role === "omp.agent-hub";
 	const isReportScreen = role === "omp.report" || role?.startsWith("omp.report.");
+	const isAutoresearchScreen =
+		role === "omp.widget.autoresearch" ||
+		role === "omp.app.autoresearch" ||
+		role === "omp.autoresearch" ||
+		role?.startsWith("omp.autoresearch.");
 	const plainRow = row.replace(ANSI_RE, "");
 	const isModelKindRow =
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
@@ -1574,6 +1585,101 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\b(\d[\d,]*)\s+in\s*\/\s*(\d[\d,]*)\s+out\b/g, "$1 输入 / $2 输出"],
 				];
 				for (const [re, rep] of rRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
+			}
+			// 0d. Autoresearch widget & sheet (`omp.widget.autoresearch`, `omp.app.autoresearch`, `omp.autoresearch.*`)
+			if (isAutoresearchScreen) {
+				const arExact: Readonly<Record<string, string>> = {
+					"autoresearch": "自动研究",
+					"running...": "运行中…",
+					"pass": "通过",
+					"fail": "失败",
+					"passed": "通过",
+					"failed": "失败",
+					"mode on": "已开启",
+					"mode off": "已关闭",
+					"baseline pending": "待建立基线",
+					"segment complete": "本阶段已完成",
+					"run the baseline": "运行基线实验",
+					"log_experiment required": "需调用 log_experiment 记录",
+					"no kept runs yet": "暂无保留的运行",
+					"No experiments logged yet.": "尚未记录任何实验。",
+					"Current segment: 0 runs": "当前阶段：0 次运行",
+					"Baseline: pending": "基线：待定",
+					"Next action: finish log_experiment before starting another run.": "下一步：先调用 log_experiment 记录结果，再开始下一次运行。",
+					"Next action: run and log the baseline experiment.": "下一步：运行并记录基线实验。",
+					"Mode: off": "模式：已关闭",
+					"Mode: mode on": "模式：已开启",
+					"Mode: baseline pending": "模式：待建立基线",
+					"Mode: segment complete": "模式：本阶段已完成",
+					"keep": "保留",
+					"discard": "丢弃",
+					"crash": "崩溃",
+					"checks_failed": "校验失败",
+					"commit": "提交",
+					"status": "状态",
+					"description": "说明",
+				};
+				const arLead = cur.match(/^(\s*(?:\|\s*)?)/)?.[1] ?? "";
+				const arTrail = cur.match(/(\s*)$/)?.[1] ?? "";
+				const arCore = cur.slice(arLead.length, cur.length - arTrail.length);
+				if (arCore in arExact) {
+					changed = true;
+					const zh = arExact[arCore]!;
+					// Preserve table cell width for fixed-column headers & status cells (`commit`/`status`/`keep`/etc.)
+					if (arCore === "commit" || arCore === "status" || arCore === "keep" || arCore === "discard" || arCore === "crash" || arCore === "checks_failed") {
+						const delta = hostWidth.visibleWidth(arCore) - hostWidth.visibleWidth(zh);
+						if (delta > 0) return arLead + zh + arTrail + hostWidth.spaces(delta);
+						if (delta < 0 && arTrail.length >= -delta) return arLead + zh + arTrail.slice(0, arTrail.length + delta);
+					}
+					return arLead + zh + arTrail;
+				}
+				const arRules: ReadonlyArray<readonly [RegExp, string]> = [
+					[/\bautoresearch:\s*/g, "自动研究："],
+					[/\bautoresearch\b(?=\s|$)/g, "自动研究"],
+					[/\bcollapse\b/g, "折叠"],
+					[/\bexpand\b/g, "展开"],
+					[/\boverlay\b/g, "全屏"],
+					[/\bpending run #(\d+)\b/gi, "待记录运行 #$1"],
+					[/\bPending run:\s*#(\d+)/g, "待记录运行：#$1"],
+					[/\bResult:\s*passed\b/g, "结果：通过"],
+					[/\bResult:\s*failed\b/g, "结果：失败"],
+					[/\bCurrent segment:\s*(\d+)\s+runs\s+(\d+)\s+kept\s+(\d+)\s+discarded\s+(\d+)\s+crashed\s+(\d+)\s+checks_failed/g, "当前阶段：$1 次运行  $2 保留  $3 丢弃  $4 崩溃  $5 校验失败"],
+					[/\bCurrent segment:\s*(\d+)\s+runs\b/g, "当前阶段：$1 次运行"],
+					[/\bArchived from earlier segments:\s*(\d+)\s+runs\b/g, "早期阶段归档：$1 次运行"],
+					[/\bBaseline:\s*pending\b/g, "基线：待定"],
+					[/\bBaseline:\s*/g, "基线："],
+					[/\bBest:\s*/g, "最佳："],
+					[/\bSecondary:\s*/g, "次要指标："],
+					[/\bMode:\s*(mode on|mode off|baseline pending|segment complete|off)\b/g, (_m, st: string) => {
+						const m: Record<string, string> = { "mode on": "已开启", "mode off": "已关闭", off: "已关闭", "baseline pending": "待建立基线", "segment complete": "本阶段已完成" };
+						return `模式：${m[st] ?? st}`;
+					}],
+					[/\b(mode on|mode off|baseline pending|segment complete)\b/g, (_m, st: string) => {
+						const m: Record<string, string> = { "mode on": "已开启", "mode off": "已关闭", "baseline pending": "待建立基线", "segment complete": "本阶段已完成" };
+						return m[st] ?? st;
+					}],
+					[/\blog_experiment required\b/g, "需调用 log_experiment 记录"],
+					[/\brun the baseline\b/g, "运行基线实验"],
+					[/\bno kept runs yet\b/g, "暂无保留的运行"],
+					[/\.\.\.\s*(\d+)\s+earlier runs hidden\s*\.\.\./g, "… 已隐藏更早的 $1 次运行 …"],
+					[/\b(\d+)\s+runs\b/g, "$1 次运行"],
+					[/\b(\d+)\s+kept\b/g, "$1 保留"],
+					[/\+(\d+)\s+archived\b/g, "+$1 归档"],
+					[/\b(\d+)\s+crash\b/g, "$1 崩溃"],
+					[/\b(\d+)\s+checks_failed\b/g, "$1 校验失败"],
+					[/\bbest\s+(?=\d|-)/g, "最佳 "],
+					[/\bbaseline\s+(?=\d|-)/g, "基线 "],
+					[/\bconf\s+(?=\d)/g, "置信度 "],
+					[/\brunning\s+(?=\d)/g, "运行中 "],
+					[/\brunning\.\.\./g, "运行中…"],
+				];
+				for (const [re, rep] of arRules) {
 					if (re.test(cur)) {
 						cur = cur.replace(re, rep);
 						changed = true;
@@ -1963,6 +2069,13 @@ function translateToolMetaRun(s: string): { out: string; changed: boolean } {
 		[/\bOutput truncated\s*·\s*/g, "输出已截断 · "],
 		[/\bResolved path:\s*/g, "解析路径："],
 		[/\bRunning\s+(\S+)(?:…|\.\.\.)/g, "运行中 $1…"],
+		[/\bbaseline\s+(?=\d|-)/g, "基线 "],
+		[/\bconf\s+(?=\d)/g, "置信度 "],
+		[/\bdeviations:(\d+)/g, "偏差：$1"],
+		[/^(\s*)(KEEP|DISCARD|CRASH|CHECKS_FAILED|PASS|FAIL|TIMEOUT)(?=\s|$)/g, (_m, pre: string, st: string) => {
+			const m: Record<string, string> = { KEEP: "保留", DISCARD: "丢弃", CRASH: "崩溃", CHECKS_FAILED: "校验失败", PASS: "通过", FAIL: "失败", TIMEOUT: "超时" };
+			return `${pre}${m[st] ?? st}`;
+		}],
 		[/\bwaiting on\s+(\d+)\s+of\s+(\d+)\s+/g, "等待中 $1 / $2 "],
 		[/\bwaiting on\s+(\d+)\s+/g, "等待中 $1 "],
 		[/\b(\d+)\s+still running\b/g, "$1 个仍在运行"],
@@ -2065,6 +2178,7 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 		/^\s*(?:│\s*)?(?:Query|Provider|Usage|Timeout|Backgrounded|Full output|Resolved path|Output truncated|skipped missing|truncated):\s*/.test(plain) ||
 		/^\s*(?:│\s*)?Backgrounded as job\s+/.test(plain) ||
 		/^\s*(?:│\s*)?(?:[^\w\s]+\s+)?Error:\s*/.test(plain) ||
+		/^\s*(?:Running\s+\S+(?:…|\.\.\.)|(?:PASS|FAIL|TIMEOUT|CRASH|CHECKS_FAILED)(?:\s+(?:exit=\d+|\d+(?:\.\d+)?s|\w+=))|(?:KEEP|DISCARD|CRASH|CHECKS_FAILED)\s+.*(?:\bbaseline\s+|\bconf\s+|\bdeviations:\d+))/.test(plain) ||
 		/(?::\s*(?:Expand|Collapse)|\bto (?:expand|collapse))\s*[⟧\])]/i.test(plain);
 	const isUnframedHead =
 		!isFrameEdge &&

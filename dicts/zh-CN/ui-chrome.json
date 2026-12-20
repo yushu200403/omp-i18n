@@ -505,5 +505,15 @@
   "Move cursor to line end": "将光标移至行尾",
   "Current message": "当前消息",
   "GitHub pull request": "GitHub 拉取请求 (PR)",
-  "GitHub issue": "GitHub 议题 (Issue)"
+  "GitHub issue": "GitHub 议题 (Issue)",
+  "Autoresearch mode disabled": "自动研究模式已禁用",
+  "Autoresearch enabled—describe what to optimize in your next message.": "已启用自动研究 — 请在下一条消息中描述你要优化的目标。",
+  "No baseline commit recorded — skipped worktree reset.": "未记录基线提交 — 已跳过工作树重置。",
+  "Autoresearch session cleared.": "已清空自动研究会话。",
+  "Leave autoresearch mode": "退出自动研究模式",
+  "Reset worktree to baseline and close the active session": "将工作树重置至基线并关闭当前会话",
+  "Toggle autoresearch dashboard": "切换自动研究仪表盘",
+  "Show autoresearch dashboard overlay": "打开自动研究仪表盘浮层",
+  "Not in a git repository — autoresearch will run without branch isolation, baseline reset, or auto-commits.": "当前不在 Git 仓库中 — 自动研究将跳过分支隔离、基线重置与自动提交。",
+  "Autoresearch needs a Git checkout for branch isolation and baseline commits, but this workspace is pure Jujutsu (`.jj/` without a colocated `.git/`). Run `jj git init --colocate` to add a Git checkout before starting autoresearch.": "自动研究需要 Git 仓库进行分支隔离与基线提交，但当前工作区为纯 Jujutsu（存在 `.jj/` 但无 `.git/`）。请先运行 `jj git init --colocate`。"
 }

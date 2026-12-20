@@ -5,11 +5,11 @@
  * or re-signing the executable. Preserves all commands, flags, tool logic, code, and LLM output.
  *
  * Usage:
- *   omp --plugin-dir /path/to/omp-i18n
- *   omp install /path/to/omp-i18n   (or `omp plugin link /path/to/omp-i18n`)
+ *   omp -e /path/to/omp-i18n/src/index.ts
+ *   omp plugin link /path/to/omp-i18n
  *
  * Runtime control:
- *   /zh [on|off|status|reload|dump]
+ *   /zh [on|off|status|reload|record|dump]
  */
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -42,7 +42,9 @@ interface UserConfig {
 function readConfig(): UserConfig {
 	try {
 		if (!fs.existsSync(CONFIG_PATH)) return {};
-		return JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")) as UserConfig;
+		const parsed = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8").replace(/^\uFEFF/, "")) as unknown;
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+		return parsed as UserConfig;
 	} catch {
 		return {};
 	}

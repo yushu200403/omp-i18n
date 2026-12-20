@@ -241,7 +241,6 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Tools:\s*(\d+)\s+active\s*\/\s*(\d+)\s+available$/, replace: "查看可用工具。当前：$1 个启用 / $2 个可用" },
 	{ re: /^Login:\s*choose provider$/, replace: "登录模型提供商。当前状态：选择提供商" },
 	{ re: /^Login:\s*waiting for\s+(.+?)\s+callback$/, replace: "登录模型提供商。当前状态：等待 $1 回调" },
-	{ re: /^Model:\s*(.+)$/, replace: "模型：$1" },
 	{ re: /^Provider:\s*(.+)$/, replace: "提供商：$1" },
 	{ re: /^Session:\s*(.+)$/, replace: "会话：$1" },
 	{ re: /^Theme:\s*(.+)$/, replace: "主题：$1" },
@@ -706,7 +705,6 @@ const SHORT_VALUES: Readonly<Record<string, string>> = {
 	remote: "远程",
 	hidden: "已隐藏",
 	visible: "已显示",
-	minimal: "最低",
 	min: "最低",
 	ultra: "Ultra",
 };
@@ -920,9 +918,10 @@ export function loadDictionaries(dir?: string, overridePath?: string | null): { 
 		if (!fs.existsSync(filePath)) return;
 		const base = path.basename(filePath);
 		const isTips = base === "tips.json";
-		const raw = fs.readFileSync(filePath, "utf8");
-		const parsed = JSON.parse(raw) as Record<string, string>;
-		for (const [en, zh] of Object.entries(parsed)) {
+		const raw = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
+		const parsed = JSON.parse(raw) as unknown;
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+		for (const [en, zh] of Object.entries(parsed as Record<string, unknown>)) {
 			if (typeof zh !== "string" || zh.length === 0) continue;
 			const key = en.trim();
 			if (!key) continue;
@@ -939,11 +938,30 @@ export function loadDictionaries(dir?: string, overridePath?: string | null): { 
 	};
 
 	if (fs.existsSync(dictDir)) {
+		// Specialized/refined override dictionaries load LAST so they always win over older base dicts
+		const SPECIALIZED_PRIORITY: Record<string, number> = {
+			"model-roles.json": 1,
+			"resume-and-reports.json": 2,
+			"status-messages.json": 3,
+			"slash-commands-extra.json": 4,
+			"tips.json": 5,
+		};
 		const files = fs
 			.readdirSync(dictDir)
 			.filter(f => f.endsWith(".json"))
-			.sort();
-		for (const f of files) mergeFile(path.join(dictDir, f));
+			.sort((a, b) => {
+				const pa = SPECIALIZED_PRIORITY[a] ?? 0;
+				const pb = SPECIALIZED_PRIORITY[b] ?? 0;
+				if (pa !== pb) return pa - pb;
+				return a < b ? -1 : a > b ? 1 : 0;
+			});
+		for (const f of files) {
+			try {
+				mergeFile(path.join(dictDir, f));
+			} catch {
+				// Skip malformed dictionary file rather than crashing omp startup
+			}
+		}
 	}
 
 	// Optional user override file (e.g. ~/.omp/i18n/zh-CN.override.json)
@@ -1476,6 +1494,10 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 				let fixed = shrink > 0 ? nSeg.slice(0, lastDash + 1 - shrink) + nSeg.slice(lastDash + 1) : nSeg;
 				if (hostWidth.visibleWidth(fixed) > oW && hostWidth.truncate) {
 					fixed = hostWidth.truncate(fixed, oW, "");
+				}
+				const padAfter = oW - hostWidth.visibleWidth(fixed);
+				if (padAfter > 0) {
+					fixed = appendFillerAnsi(fixed, "─".repeat(padAfter));
 				}
 				rebuilt += fixed + borderCh;
 			}

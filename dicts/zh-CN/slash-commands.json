@@ -155,7 +155,7 @@
   "Show changelog": "显示更新日志",
   "Show changelog entries": "显示更新日志条目",
   "Show context usage": "显示上下文用量",
-  "Show current model selection": "显示当前模型选择",
+  "Show current model selection": "修改模型",
   "Show or configure the current session": "查看或配置当前会话",
   "Show or set sampling overrides for this session (provider support varies)": "查看或设置当前会话的采样覆盖参数（视提供商支持情况而定）",
   "Show provider usage and limits": "显示提供商额度与限制",

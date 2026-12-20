@@ -230,12 +230,20 @@ function translateField(key: string, val: unknown, role: string | undefined, kin
 	return val;
 }
 
-function translateObject(obj: unknown, role: string | undefined, kind: string, depth: number): unknown {
+function translateObject(
+	obj: unknown,
+	role: string | undefined,
+	kind: string,
+	depth: number,
+	seen: WeakSet<object> = new WeakSet(),
+): unknown {
 	if (!obj || typeof obj !== "object" || depth > 5) return obj;
+	if (seen.has(obj)) return obj;
 	if (Array.isArray(obj)) {
+		seen.add(obj);
 		let changed = false;
 		const next = obj.map(item => {
-			const t = translateObject(item, role, kind, depth + 1);
+			const t = translateObject(item, role, kind, depth + 1, seen);
 			if (t !== item) changed = true;
 			return t;
 		});
@@ -245,6 +253,7 @@ function translateObject(obj: unknown, role: string | undefined, kind: string, d
 	// Do not clone class instances, UiNodes, Signals, Maps, Sets, RegExps, Errors
 	const proto = Object.getPrototypeOf(obj);
 	if (proto !== Object.prototype && proto !== null) return obj;
+	seen.add(obj);
 
 	const rec = obj as Record<string, unknown>;
 	let clone: Record<string, unknown> | null = null;
@@ -283,13 +292,13 @@ function translateObject(obj: unknown, role: string | undefined, kind: string, d
 			next = translateField(key, orig, role, kind);
 		} else if (key === "options" && orig && typeof orig === "object" && !Array.isArray(orig)) {
 			// Map of itemId -> { label, detail } (e.g. picker `rows` / `options` map)
-			next = translateRecordValues(orig as Record<string, unknown>, role, kind, depth + 1);
+			next = translateRecordValues(orig as Record<string, unknown>, role, kind, depth + 1, seen);
 		} else if (key === "term" && orig && typeof orig === "object") {
-			next = translateObject(orig, role, kind, depth + 1);
+			next = translateObject(orig, role, kind, depth + 1, seen);
 		} else if (key === "control" && orig && typeof orig === "object") {
-			next = translateObject(orig, role, kind, depth + 1);
+			next = translateObject(orig, role, kind, depth + 1, seen);
 		} else if (NESTED_KEYS.has(key) && orig && typeof orig === "object") {
-			next = translateObject(orig, role, kind, depth + 1);
+			next = translateObject(orig, role, kind, depth + 1, seen);
 		}
 
 		if (next !== orig) {
@@ -301,11 +310,17 @@ function translateObject(obj: unknown, role: string | undefined, kind: string, d
 	return clone ?? obj;
 }
 
-function translateRecordValues(rec: Record<string, unknown>, role: string | undefined, kind: string, depth: number): Record<string, unknown> {
+function translateRecordValues(
+	rec: Record<string, unknown>,
+	role: string | undefined,
+	kind: string,
+	depth: number,
+	seen: WeakSet<object> = new WeakSet(),
+): Record<string, unknown> {
 	let clone: Record<string, unknown> | null = null;
 	for (const k of Object.keys(rec)) {
 		const orig = rec[k];
-		const next = translateObject(orig, role, kind, depth + 1);
+		const next = translateObject(orig, role, kind, depth + 1, seen);
 		if (next !== orig) {
 			if (!clone) clone = { ...rec };
 			clone[k] = next;

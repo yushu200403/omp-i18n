@@ -14,6 +14,7 @@ import * as path from "node:path";
 export interface WidthApi {
 	spaces(count: number): string;
 	visibleWidth(text: string): number;
+	truncate?(text: string, width: number, ellipsis?: string): string;
 }
 
 let hostWidth: WidthApi = {
@@ -1347,39 +1348,159 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 
 	if (!changed) return row;
 
-	// If targetWidth is known and row looks like a bordered line `│ ... │` or `╭─...─╮`, re-adjust padding
-	if (targetWidth && targetWidth > 4) {
-		const diff = targetWidth - hostWidth.visibleWidth(out);
-		if (diff !== 0) {
-			// Handle top border: ╭─ Title ───────╮
-			const topBorder = out.match(/^(.*╮(?:\x1b\[[0-9;]*m)*)$/);
-			if (topBorder && out.includes("─")) {
-				const lastFillIdx = out.lastIndexOf("─");
-				if (lastFillIdx >= 0) {
-					if (diff > 0) return out.slice(0, lastFillIdx) + "─".repeat(diff) + out.slice(lastFillIdx);
-					const shrink = Math.min(-diff, countTrailingCharBefore(out, lastFillIdx + 1, "─"));
-					if (shrink > 0) return out.slice(0, lastFillIdx + 1 - shrink) + out.slice(lastFillIdx + 1);
+	// Re-align every box cell (including split-pane `│`, `┬`, `┴`, `┼` and right borders `│`, `╮`, `╯`, `┤`)
+	// against the ORIGINAL row's exact column widths, ANSI-safely!
+	return realignRowBorders(row, out, targetWidth);
+}
+
+const ANSI_TOKEN_RE = /((?:\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])+)|([^\x1b]+)/g;
+const BORDER_CHARS_RE = /[│┬┴┼╮╯┤]/;
+
+/** Split a row into alternating `[contentSegment, borderChar, contentSegment, ...]` preserving ANSI codes. */
+function splitByBorderChars(s: string): { parts: string[]; borders: string[] } {
+	const parts: string[] = [];
+	const borders: string[] = [];
+	let cur = "";
+	ANSI_TOKEN_RE.lastIndex = 0;
+	let m: RegExpExecArray | null;
+	while ((m = ANSI_TOKEN_RE.exec(s)) !== null) {
+		if (m[1] !== undefined) {
+			cur += m[1];
+		} else if (m[2] !== undefined) {
+			const txt = m[2];
+			for (let i = 0; i < txt.length; i++) {
+				const ch = txt[i]!;
+				if (BORDER_CHARS_RE.test(ch)) {
+					parts.push(cur);
+					borders.push(ch);
+					cur = "";
+				} else {
+					cur += ch;
 				}
-			}
-			// Handle vertical bordered row: │ content      │
-			const rightBarIdx = out.lastIndexOf("│");
-			if (rightBarIdx > 0 && out.slice(rightBarIdx).replace(ANSI_RE, "") === "│") {
-				const before = out.slice(0, rightBarIdx);
-				const after = out.slice(rightBarIdx);
-				if (diff > 0) return before + hostWidth.spaces(diff) + after;
-				// Trim trailing spaces immediately before right border (outside ANSI codes)
-				let toTrim = -diff;
-				let end = before.length;
-				while (toTrim > 0 && end > 0 && before[end - 1] === " ") {
-					end--;
-					toTrim--;
-				}
-				return before.slice(0, end) + after;
 			}
 		}
 	}
+	parts.push(cur);
+	return { parts, borders };
+}
 
-	return out;
+/**
+ * Trim up to `toTrim` trailing space characters from a cell, stepping safely PAST trailing ANSI SGR codes
+ * so `\x1b[2mfoo   \x1b[0m` trims the spaces INSIDE the reset cleanly!
+ */
+function trimTrailingSpacesAnsi(segment: string, toTrim: number): { out: string; remaining: number } {
+	if (toTrim <= 0) return { out: segment, remaining: 0 };
+	// Tokenize into ANSI vs plain runs and trim from the end
+	const tokens: Array<{ ansi: boolean; text: string }> = [];
+	ANSI_TOKEN_RE.lastIndex = 0;
+	let m: RegExpExecArray | null;
+	while ((m = ANSI_TOKEN_RE.exec(segment)) !== null) {
+		if (m[1] !== undefined) tokens.push({ ansi: true, text: m[1] });
+		else if (m[2] !== undefined) tokens.push({ ansi: false, text: m[2] });
+	}
+	let rem = toTrim;
+	for (let i = tokens.length - 1; i >= 0 && rem > 0; i--) {
+		const tok = tokens[i]!;
+		if (tok.ansi) continue;
+		let end = tok.text.length;
+		while (rem > 0 && end > 0 && tok.text[end - 1] === " ") {
+			end--;
+			rem--;
+		}
+		tok.text = tok.text.slice(0, end);
+	}
+	return { out: tokens.map(t => t.text).join(""), remaining: rem };
+}
+
+/**
+ * Append `padCount` filler chars (` ` or `─`) RIGHT BEFORE any trailing ANSI SGR codes
+ * (or at the very end) so borders stay aligned without breaking surrounding color resets.
+ */
+function appendFillerAnsi(segment: string, filler: string): string {
+	if (!filler) return segment;
+	const trailAnsi = segment.match(/((?:\x1b\[[0-9;?]*[ -/]*[@-~])+)$/)?.[1] ?? "";
+	if (trailAnsi) {
+		return segment.slice(0, segment.length - trailAnsi.length) + filler + trailAnsi;
+	}
+	return segment + filler;
+}
+
+/**
+ * Force every border character (`│`, `┬`, `┴`, `┼`, `╮`, `╯`, `┤`) in `nextRow` back to the EXACT
+ * visible column it occupied in `origRow`. Works identically for single boxes, split-pane hubs, and
+ * top/bottom horizontal borders — even with ANSI resets between content and borders!
+ */
+function realignRowBorders(origRow: string, nextRow: string, targetWidth?: number): string {
+	const origSplit = splitByBorderChars(origRow);
+	const nextSplit = splitByBorderChars(nextRow);
+
+	// Fast fallback when row has no box borders at all (just truncate if wider than targetWidth)
+	if (origSplit.borders.length === 0) {
+		if (targetWidth && targetWidth > 0 && hostWidth.visibleWidth(nextRow) > targetWidth) {
+			return hostWidth.truncate ? hostWidth.truncate(nextRow, targetWidth, "…") : nextRow;
+		}
+		return nextRow;
+	}
+
+	// Only do per-cell realignment when border topology matches identically
+	if (origSplit.borders.length !== nextSplit.borders.length) {
+		return nextRow;
+	}
+
+	let rebuilt = "";
+	for (let i = 0; i < origSplit.borders.length; i++) {
+		const oSeg = origSplit.parts[i]!;
+		const nSeg = nextSplit.parts[i]!;
+		const borderCh = nextSplit.borders[i]!;
+
+		const oW = hostWidth.visibleWidth(oSeg);
+		const nW = hostWidth.visibleWidth(nSeg);
+		const diff = oW - nW;
+
+		if (diff === 0) {
+			rebuilt += nSeg + borderCh;
+			continue;
+		}
+
+		// Detect horizontal rule fill cell (top/bottom/divider borders with `─`)
+		const isRuleCell = (borderCh === "╮" || borderCh === "╯" || borderCh === "┤" || borderCh === "┬" || borderCh === "┴" || borderCh === "┼") && oSeg.includes("─") && nSeg.includes("─");
+
+		if (isRuleCell) {
+			const lastDash = nSeg.lastIndexOf("─");
+			if (diff > 0) {
+				rebuilt += nSeg.slice(0, lastDash) + "─".repeat(diff) + nSeg.slice(lastDash) + borderCh;
+			} else {
+				const avail = countTrailingCharBefore(nSeg, lastDash + 1, "─");
+				// Always keep at least 1 `─` if possible
+				const shrink = Math.min(-diff, Math.max(0, avail - 1));
+				let fixed = shrink > 0 ? nSeg.slice(0, lastDash + 1 - shrink) + nSeg.slice(lastDash + 1) : nSeg;
+				if (hostWidth.visibleWidth(fixed) > oW && hostWidth.truncate) {
+					fixed = hostWidth.truncate(fixed, oW, "");
+				}
+				rebuilt += fixed + borderCh;
+			}
+			continue;
+		}
+
+		// Regular text cell
+		if (diff > 0) {
+			rebuilt += appendFillerAnsi(nSeg, hostWidth.spaces(diff)) + borderCh;
+		} else {
+			const trimmed = trimTrailingSpacesAnsi(nSeg, -diff);
+			let fixed = trimmed.out;
+			if (trimmed.remaining > 0 && hostWidth.truncate) {
+				// Not enough trailing spaces to absorb the extra width -> truncate cleanly INSIDE this cell!
+				fixed = hostWidth.truncate(fixed, oW, "…");
+				const padAfter = oW - hostWidth.visibleWidth(fixed);
+				if (padAfter > 0) fixed = appendFillerAnsi(fixed, hostWidth.spaces(padAfter));
+			}
+			rebuilt += fixed + borderCh;
+		}
+	}
+
+	// Trailing segment after the last border (usually just `\x1b[0m` or empty)
+	rebuilt += nextSplit.parts[nextSplit.parts.length - 1] ?? "";
+	return rebuilt;
 }
 
 function countTrailingCharBefore(s: string, end: number, ch: string): number {

@@ -17,7 +17,7 @@ import * as path from "node:path";
 // Keep host @oh-my-pi/pi-tui imports in the entry file so oh-my-pi's legacy-pi-compat
 // shim rewrites them to the live compiled singleton modules (transitive files aren't rewritten).
 import * as paint from "@oh-my-pi/pi-tui/term/paint";
-import { spaces, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
+import { spaces, truncate, visibleWidth } from "@oh-my-pi/pi-tui/text/width";
 import { getHookStats, installPainterHooks, setPaintApi, type PaintApi } from "./hook";
 import {
 	clearUntranslated,
@@ -71,7 +71,7 @@ interface PluginAPI {
 
 export default function ompI18nZhCn(pi: PluginAPI): void {
 	// Inject live host module references before loading dictionaries or installing hooks
-	setWidthApi({ spaces, visibleWidth });
+	setWidthApi({ spaces, truncate, visibleWidth });
 	setPaintApi(paint as unknown as PaintApi);
 
 	const cfg = readConfig();

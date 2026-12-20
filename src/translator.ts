@@ -79,6 +79,32 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Switch to\s+(.+)$/, replace: (_m, rest) => `切换至 ${rest}` },
 	{ re: /^Current:\s*(.+)$/, replace: (_m, rest) => `当前：${translateShortValue(rest)}` },
 	{ re: /^Status:\s*(.+)$/, replace: (_m, rest) => `状态：${translateShortValue(rest)}` },
+	// Resume / Sessions picker (`omp.sessions`) dynamic titles, placeholders, and family passages
+	{ re: /^Resume Session\s*\(current folder\)$/, replace: "恢复会话（当前文件夹）" },
+	{ re: /^Resume Session\s*\(all projects\)$/, replace: "恢复会话（所有项目）" },
+	{ re: /^Resume Session\s*\((.+)\)$/, replace: "恢复会话（$1）" },
+	{ re: /^Search sessions in\s+(.+?)…$/, replace: "在 $1 中搜索会话…" },
+	{ re: /^Forks of\s+[“"](.+)[”"]$/, replace: "“$1” 的分支" },
+	{ re: /^Forked from\s+[“"](.+)[”"]$/, replace: "分叉自 “$1”" },
+	{ re: /^Select a\s+(.+?)\s+account for this session$/, replace: "为当前会话选择 $1 账号" },
+	{ re: /^(\d+)\s+branches?\s*·\s*latest\s+just now$/, replace: "$1 个分支 · 最新 刚刚" },
+	{ re: /^(\d+)\s+branches?\s*·\s*latest\s+(.+?)\s+ago$/, replace: "$1 个分支 · 最新 $2 前" },
+
+	// /ssh & /mcp command outputs & reports (`omp.report`)
+	{ re: /^\+\s*Added SSH host\s+"(.+?)"\s+to\s+(.+?)\s+config$/, replace: '+ 已将 SSH 主机 "$1" 添加至 $2 配置' },
+	{ re: /^-\s*Removed SSH host\s+"(.+?)"\s+from\s+(.+?)\s+config$/, replace: '- 已从 $2 配置移除 SSH 主机 "$1"' },
+	{ re: /^\+\s*Added server\s+"(.+?)"\s+to\s+(.+?)\s+config$/, replace: '+ 已将服务器 "$1" 添加至 $2 配置' },
+	{ re: /^-\s*Removed server\s+"(.+?)"\s+from\s+(.+?)\s+config$/, replace: '- 已从 $2 配置移除服务器 "$1"' },
+	{ re: /^Unknown subcommand:\s*(\S+)\.\s*Type\s+(\/\S+\s+help)\s+for usage\.?$/, replace: "未知子命令：$1。输入 $2 查看用法。" },
+	{ re: /^Host\s+"(.+?)"\s+not found in\s+(\S+)\s+config\.?$/, replace: '在 $2 配置中未找到主机 "$1"。' },
+	{ re: /^Server\s+"(.+?)"\s+not found in\s+(\S+)\s+config\.?$/, replace: '在 $2 配置中未找到服务器 "$1"。' },
+	{ re: /^Server\s+"(.+?)"\s+is disabled\.\s*Run\s+(.+?)\s+first\.?$/, replace: '服务器 "$1" 已禁用，请先运行 $2。' },
+	{ re: /^Failed to add host:\s*(.+)$/, replace: "添加主机失败：$1" },
+	{ re: /^Failed to remove host:\s*(.+)$/, replace: "移除主机失败：$1" },
+	{ re: /^Failed to list hosts:\s*(.+)$/, replace: "列出主机失败：$1" },
+	{ re: /^Failed to add server:\s*(.+)$/, replace: "添加服务器失败：$1" },
+	{ re: /^Failed to connect to\s+"(.+?)":\s*(.+)$/, replace: '连接 "$1" 失败：$2' },
+
 	// Composer right-side empty-field placeholder hints (`composer-hints.ts`, `interactive-mode.ts`)
 	{ re: /^to see\s+(\d+)\s+running agents?$/, replace: "查看 $1 个运行中的智能体" },
 	{ re: /^to change thinking effort$/, replace: "切换推理强度" },
@@ -305,7 +331,49 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["Kind:", "类型："],
 	["chat  kinds", "对话  专用"],
 	[" Models ", " 模型 "],
+	["All available models", "全部可用模型"],
 	["All models", "全部模型"],
+	// Resume / Sessions picker hardcoded chrome
+	["Resume Session (current folder)", "恢复会话（当前文件夹）"],
+	["Resume Session (all projects)", "恢复会话（所有项目）"],
+	["Resume Session", "恢复会话"],
+	["Delete session?", "删除会话？"],
+	["Rename Session", "重命名会话"],
+	["Loading all projects…", "正在加载所有项目…"],
+	["Search all sessions…", "搜索所有会话…"],
+	["Search sessions…", "搜索会话…"],
+	// /ssh & /mcp report chrome
+	["SSH Host Management", "SSH 主机管理"],
+	["Configured SSH Hosts", "已配置的 SSH 主机"],
+	["MCP Server Management", "MCP 服务器管理"],
+	["Configured MCP Servers", "已配置的 MCP 服务器"],
+	["Manage SSH host configurations for remote command execution.", "管理用于远程命令执行的 SSH 主机配置。"],
+	["Manage Model Context Protocol (MCP) servers for external tool integrations.", "管理用于外部工具集成的 MCP（模型上下文协议）服务器。"],
+	["List all configured SSH hosts", "列出所有已配置的 SSH 主机"],
+	["Remove an SSH host (default: project)", "移除 SSH 主机（默认：项目级）"],
+	["Add a new MCP server (interactive wizard)", "添加新的 MCP 服务器（交互向导）"],
+	["List all configured MCP servers", "列出所有已配置的 MCP 服务器"],
+	["Remove an MCP server (default: project)", "移除 MCP 服务器（默认：项目级）"],
+	["Test connection to an MCP server", "测试与 MCP 服务器的连接"],
+	["Reauthorize OAuth for an MCP server", "重新授权 MCP 服务器的 OAuth"],
+	["Remove OAuth auth from an MCP server", "移除 MCP 服务器的 OAuth 授权"],
+	["Enable an MCP server", "启用 MCP 服务器"],
+	["Disable an MCP server", "禁用 MCP 服务器"],
+	["Reconnect to a specific MCP server", "重新连接指定的 MCP 服务器"],
+	["Force reload and rediscover MCP runtime tools", "强制重载并重新发现 MCP 运行时工具"],
+	["List available resources from connected servers", "列出已连接服务器的可用资源"],
+	["List available prompts from connected servers", "列出已连接服务器的可用提示词"],
+	["Show notification capabilities and subscription state", "显示通知能力与订阅状态"],
+	["Show this help message", "显示此帮助信息"],
+	["No SSH hosts configured.", "尚未配置 SSH 主机。"],
+	["No MCP servers configured.", "尚未配置 MCP 服务器。"],
+	["Successfully connected to server", "已成功连接至服务器"],
+	["Server added but not yet connected", "服务器已添加，但尚未连接"],
+	["to see all configured hosts.", "查看所有已配置主机。"],
+	["to see all configured servers.", "查看所有已配置服务器。"],
+	["to add a host.", "添加主机。"],
+	["to add a server.", "添加服务器。"],
+	["Commands:", "子命令："],
 	[" · custom", " · 自定义"],
 	[" · thinking ", " · 思考 "],
 	["--models scope", "--models 范围"],
@@ -496,6 +564,13 @@ const FOOTER_ACTION_MAP: Readonly<Record<string, string>> = {
 	"kill": "终止",
 	"stop": "停止",
 	"pause": "暂停",
+	"all projects": "所有项目",
+	"current folder": "当前文件夹",
+	"this folder": "当前文件夹",
+	"show forks": "展开分支",
+	"fold forks": "折叠分支",
+	"show graph": "显示分支图",
+	"hide graph": "隐藏分支图",
 };
 
 const FOOTER_ACTION_KEYS = Object.keys(FOOTER_ACTION_MAP).sort((a, b) => b.length - a.length);
@@ -518,6 +593,18 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\b(\d+)\s+failed\b/g, "$1 项失败"],
 	[/\b(\d+)\s+notes?\b/g, "$1 条批注"],
 	[/\b(\d+)\s+children\b/g, "$1 个子项"],
+	[/\b(\d+)\s+branches?\b/g, "$1 个分支"],
+	[/\blatest\s+just now\b/g, "最新 刚刚"],
+	[/\blatest\s+(\S+)\s+ago\b/g, "最新 $1 前"],
+	[/\bResume Session\s*\(current folder\)/g, "恢复会话（当前文件夹）"],
+	[/\bResume Session\s*\(all projects\)/g, "恢复会话（所有项目）"],
+	[/\bResume Session\s*\(([^)]+)\)/g, "恢复会话（$1）"],
+	[/\bSearch sessions in\s+([^…]+)…/g, "在 $1 中搜索会话…"],
+	[/\+\s*Added SSH host\s+"([^"]+)"\s+to\s+(\S+)\s+config/g, '+ 已将 SSH 主机 "$1" 添加至 $2 配置'],
+	[/-\s*Removed SSH host\s+"([^"]+)"\s+from\s+(\S+)\s+config/g, '- 已从 $2 配置移除 SSH 主机 "$1"'],
+	[/\+\s*Added server\s+"([^"]+)"\s+to\s+(\S+)\s+config/g, '+ 已将服务器 "$1" 添加至 $2 配置'],
+	[/-\s*Removed server\s+"([^"]+)"\s+from\s+(\S+)\s+config/g, '- 已从 $2 配置移除服务器 "$1"'],
+	[/\bUnknown subcommand:\s*(\S+)\.\s*Type\s+(\/\S+\s+help)\s+for usage\.?/g, "未知子命令：$1。输入 $2 查看用法。"],
 	[/\b(\d+)\s+earlier\b/g, "$1 条更早"],
 	[/\b(\d+)\s+running agents?\b/g, "$1 个运行中的智能体"],
 	[/\bto see (\d+) running agents?\b/g, "查看 $1 个运行中的智能体"],
@@ -545,9 +632,9 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
  */
 function translateFooterSegments(text: string): { out: string; changed: boolean } {
 	if (!text.includes(" · ")) return { out: text, changed: false };
-	// Preserve leading/trailing box borders (`│` / `┤`) and padding when borders are in the same non-ANSI run
-	const leadMatch = text.match(/^([│├]\s*)/);
-	const trailMatch = text.match(/(\s*[│┤])$/);
+	// Preserve leading/trailing box borders (`│` / `┤`) and optional `[...]` hint brackets
+	const leadMatch = text.match(/^([│├]\s*\[?|\s*\[)/);
+	const trailMatch = text.match(/(\]?\s*[│┤]|\s*\]\s*)$/);
 	const lead = leadMatch?.[1] ?? "";
 	const trail = trailMatch?.[1] ?? "";
 	const inner = text.slice(lead.length, text.length - trail.length);

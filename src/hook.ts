@@ -113,6 +113,16 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.usage",
 	"omp.error-banner",
 	"omp.advisor-config",
+	"omp.notice",
+	"omp.divider",
+	"omp.recap",
+	"omp.changelog",
+	"omp.diagnostics",
+	"omp.skill",
+	"omp.status-block",
+	"omp.toast",
+	"omp.widget",
+	"omp.mcp.auth-link",
 ];
 
 /** Keys inside UI node props that carry user-visible text (never ids, keys, hrefs, paths, commands). */

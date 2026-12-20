@@ -283,6 +283,15 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	[" to go back", " 返回"],
 	[" to return", " 返回"],
 	[" to resume", " 恢复"],
+	// Always-visible dock / queue / subagents / deferred / tool status chrome
+	["repeated in the transcript when the agent pauses", "智能体暂停时将在对话记录中重复显示"],
+	["shown in full when the agent pauses", "智能体暂停时完整显示"],
+	["… show less", "… 收起"],
+	["more — expand", "项 — 展开"],
+	["— expand", "— 展开"],
+	[" to hide", " 隐藏"],
+	[" Thinking", " 思考中"],
+	["elapsed ", "已用时 "],
 	[" to show all,", " 显示全部，"],
 	[" for default", " 恢复默认"],
 	[" to navigate", " 浏览"],
@@ -430,8 +439,13 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\b(\d+)\s+models\b/g, "$1 个模型"],
 	[/\b(\d+)\s+running\b/g, "$1 个运行中"],
 	[/\b(\d+)\s+more lines\b/g, "还有 $1 行"],
+	[/\b(\d+)\s+more rows\b/g, "还有 $1 行"],
 	[/\b(\d+)\s+more\b/g, "还有 $1 项"],
+	[/\b(\d+)\s+queued\b/g, "$1 条待处理"],
+	[/\b(\d+)\s+failed\b/g, "$1 项失败"],
+	[/\b(\d+)\s+notes?\b/g, "$1 条批注"],
 	[/\b(\d+)\s+children\b/g, "$1 个子项"],
+	[/\[Image:\s*([^\]]+)\]/g, "[图片：$1]"],
 	[/\b(\d+)\s+of\s+(\d+)\s+answered\b/g, "已答 $1 / $2"],
 	[/\b(\d+)\s+usable\b/g, "$1 次可用"],
 	[/\blast\s+(\d+)\s+weeks\b/g, "最近 $1 周"],
@@ -894,7 +908,19 @@ export function postProcessChromeRow(row: string, targetWidth?: number): string 
 			if (ansi !== undefined) return ansi;
 			if (!text) return match;
 			let cur = text;
-			// Run regex rules first (so dynamic phrases like `12 models in catalog:` reorder naturally)
+			// 1. Exact whole-run dictionary lookup (handles hardcoded English labels/sentences inside chrome painters!)
+			const leadWs = cur.match(/^([│├┤─\s]*)/)?.[1] ?? "";
+			const trailWs = cur.match(/([\s│├┤─]*)$/)?.[1] ?? "";
+			const core = cur.slice(leadWs.length, cur.length - trailWs.length);
+			if (core.length >= 3 && /[a-zA-Z]{2,}/.test(core)) {
+				const exactHit = exactMap.get(core);
+				if (exactHit !== undefined && exactHit !== core) {
+					changed = true;
+					return leadWs + exactHit + trailWs;
+				}
+			}
+
+			// 2. Run regex rules first (so dynamic phrases like `12 models in catalog:` reorder naturally)
 			for (const [re, rep] of CHROME_REGEX_REPLACEMENTS) {
 				if (re.test(cur)) {
 					cur = cur.replace(re, rep);
@@ -908,13 +934,13 @@ export function postProcessChromeRow(row: string, targetWidth?: number): string 
 					changed = true;
 				}
 			}
-			// Safe per-segment translation for ` · `-delimited footer guides
+			// 3. Safe per-segment translation for ` · `-delimited footer guides
 			const segRes = translateFooterSegments(cur);
 			if (segRes.changed) {
 				cur = segRes.out;
 				changed = true;
 			}
-			// Safe standalone sidebar token replacement (e.g. `Recent`, `Roles` in split-pane hubs)
+			// 4. Safe standalone sidebar token replacement (e.g. `Recent`, `Roles` in split-pane hubs)
 			if (/^\s*(Recent|Roles)(\s+\d+)?\s*$/.test(cur)) {
 				cur = cur.replace(/\bRecent\b/, "最近使用").replace(/\bRoles\b/, "角色");
 				changed = true;

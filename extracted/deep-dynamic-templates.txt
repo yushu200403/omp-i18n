@@ -1,0 +1,600 @@
+accent.ts: ${title}\0${inputs.accentHex}\0${inputs.surface}\0${inputs.hues.join(",")}
+advisor-config.tsx: ${advisor.enabled === false ? "○" : "●"} ${advisor.name || "(unnamed)"}
+advisor-config.tsx: ${advisorName(current.index, "This advisor")} reviews with this model. Unset, it uses ${fallback}.
+advisor-config.tsx: ${current.selector}:${item.value}
+advisor-config.tsx: ${currentTheme().symbols.symbol("status.warning")} Config problems — dropped while loading:
+advisor-config.tsx: ${deps.syncBacklog ?? "off"} (inherited)
+advisor-config.tsx: ${entry.providerLabel}/${entry.id}
+advisor-config.tsx: ${model ? "Model not in this picker" : "Unavailable model"}: ${sanitizeDisplayWarning(selector)}
+advisor-config.tsx: ${model.provider}/${model.id}
+advisor-config.tsx: ${modelPrice(selected.model, "/")} per M
+advisor-config.tsx: ${mode} (current)
+advisor-config.tsx: ${ok} / click choose catch-up policy · ${esc} back
+advisor-config.tsx: ${ok} / click choose review mode · ${esc} back
+advisor-config.tsx: ${ok} / click toggle · select Done or ${esc} to apply (empty = no tools; read/grep/glob = default)
+advisor-config.tsx: ${quota}
+advisor-config.tsx: ${selectNavGlyphs()} move · ${ok} / click select · scroll preview on the right · ${esc} close
+advisor-config.tsx: ${selected.includes(name) ? "[x]" : "[ ]"} ${name}
+advisor-config.tsx: ${stat.tokens.cacheRead.toLocaleString()} cache
+advisor-config.tsx: ${stat.tokens.input.toLocaleString()} in
+advisor-config.tsx: ${stat.tokens.output.toLocaleString()} out
+advisor-config.tsx: ${text.slice(0, cursor)}\n${text.slice(cursor)}
+advisor-config.tsx: Advisor ${current.advisors.length + 1}
+advisor-config.tsx: Advisor config: ${err instanceof Error ? err.message : String(err)}
+advisor-config.tsx: Advisor configuration · ${scope()}${dirty() ? "  ● unsaved" : ""}
+advisor-config.tsx: Cancel  ${keyTitle(actionKeyId("tui.select.cancel", "escape"))}
+advisor-config.tsx: Catch-up policy; inherit follows advisor.syncBacklog (currently ${deps.syncBacklog ?? "off"}).
+advisor-config.tsx: Context: ${stat.contextTokens.toLocaleString()}/${stat.contextWindow.toLocaleString()} (${pct}%)
+advisor-config.tsx: Cost: $${stat.cost.toFixed(4)}
+advisor-config.tsx: Editing "${advisors()[current.index]?.name ?? ""}" · ${ok} / click edit field · ${esc} back
+advisor-config.tsx: Editing the ${scope()} file. Switch to the ${otherScope()} file.
+advisor-config.tsx: Follow the global advisor.syncBacklog setting (currently "${deps.syncBacklog ?? "off"}").
+advisor-config.tsx: How hard ${advisor?.name || "the advisor"} reasons on ${current.selector}.
+advisor-config.tsx: How long the session waits for ${advisor?.name || "the advisor"}'s pending reviews.
+advisor-config.tsx: Instructions — ${advisors()[current.index]?.name ?? ""}
+advisor-config.tsx: Open ${otherScope()}
+advisor-config.tsx: Review interval · ${advisorName(current.index, "this advisor")}
+advisor-config.tsx: Save  ${keyTitle(actionKeyId("tui.input.submit", "enter"))}
+advisor-config.tsx: Scope: ${scope()}
+advisor-config.tsx: Submit  ${keyTitle(followUpKey())} · New line  ${keyTitle("enter")}
+advisor-config.tsx: Switch between the project and user WATCHDOG.yml. Currently editing the ${scope()}-level file.
+advisor-config.tsx: Thinking effort for ${current.selector} · ${ok} / click pick · ${esc} back
+advisor-config.tsx: Tokens: ${spend.join(", ")}
+advisor-config.tsx: Type a name · ${save} save · ${esc} cancel
+advisor-config.tsx: Type a positive integer · ${save} save · ${esc} cancel
+advisor-config.tsx: Type to search · ${ok} / click twice picks · ${esc} back
+advisor-config.tsx: Type to search · ${selectNavGlyphs()} / click highlight a model · ${esc} back
+advisor-config.tsx: Uses the advisor role default (${deps.defaultModelLabel ?? "unset"}).
+advisor-config.tsx: WATCHDOG.yml · ${scope()}
+advisor-config.tsx: WATCHDOG.yml: ${sanitizeDisplayWarnings(loaded.warnings).join("; ")}
+advisor-config.tsx: What ${advisor?.name || "the advisor"} may call. None grants no tools; read, grep and glob are the default.
+advisor-config.tsx: When ${advisor?.name || "the advisor"} reviews the session.
+advisor-config.tsx: advisor:${index}
+advisor-config.tsx: advisor:${i}
+advisor-config.tsx: thinking${item.value.charAt(0).toUpperCase()}${item.value.slice(1)}
+advisor-config.tsx: warning:${i}
+advisor-config.tsx: → ${otherScope()}
+advisor.ts: ${blockers} blocker${blockers === 1 ? "" : "s"}
+advisor.ts: ${notes.length} ${notes.length === 1 ? "note" : "notes"}
+advisor.ts: ${railGlyph}
+advisor.ts: ${row}
+agent-activity.ts: ${count} file${count === 1 ? "" : "s"}
+agent-activity.ts: ${files} in ${dir}
+agent-activity.ts: ${toolName === "write" ? "Write" : "Edit"} files
+agent-activity.ts: live:${progress.id}:current-tool
+agent-activity.ts: live:${progress.id}:lifecycle
+agent-activity.ts: live:${progress.id}:response
+agent-activity.ts: live:${progress.id}:tool:${tool.endMs}:${index}
+agent-common.ts: ${row}
+agent-common.tsx: ${advisor}
+agent-common.tsx: ${chars.slice(0, Math.max(1, max) - 1).join("")}…
+agent-common.tsx: ${count} ${count === 1 ? noun : plural}
+agent-common.tsx: ${formatNumber(tokens)} / ${formatNumber(window)}
+agent-common.tsx: ${noun}s
+agent-common.tsx: ${thinking}
+agent-common.tsx: ${truncateMiddle(model.identity, identityRoom)}${suffix}
+agent-common.tsx: thinking.${level === "auto" ? "autoPending" : level}
+agent-hub-model.ts: ${formatDuration(ms)} ${kind}
+agent-hub-model.ts: ${formatNumber(metrics.requests)} req
+agent-hub-model.ts: ${formatNumber(metrics.tokens)} tok
+agent-hub-model.ts: ${formatNumber(metrics.tools)} tools
+agent-hub-model.ts: ${progress.currentTool}${progress.currentToolArgs ? `${sep}${progress.currentToolArgs}` : ""}
+agent-hub-projection.ts: ${usage?.input}:${usage?.output}:${usage?.cacheWrite}:${usage?.cost?.total}:${blocks}
+agent-hub-renderer.ts: $${amount.toFixed(2)}
+agent-hub-renderer.ts: $${amount.toFixed(3)}
+agent-hub-renderer.ts: $${amount.toFixed(4)}
+agent-hub.ts: ${bar} ${width > 4 ? padTo(truncate(content, width - 4), width - 4) : ""} ${bar}
+agent-hub.ts: ${bindingGlyph("tui.select.pageUp", "pageUp", theme)}/${bindingGlyph("tui.select.pageDown", "pageDown", theme)}
+agent-hub.ts: ${box.bottomLeft}${box.horizontal.repeat(Math.max(0, width - 2))}${box.bottomRight}
+agent-hub.ts: ${box.teeRight}${box.horizontal.repeat(Math.max(0, width - 2))}${box.teeLeft}
+agent-hub.ts: ${box.teeRight}${box.horizontal.repeat(left)}${box.teeUp}${box.horizontal.repeat(Math.max(0, width - 3 - left))}${box.teeLeft}
+agent-hub.ts: ${cursor} ${branch}${statusGlyph(pen, entry.status)} ${styledId}
+agent-hub.ts: ${filter}1:agents  2:activity  ${tab}:roster  ${pages}:scroll  ${ok}:open  t:${next}  ${esc}:roster
+agent-hub.ts: ${filter}1:agents  2:activity  j/k/wheel:select  ${pages}:details  ${ok}/click:open  t:${next}  r:revive  x:kill  ${esc}:close
+agent-hub.ts: ${filter}j/k:select  ${ok}:open  t:${next}  ${tab}:details  r/x:manage  ${esc}:close
+agent-hub.ts: ${first ? id : text}${omitted > 0 ? `, … +${omitted}` : ""}
+agent-hub.ts: ${formatNumber(metrics.requests)} req
+agent-hub.ts: ${formatNumber(metrics.tokens)} tok
+agent-hub.ts: ${formatNumber(metrics.tools)} tools
+agent-hub.ts: ${label}
+agent-hub.ts: ${metrics.activeDurationAgents}/${metrics.reportedAgents} timed
+agent-hub.ts: ${metrics.reportedAgents}/${view.entries.length} measured
+agent-hub.ts: ${omitted}${segments.slice(0, most).toReversed().join("")}
+agent-hub.ts: ${prefix}${oneLine(line.summary, Math.max(1, width - visibleWidth(prefix)))}
+agent-hub.ts: ${prefix}${pen.dimSep}${oneLine(row.summary, available)}
+agent-hub.ts: ${tab("agents", "1 Agents")}${pen.dimSep}${tab("activity", "2 Activity")}
+agent-hub.ts: ${text}, ${id}
+agent-hub.ts: ${time} agent time
+agent-hub.ts: ${title}
+agent-hub.ts: , … +${remaining}
+agent-hub.ts: /${fieldText(view.filter)}  ·
+agent-hub.ts: /${view.filter.text}  ·
+agent-hub.ts: Agent Hub · ${view.detail!.id}
+agent-hub.ts: Registered ${detail.registered}
+agent-hub.ts: Spawned by ${sanitizeDisplaySingleLine(detail.parent)}${children.length > 0 ? ` · ${children.length} children` : ""}
+agent-hub.ts: Usage —${pen.sep}0/${view.entries.length} measured
+agent-hub.ts: active ${detail.active}
+agent-hub.ts: search: ${fieldText(view.search)}
+agent-hub.ts: search: ${view.search.text}
+agent-hub.ts: usage ${pen.sep} ${entry.age}
+agent-hub.ts: … ${entries.length - end} more
+agent-hub.ts: … ${start} earlier
+agent-hub.ts: … ${start} more
+agent-hub.ts: ↳ ${sanitizeDisplaySingleLine(entry.parent)}
+agent-hub.ts: ⧉ ${entry.unread}
+agent-hub.tsx: "${ref.id}" is a read-only advisor transcript — cannot be killed.
+agent-hub.tsx: "${ref.id}" is a read-only advisor transcript — nothing to revive.
+agent-hub.tsx: "${ref.id}" ran outside this session and cannot be revived — its extension can start a new one.
+agent-hub.tsx: "${ref.id}" runs outside this session and cannot be revived — message it instead.
+agent-hub.tsx: ${SEP}retry ${progress.retryState.attempt}/${progress.retryState.maxAttempts}
+agent-hub.tsx: ${agent ?? (capitalized ? "Selected" : "selected")} subtree
+agent-hub.tsx: ${formatNumber(aggregate.requests)} req
+agent-hub.tsx: ${formatNumber(aggregate.tokens)} tok
+agent-hub.tsx: ${formatNumber(metrics.contextTokens)} / ${formatNumber(metrics.contextWindow)} · ${Math.round(ratio * 100)}%
+agent-hub.tsx: ${model.text} (was ${model.was})
+agent-hub.tsx: ${named.join(", ")}${more > 0 ? `, … +${more}` : ""}
+agent-hub.tsx: ${ref.id} ${ref.displayName ?? ""}
+agent-hub.tsx: ${ref.sessionFile ?? ""}:${ref.lastActivity}
+agent-hub.tsx: ${unread} unread
+agent-hub.tsx: (was ${model.was})
+agent-hub.tsx: Agent "${ref.id}" is ${ref.status} — only parked or killed agents can be revived.
+agent-hub.tsx: Context ${formatNumber(metrics.contextTokens)} / ${formatNumber(metrics.contextWindow)}
+agent-hub.tsx: Nested patch ${shortenPath(nested)}
+agent-hub.tsx: Output ${shortenPath(artifacts.outputPath)}
+agent-hub.tsx: Patch ${shortenPath(artifacts.patchPath)}
+agent-hub.tsx: Worktree branch ${artifacts.branchName}
+agent-hub.tsx: fallback → ${model.text}
+agent-hub.tsx: file://${artifacts.outputPath}
+agent-hub.tsx: retry ${progress.retryState.attempt}/${progress.retryState.maxAttempts}
+agent-hub.tsx: ↳ ${sanitizeDisplaySingleLine(ref.parentId)}
+agent-transcript-viewer.ts: $${progress.cost.toFixed(2)}
+agent-transcript-viewer.ts: ${bindingGlyph("tui.input.submit", "enter", theme)}:send  ${keys}
+agent-transcript-viewer.ts: ${keyLabel(theme, "escape")}:close
+agent-transcript-viewer.ts: ${keyLabel(theme, model.deps.expandKeys[0] ?? "ctrl+o")}:expand
+agent-transcript-viewer.ts: ${model.sendable ? "empty input → " : ""}j/k:scroll
+agent-transcript-viewer.ts: ${padTo(truncate(lines[model.scroll + row] ?? "", inner), inner)}${bar}
+agent-transcript-viewer.ts: ${ref.kind} ${sep} of ${ref.parentId}
+agent-transcript-viewer.ts: ${sep}${model.model}
+agent-transcript-viewer.ts: ${truncate(line, Math.max(0, width - 1))}
+agent-transcript-viewer.ts: Agent Hub ${sep} ${id}
+agent-transcript-viewer.ts: g/${keyLabel(theme, "shift+g")}:top/bottom
+agent-transcript-viewer.tsx: $${progress.cost.toFixed(2)}
+agent-transcript-viewer.tsx: ${SEP}
+agent-transcript-viewer.tsx: ${formatNumber(progress.toolCount)} ${currentTheme().symbols.symbol("icon.extensionTool")}
+agent-transcript-viewer.tsx: ${ref.kind} ${SEP} of ${ref.parentId}
+agent.ts: ${props.tool.name}${intent}
+agent.ts: ${row}
+agent.ts: ${stats.requests} req
+agent.ts: ${stats.tokens >= 1000 ? `${(stats.tokens / 1000).toFixed(1)}k` : stats.tokens} tok
+agent.ts: : ${typeof props.tool.intent === "string" ? props.tool.intent : props.tool.intent.map(span => span.t).join("")}
+agent.ts: retry ${props.retry.attempt}/${props.retry.max}${props.retry.error ? ` · ${props.retry.error}` : ""}
+agents-hub.ts: ${flags.join("   ")}
+agents-hub.ts: ${hint.keys.map(keyGlyph).join("/")} ${hint.label}
+agents-hub.ts: ${label} ${field}
+agents-hub.ts: ${line}
+agents-hub.ts: ${line}${" ".repeat(width - lineWidth - rightWidth - 1)}${right}
+agents-hub.ts: ${replaceTabs(body.error)}
+agents-hub.ts: ${span.t}
+agents-hub.ts: ${styled(theme, footer.prefix)}
+agents-hub.ts: ${text.slice(0, cursor)}▏${text.slice(cursor)}
+agents-hub.ts: > ${caretText(footer.text, footer.cursor)}
+agents-hub.ts: Identifier: ${spec.identifier}
+agents-hub.ts: Scope: ${body.scope}
+agents-hub.ts: adv:${row.advisor}
+agents-hub.ts: chip:${range.index}
+agents-hub.ts: pre:${row.prewalk}
+agents-hub.ts: row:${view.rows[i]!.id}
+agents-hub.ts: scope:${entry.id}
+agents-hub.ts: … ${wrapped.length - budget} more lines
+agents-hub.tsx: ${action.property}: ${propertySummary(agent, action.property)}
+agents-hub.tsx: ${agent.name} ${agent.description} ${SOURCE_LABEL[agent.source]} ${agent.overrideModel ?? ""}
+agents-hub.tsx: ${agent.name} ${agent.disabled ? "disabled" : "enabled"}
+agents-hub.tsx: ${agent.name} ${property}: ${pattern ? `on (${pattern})` : "off"}
+agents-hub.tsx: ${agent.name} model: ${base}${resolved ? ` → ${resolved}` : ""}
+agents-hub.tsx: ${assigning.property} model
+agents-hub.tsx: ${chips.agent.name} · ${chips.property}
+agents-hub.tsx: ${create.text.slice(0, create.cursor)}\n${create.text.slice(create.cursor)}
+agents-hub.tsx: ${currentTheme().symbols.symbol("status.disabled")} disable
+agents-hub.tsx: ${currentTheme().symbols.symbol("status.enabled")} ${chip.label}
+agents-hub.tsx: ${currentTheme().symbols.symbol("status.enabled")} enable
+agents-hub.tsx: ${currentTheme().symbols.symbol(agent.disabled ? "status.disabled" : "status.enabled")}
+agents-hub.tsx: ${entry.label} agents
+agents-hub.tsx: ${item.kind === "new" ? "+" : currentTheme().symbols.symbol(item.kind === "all" ? "icon.model" : "status.enabled")}
+agents-hub.tsx: ${label} · ${rows.filter(row => row.kind === "agent").length}
+agents-hub.tsx: ${strip.agent.name} ${strip.property} pattern:
+agents-hub.tsx: ${values} (role aliases like @smol and :level suffixes work; empty clears)
+agents-hub.tsx: : ${propertySummary(agent, action.property)}
+agents-hub.tsx: Created agent ${draft.identifier} at ${shortenPath(filePath)}
+agents-hub.tsx: No ${source} agents
+agents-hub.tsx: Picking ${what} for
+agents-hub.tsx: adv:${advisor}
+agents-hub.tsx: agent:${row.agent.source}:${row.agent.name}
+agents-hub.tsx: file://${agent.filePath}
+agents-hub.tsx: pre:${prewalk}
+agents-hub.tsx: source:${source}
+agents-hub.tsx: · ${chips.property} →
+agents-hub.tsx: — ${bindingGlyph("tui.select.confirm", "enter")} assigns, ${bindingGlyph("tui.select.cancel", "escape")} cancels
+annotation-review-frame.ts: ${change}${count ? `  ✎${count}` : ""}
+annotation-review-frame.ts: ${change}${count ? ` ✎${count}` : ""}
+annotation-review-frame.ts: ${fileLabel(file)} · ${line.oldLine ?? "-"}/${line.newLine ?? "-"}
+annotation-review-frame.ts: ${fileLabel(file)} · file
+annotation-review-frame.ts: ${focus} · u undo · ${keys("tab")} regions${editor} · ${keys(model.cancelKey)} cancel
+annotation-review-frame.ts: ${gutter}${piece}
+annotation-review-frame.ts: ${keys("enter")} save
+annotation-review-frame.ts: ${keys("shift+enter")} newline
+annotation-review-frame.ts: ${keys("up")}/${keys("down")}
+annotation-review-frame.ts: ${keys("up")}/${keys("down")} choose · ${keys("confirm")} edit · ${keys(model.cancelKey)} cancel
+annotation-review-frame.ts: ${keys(model.cancelKey)} close, keep note
+annotation-review-frame.ts: ${keys(model.externalEditorKey)} editor
+annotation-review-frame.ts: ${kind === "added" ? "+" : kind === "removed" ? "-" : " "}${String(number ?? "").padStart(4)}
+annotation-review-frame.ts: ${kind}:${selected}
+annotation-review-frame.ts: ${label} · line ${entry.annotation.line}
+annotation-review-frame.ts: ${label} · line ${model.sourceIndex + 1}
+annotation-review-frame.ts: ${label} · text
+annotation-review-frame.ts: ${marker}${noteLocation(model, index)} · ${note}
+annotation-review-frame.ts: ${nav}
+annotation-review-frame.ts: ${selected ? (focused ? "› " : "▎ ") : "  "}${label}${badge}
+annotation-review-frame.ts: ${selected ? `${nav} ` : "  "}${text}
+annotation-review-frame.ts: ${sliceColumns(base, 0, column)}${shown}${sliceColumns(base, column + span, width)}
+annotation-review-frame.ts: ${upDown} file · ${keys("confirm")} diff · a/${keys("shift+a")} file note · e edit note
+annotation-review-frame.ts: ${upDown} select · ${keys("confirm")} confirm
+annotation-review-frame.ts: ${withBg(fit(line, width), diffBackground(kind, selected))}${BG_DEFAULT}
+annotation-review-frame.ts: +${file.linesAdded}/-${file.linesRemoved}
+annotation-review-frame.ts: Edit annotation · ${hint}
+annotation-review-frame.ts: · ${keys(model.externalEditorKey)} editor
+annotation-review-frame.ts: …${lines[0] ?? ""}
+annotation-review-frame.ts: ✎${count}
+annotation-review-model.ts: ${file.path} (${file.occurrence})
+annotation-review-model.ts: Failed to open external editor: ${error instanceof Error ? error.message : String(error)}
+annotation-review.tsx: ${color} mono
+annotation-review.tsx: ${count} ${noun}${count === 1 ? "" : "s"}
+annotation-review.tsx: ${oldCell} ${newCell}
+annotation-review.tsx: ${replaceTabs(match[2])}
+annotation-review.tsx: ${span.s} mono
+annotation-review.tsx: +${added}
+annotation-review.tsx: Line ${annotation.line}
+annotation-review.tsx: Line ${annotation.newLine}
+annotation-review.tsx: Removed line ${annotation.oldLine ?? ""}
+annotation-review.tsx: Renamed from ${statusText(file.oldPath)}
+annotation-review.tsx: c${model.chooser?.selected ?? 0}
+annotation-review.tsx: f${index}
+annotation-review.tsx: f${model.fileIndex}
+annotation-review.tsx: l${model.sourceIndex}
+annotation-review.tsx: l${sourceIndex}
+annotation-review.tsx: line ${model.sourceIndex + 1}
+annotation-review.tsx: line ${source?.newLine ?? source?.oldLine ?? ""}
+annotation-review.tsx: n${index}
+annotation-review.tsx: r${rowIndex}
+annotation-review.tsx: removed line ${source.oldLine ?? ""}
+annotation-review.tsx: −${removed}
+annotation-review.tsx: ✎ ${count}
+ansi.ts: … ${hidden} more lines
+app-model.ts: ${file.area}:${file.path}
+app-model.ts: ${outcome.stagedHunks} of ${outcome.totalHunks} hunks
+app-model.ts: ${outcome.wholeFiles} whole file${outcome.wholeFiles === 1 ? "" : "s"}
+app-model.ts: Discard changes to ${action.selection.label}? Press ${keyHint("delete")} again to confirm
+app-model.ts: Discard hunk? Press ${keyHint("x")} (or click) again to confirm
+app-model.ts: Discard selected lines? Press ${keyHint("x")} again to confirm
+app-model.ts: Discarded ${action.selection.label}
+app-model.ts: Filtering changes: ${prompt}
+app-model.ts: Generated message needs review: ${generated.validationError}
+app-model.ts: No changes matched "${prompt}"
+app-model.ts: Staged ${action.selection.label}
+app-model.ts: Staged ${parts.join(" + ")} (${outcome.matchedFiles}/${outcome.totalFiles} files matched)
+app-model.ts: Unstaged ${action.selection.label}
+app.ts: ${app.model.branch ?? "detached"}
+app.ts: ${app.model.headCommit?.shortSha ?? "commit"}
+app.ts: ${glyphs.close}
+app.ts: ${glyphs.down}
+app.ts: ${glyphs.file}
+app.ts: ${glyphs.hunk}
+app.ts: ${glyphs.inline}
+app.ts: ${glyphs.split}
+app.ts: ${glyphs.up}
+app.ts: ${glyphs.wrap}
+app.ts: ${glyphs.ws}+
+app.ts: ${left.text}${spaces(leftPad)}${shown}${spaces(pad)}${right.text}
+app.ts: ${padTo(pane, layout.centerWidth)}${divider}${right[i] ?? ""}
+app.ts: ${row.text}${spaces(pad)}${right.text}
+app.ts: ${wsLabel}
+app.ts: view:${view}
+app.ts: · ${key("c")} commit
+app.ts: · ${key("s", "u")} stage · ${key("x", "delete")} discard
+app.ts: · ${key("shift+up", "shift+down")} select
+app.ts: · ${key("space")} stage · ${key("delete")} discard
+app.tsx: ${file.origPath} → ${file.path}
+app.tsx: ${verb} ${file.path}
+app.tsx: ${verb} file
+app.tsx: +${doc.additions}
+app.tsx: Close (${formatTooltipKey("q")})
+app.tsx: Ignore whitespace (${formatTooltipKey("b")})
+app.tsx: Ignoring formatting and imports; show all (${formatTooltipKey("b")})
+app.tsx: Ignoring whitespace; also ignore formatting (${formatTooltipKey("b")})
+app.tsx: Keyboard shortcuts (${formatTooltipKey("?")})
+app.tsx: LFS object ${asset.oid.slice(0, 12)} not fetched${size(asset.byteLength)}
+app.tsx: Loading ${file?.path ?? "diff"}…
+app.tsx: Next change (${formatTooltipKey("alt+down")})
+app.tsx: Previous change (${formatTooltipKey("alt+up")})
+app.tsx: Wrap lines (${formatTooltipKey("w")})
+app.tsx: binary${size(asset.byteLength)}
+app.tsx: image ${asset.image.widthPx}×${asset.image.heightPx}${size(asset.image.byteLength)}
+app.tsx: media-${Bun.hash(mediaRef.path).toString(36)}
+app.tsx: text${size(asset.byteLength)}
+app.tsx: too large to diff${size(asset.byteLength)}
+app.tsx: view:${item}
+app.tsx: · ${(bytes / 1024).toFixed(1)} KB
+app.tsx: · ${bytes} B
+app.tsx: −${doc.deletions}
+approval-dialog.ts: ${bindingGlyph("tui.input.submit", "enter", theme)} deny and send
+approval-dialog.ts: ${bindingGlyph("tui.select.cancel", "escape", theme)} deny
+approval-dialog.ts: ${bindingGlyph("tui.select.confirm", "enter", theme)} select
+approval-dialog.ts: ${bindingGlyph("tui.select.pageUp", "pageUp", theme)}/${bindingGlyph("tui.select.pageDown", "pageDown", theme)} scroll
+approval-dialog.ts: ${box.teeRight}${box.horizontal.repeat(cx.width - 2)}${box.teeLeft}
+approval-dialog.ts: ${expandKeyLabel(theme)} ${term.expanded ? "less" : "details"}
+approval-dialog.ts: ${keyLabels(theme, appApproveKeys())} approve
+approval-dialog.ts: ${label}
+approval-dialog.ts: ${selectNavGlyphs(theme)} choose
+approval-dialog.tsx: # ${note}
+approval-dialog.tsx: ${expanded() ? "Summarize" : "Show every detail of"} this call  ${keyTitle(expandKey)}
+approval-dialog.tsx: ${glyph}
+approval-dialog.tsx: ${glyph} Remember across sessions
+approval-dialog.tsx: ${title}${options.timeout !== undefined ? ` (${Math.round(options.timeout / 1000)}s)` : ""}
+approval-dialog.tsx: Approve this call  ${keyTitle(appApproveKeys()[0] ?? "ctrl+enter")}
+approval-dialog.tsx: Deny this call  ${keyTitle(actionKeyId("tui.select.cancel", "escape"))}
+approval-dialog.tsx: grant${i}
+approval-dialog.tsx: segment${i}
+approval-dialog.tsx: tool.${tool.replace(/_(\w)/g, (_, c: string) => c.toUpperCase())}
+args.ts: "${truncate(escaped, maxLen)}"
+args.ts: ${key}=${formatArgValue(args[key], CHARACTER_VALUE_LEN)}
+args.ts: ${key}=${formatArgValue(args[key], valueMax)}
+args.ts: ${out}${MORE}
+args.ts: ${out}${sep}${truncate(piece, cap)}
+args.ts: [${value.length} items]
+args.ts: {${Object.keys(value).length} keys}
+ask-dialog.ts: ${keyGlyph("ctrl+o")} ${model.expanded ? "collapse" : "expand"}
+ask-dialog.ts: ${mark}
+ask-dialog.ts: Ask (${model.remaining}s)
+ask.ts: ${i === 0 ? `  ${glyph(option.checked)} ` : "    "}${part}
+ask.ts: ${shown}
+ask.tsx: ${card.yes} →
+ask.tsx: ${nodeKey}.${at}
+ask.tsx: ${oneLine(note.option)}: ${clean(note.text)}
+ask.tsx: q${form.fields.indexOf(block.field)}
+ask.tsx: ← ${card.no}
+ask.tsx: ✎ ${oneLine(note.option)}: ${oneLine(note.text)}
+assistant.ts: #${out.toString(16).padStart(6, "0")}
+assistant.ts: ${" ".repeat(terminalPaddingX())}${imageLink(cx, label, propsOf<{ blob?: string }>(image).blob)}
+assistant.ts: ${pad}${row}
+assistant.ts: ${row}
+assistant.ts: Error: ${line}
+assistant.ts: [Image: ${mime}]
+assistant.ts: · ${formatNumber(dots.tokens)}
+assistant.ts: · ${rate.toFixed(1)} toks/s
+ast-edit.ts: searched ${searched}
+ast-edit.tsx: ${change[1]}${change[3]}
+ast-edit.tsx: ${ops.length} rewrites
+ast-edit.tsx: +${added}
+ast-edit.tsx: +${file.added}
+ast-edit.tsx: \u2212${file.removed}
+ast-edit.tsx: \u2212${removed}
+ast-edit.tsx: in ${details.scopePath}
+ast-edit.tsx: in ${headScope}
+ast-edit.tsx: in ${paths.map(displayPath).join(", ")}
+ast-edit.tsx: searched ${countText(details.filesSearched, "file")}
+ast-grep.ts: ${head(cx, term, "error")}\n${errorDetail(theme, term.error ?? "")}
+ast-grep.ts: searched ${term.filesSearched ?? 0}
+ast-grep.ts: searched ${term.filesSearched}
+ast-grep.ts: skip:${term.skip}
+ast-grep.tsx: in ${details.scopePath}
+ast-grep.tsx: in ${scope}
+ast-grep.tsx: limit reached; narrow path or use skip=${nextSkip} for the next page
+ast-grep.tsx: searched ${filesSearched}
+ast-grep.tsx: skip:${skip}
+autoresearch.ts: ${run.status}${run.facts ? ` ${run.facts}` : ""}
+autoresearch.ts: Full output: ${run.fullOutputPath}
+autoresearch.ts: Running ${term.running.elapsed}...
+autoresearch.tsx: ${details.durationSeconds.toFixed(1)}s
+autoresearch.tsx: ${details.metricName ?? "metric"}=${metricText(details.parsedPrimary, details.metricUnit, true)}
+autoresearch.tsx: ${experiment.confidence}x
+autoresearch.tsx: ${fixed ? value.toFixed(2) : String(value)}${unit ?? ""}
+autoresearch.tsx: ${name}=${metric}
+autoresearch.tsx: Running ${elapsed}…
+autoresearch.tsx: exit=${details.exitCode}
+badge.ts: [${props.text}]
+bash.ts: $ ${commandPrefix}
+bash.ts: $ ${prefix}
+bash.ts: ${(Math.round(ms / 100) / 10).toFixed(1)}s
+bash.ts: ${Math.floor(ms)}ms
+bash.ts: ${icon}${stat.iconSeparator ?? " "}${stat.text}
+bash.ts: ${lead}${line}
+bash.ts: ${mins}m
+bash.ts: ${mins}m${secs}s
+bash.ts: elapsed ${clockText(Math.floor(elapsed / 1000) * 1000)}
+bash.tsx: "${value.replace(/\\$/, "")}"
+block.ts: ${Math.max(0, Math.floor((cx.now() - term.startedAt) / 1000))}s
+block.ts: ${compactGlyph(node, props, cx, true)} ${text}
+block.ts: ${elapsed}
+block.ts: ${glyph} ${shown}
+block.ts: ${row}
+block.ts: ${row}${tail}
+block.ts: · ${detail}
+btw-answer.tsx: ➤ ${BTW_INJECTED_LABEL}
+btw-aside.ts: ${rail}${row}
+btw-controller.ts: /btw branch unavailable: ${unavailableReason}
+btw-controller.ts: /btw prompt not sent · ${retry} to retry
+btw-controller.ts: Aside could not steer the agent: ${reason ?? "dropped"}
+btw-controller.ts: Cannot branch /btw: ${toError(error).message}
+btw-controller.ts: Cannot inject /btw prompt: ${reason}
+btw-controller.ts: Cannot open /btw history: ${toError(error).message}
+btw-controller.ts: Cannot steer with /btw: ${reason}
+btw-controller.ts: Copied /btw ${what} to clipboard
+btw-controller.ts: Could not save /btw history: ${toError(error).message}
+btw-controller.ts: Message not sent${reason ? `: ${reason}` : ""} · back in the editor
+btw-controller.ts: The agent finished: sent it ${what}
+btw-controller.ts: The agent stopped: ${what} went back to the editor
+btw-controller.ts: held:${key}
+btw-controller.ts: steer:${key}
+btw-controller.ts: verbatim:${Snowflake.next()}
+btw-controller.ts: your ${pending.length} messages
+btw-history-panel-model.ts: ${draft.text.slice(0, from)}${line}${draft.text.slice(to)}
+btw-history-panel-model.ts: Could not start the follow-up. Your draft is kept; ${actionKey("tui.input.submit")} to retry.
+btw-history-panel-model.ts: Follow-up was not started. Your draft is kept; ${actionKey("tui.input.submit")} to retry.
+btw-history-panel.ts: ${before}\u0000${after}
+btw-history-panel.ts: ${border(box.vertical)} ${padTo(truncate(line, inner, ""), inner)} ${border(box.vertical)}
+btw-history-panel.ts: ${box.bottomLeft}${box.horizontal.repeat(Math.max(0, width - 2))}${box.bottomRight}
+btw-history-panel.ts: ${keyGlyph("tab")}/${keyGlyph("ctrl+/")}
+btw-history-panel.ts: ${label}
+btw-history-panel.ts: ${prefix}${question}
+btw-history-panel.ts: ${question}
+btw-history-panel.ts: ${status.label} · ${DATE_FORMAT.format(turn.createdAt)}
+btw-history-panel.ts: History (${model.records.length})
+btw-history-panel.ts: Topic: ${sanitizeDisplayLine(record ? topicLabel(record) : "")}
+btw-history-panel.ts: f/${bindingGlyph("tui.select.confirm", "enter")}
+btw-history-panel.tsx: ${props.label}  ${keyTitle(props.shortcut)}
+btw-history-panel.tsx: · ${followUps} follow-up${followUps === 1 ? "" : "s"}
+btw-note.tsx: btw-${key}
+btw-note.tsx: turn-${index}
+btw-panel.tsx: ${currentTheme().symbols.symbol("status.pending")} Waiting for response…
+btw-panel.tsx: ${question}
+btw-panel.tsx: ${symbols.symbol("status.error")} Error
+btw-panel.tsx: ${symbols.symbol("status.pending")} Branching to chat…
+btw-panel.tsx: ${symbols.symbol("status.warning")} Cancelled
+btw-panel.tsx: /btw ${props.question}
+btw.ts: ${(term.title ?? "").replace(/[\r\n]+/g, " ")}${term.copied ? " ✓ Copied" : ""}
+btw.ts: ${plainText(statusProps.spans)}${hintLine}
+btw.ts: ${prefix}${line}
+btw.ts: · ${hintText(hints, " · ")}
+button.ts: [ ${parts.join(" ")} ]
+card.ts: ${box.bottomLeft}${box.horizontal.repeat(width - 2)}${box.bottomRight}
+card.ts: ${marker(theme, props.collapsible, props.collapsed)}${styledText(theme, props.head)}
+card.ts: ${side} ${padTo(truncate(row, inner, ""), inner)} ${side}
+card.ts: … ${hidden} more line${hidden === 1 ? "" : "s"}
+changes.ts: ${counts}
+changes.ts: ${shown} ${counts}
+changes.ts: +${added}
+changes.ts: -${removed}
+changes.tsx: ${facts.count} in ${facts.dir}
+changes.tsx: ${file.from} → ${file.label}
+changes.tsx: ${files.length} file${files.length === 1 ? "" : "s"}
+changes.tsx: ${spans.length > 0 ? " " : ""}−${file.removed}
+changes.tsx: +${file.added}
+checklist.ts: ${box} ${content}
+checklist.ts: ${index === 0 ? lead : `${guides}${guide} `}${row}
+checklist.ts: ${index === undefined ? "" : `${romanNumeral(index + 1)}. `}${styledText(theme, phase.title)}
+checklist.ts: ${lead}${content}
+checklist.ts: ${phase.items.filter(isClosedItem).length}/${phase.items.length}
+checklist.ts: ${styledText(theme, item.note)}
+chips.ts: ${" ".repeat(Math.floor(pad / 2))}${row}${" ".repeat(Math.ceil(pad / 2))}
+chips.ts: ${left}${box.horizontal.repeat(INNER_COLS)}${right}
+chips.ts: ${side}${row}${side}
+chips.ts: chip.${kind}
+chips.tsx: ${content.length} chars
+chips.tsx: +${lines} lines
+cleanse-command-controller.ts: ${checker.label} — ${checker.command}
+cleanse-command-controller.ts: A /cleanse run is already active — ${actionKey("app.interrupt", this.ctx.keybindings)} cancels it.
+cleanse-command-controller.ts: Run all ${checkers.length} discovered checker${checkers.length === 1 ? "" : "s"}
+cleanse-panel.ts: ${label}
+cleanse-panel.tsx: $${repair.cost.toFixed(3)}
+cleanse-panel.tsx: ${(ms / 1000).toFixed(1)}s
+cleanse-panel.tsx: ${Math.floor(s / 60)}m ${s % 60}s
+cleanse-panel.tsx: ${Math.round(ms)}ms
+cleanse-panel.tsx: ${check.label}
+cleanse-panel.tsx: ${currentTheme().symbols.symbol(`status.${end.tone}`)} ${end.label}
+cleanse-panel.tsx: ${error}
+cleanse-panel.tsx: ${files[0]} +${files.length - 1}
+cleanse-panel.tsx: ${formatNumber(lane.tokens)} tok
+cleanse-panel.tsx: ${formatNumber(repair.tokens)} tok
+cleanse-panel.tsx: ${issues} ${issues === 1 ? "issue" : "issues"}
+cleanse-panel.tsx: ${outcome.name}
+cleanse-panel.tsx: ${repair.finished} of ${total} repair lanes finished
+cleanse-panel.tsx: ${repair.finished}/${total} lanes
+cleanse-panel.tsx: ${repair.lanes.length} running
+cleanse-panel.tsx: ${request}
+cleanse-panel.tsx: /cleanse${request?.trim() ? ` ${request.replace(/\s+/g, " ").trim()}` : ""}
+cleanse-panel.tsx: agent-${stableKey(lane.name)}
+cleanse-panel.tsx: checker-${stableKey(checker.id)}
+cleanse-panel.tsx: group ${assignment.index + 1}
+cleanse-panel.tsx: log-${entry.id}
+cleanse-panel.tsx: · ${facts.join(" · ")}
+cleanse-panel.tsx: · ${shortDuration(durationMs)}
+code-cell.ts: ${expandHint(theme)}
+code-cell.ts: ${label}
+code-cell.ts: ${moreLines(hidden)} ${expandHint(theme)}
+code-cell.ts: ${moreLines(hidden)}${cell.expanded ? "" : ` ${expandHint(theme)}`}
+code-cell.ts: ${pad}${moreLines(hidden)}${hint}
+code-cell.ts: ${pad}… ${hidden} earlier ${hidden === 1 ? "line" : "lines"}${hint}
+code-cell.ts: [${cell.index + 1}/${cell.total}]
+code-cell.ts: … ${count} more ${count === 1 ? "line" : "lines"}
+code.ts: ${" ".repeat(gutterWidth - 1)}…
+code.ts: ${j === 0 ? gutter : rest}${part}
+code.ts: ${tone ? "*" : " "}${String(n).padStart(gutterWidth - 1)}
+codex-reset-fireworks.ts: ${[...(term.title ?? "").toUpperCase()].join(" ").replace(/ {3}/g, "   ")}
+codex-reset-fireworks.ts: ${lead}${edge(`${box.bottomLeft}${box.horizontal.repeat(inner)}${box.bottomRight}`)}
+codex-reset-fireworks.ts: ${term.line ?? ""} · ${keyLabel(theme, "escape")} to return
+codex-reset-fireworks.tsx: ${banked} · ${event.available} available
+codex-reset-fireworks.tsx: ${event.added} resets banked
+colors.ts: ${RESET}${bg}
+colors.ts: ${bgHex(hex)}${fgHex(contrastOn(hex))}${label}${RESET}
+colors.ts: ${bgHex(mixHex(canvas, text, 0.1))}${fgHex(mixHex(canvas, text, 0.62))}${label}${RESET}
+colors.ts: ${bgHex(mixHex(canvasHex(theme), hex, 0.18))}${fgHex(hex)}${label}${RESET}
+colors.ts: ${fgHex(fill)}▐${bgHex(fill)}${fgHex(contrastOn(fill))}${label}${RESET}${fgHex(fill)}▌${RESET}
+colors.ts: ${withBg(text, selectionBg(theme))}${RESET}
+command-controller-shared.ts: ${src.providerName}|${src.path}
+command-controller.ts: "${path.basename(resolvedPath)}" does not exist. Create it?
+command-controller.ts: ### ${history[i].changed_at}\n\n\`\`\`diff\n${diff}\n\`\`\`
+command-controller.ts: $${usedAmount.toFixed(2)}
+command-controller.ts: ${Snowflake.next()}-tmp.txt
+command-controller.ts: ${Snowflake.next()}.html
+command-controller.ts: ${a.contextTokens.toLocaleString()}
+command-controller.ts: ${accountId}${orgSuffix(report)}
+command-controller.ts: ${accountLabels.join(" ")}
+command-controller.ts: ${active ? "● " : ""}${label}
+command-controller.ts: ${active ? uiTheme.fg("accent", account) : account}
+command-controller.ts: ${activeModel.provider}/${activeModel.id}
+command-controller.ts: ${bars.join(" ")} ${amountText}
+command-controller.ts: ${bar}${stacked ? "\n  " : " "}${uiTheme.fg(color, allowance)}
+command-controller.ts: ${bold("Messages")}\n
+command-controller.ts: ${bold("Provider")}\n
+command-controller.ts: ${bold("Tokens")}\n
+command-controller.ts: ${bold(row.agent.id)}
+command-controller.ts: ${currentTheme().fg("dim", "AI Credits (reported):")} ${formatAiuCredits(stats.aiu, 4)}\n
+command-controller.ts: ${currentTheme().fg("dim", "Assistant:")} ${stats.assistantMessages}\n
+command-controller.ts: ${currentTheme().fg("dim", "Assistant:")} ${stats.messages.assistant.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Cache Read:")} ${stats.tokens.cacheRead.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Cache Write:")} ${stats.tokens.cacheWrite.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Calls without billing frame:")} ${stats.aiu.unknownCalls.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Calls without token counts:")} ${stats.tokensMissingCalls.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Committed ACU:")} ${formatCreditValue(stats.credits.acuCost)}\n
+command-controller.ts: ${currentTheme().fg("dim", "Committed Credits:")} ${formatCreditValue(stats.credits.committedCost)}\n
+command-controller.ts: ${currentTheme().fg("dim", "Context:")} ${ctx}\n
+command-controller.ts: ${currentTheme().fg("dim", "Cost:")} $${stats.cost.toFixed(4)}\n
+command-controller.ts: ${currentTheme().fg("dim", "Credits:")} ${formatCreditValue(stats.credits.cost)}\n
+command-controller.ts: ${currentTheme().fg("dim", "Edit Rejections:")} ${total} ${currentTheme().fg("dim", `(${breakdown})`)}\n
+command-controller.ts: ${currentTheme().fg("dim", "File:")} ${stats.sessionFile ?? "In-memory"}\n
+command-controller.ts: ${currentTheme().fg("dim", "ID:")} ${stats.sessionId}\n
+command-controller.ts: ${currentTheme().fg("dim", "Input:")} ${stats.tokens.input.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Local:")} ${session.localRoot}\n
+command-controller.ts: ${currentTheme().fg("dim", "Messages:")} ${a.messages.total.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Model:")} ${a.model.provider}/${a.model.id}\n
+command-controller.ts: ${currentTheme().fg("dim", "Model:")} ${model.provider}/${model.id}\n
+command-controller.ts: ${currentTheme().fg("dim", "No model is assigned to the 'advisor' role.")}\n
+command-controller.ts: ${currentTheme().fg("dim", "No model selected")}\n
+command-controller.ts: ${currentTheme().fg("dim", "None connected")}\n
+command-controller.ts: ${currentTheme().fg("dim", "Output:")} ${stats.tokens.output.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Premium Requests:")} ${normalizedPremiumRequests.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Running:")} ${replaceTabs(sanitizeText(formatRuntimeIdentity(running)))}\n
+command-controller.ts: ${currentTheme().fg("dim", "Running:")} ${tree.running.length}\n
+command-controller.ts: ${currentTheme().fg("dim", "Served:")} ${routed.join(", ")}\n
+command-controller.ts: ${currentTheme().fg("dim", "Spend:")} ${a.tokens.input.toLocaleString()} in / ${a.tokens.output.toLocaleString()} out
+command-controller.ts: ${currentTheme().fg("dim", "Tokens:")} ${stats.contextTokens.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Tokens:")} ${stats.tokens.total.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Tool Calls:")} ${stats.toolCalls}\n
+command-controller.ts: ${currentTheme().fg("dim", "Tool Results:")} ${stats.toolResults}\n
+command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.cost.toFixed(4)}\n
+command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.messages.total.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.tokens.total.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.totalMessages}\n\n
+command-controller.ts: ${currentTheme().fg("dim", "User:")} ${stats.messages.user.toLocaleString()}\n
+command-controller.ts: ${currentTheme().fg("dim", "User:")} ${stats.userMessages}\n
+command-controller.ts: ${currentTheme().fg("dim", `${label}:`)} ${replaceTabs(sanitizeText(value))}\n
+command-controller.ts: ${currentTheme().fg("dim", `${row.label}:`)} ${value}\n

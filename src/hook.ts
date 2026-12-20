@@ -54,10 +54,13 @@ const ALL_KINDS: readonly string[] = [
 	"text", "toast", "tool", "tree", "web",
 ];
 
-/** Kinds holding user data, code, diffs, or LLM output — never mutate their text. */
+/** Kinds holding user data, code, diffs, or LLM output — never mutate their text/value. */
 const SKIP_KINDS = new Set<string>([
-	"code", "diff", "json", "md", "editor", "input", "image", "chart", "web", "icon", "kbd", "spacer", "elapsed",
+	"code", "diff", "json", "md", "image", "chart", "web", "icon", "kbd", "spacer", "elapsed",
 ]);
+
+/** Input field kinds: NEVER mutate `text`/`value`, ONLY translate `placeholder` / `term.placeholder`. */
+const PLACEHOLDER_ONLY_KINDS = new Set<string>(["editor", "input"]);
 
 /** Role prefixes holding user prompts, assistant replies, or raw tool outputs. */
 const SKIP_ROLE_PREFIXES = [
@@ -79,6 +82,7 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.model-hub",
 	"omp.model-picker",
 	"omp.model-browser",
+	"omp.hub",
 	"omp.agents",
 	"omp.agent-hub",
 	"omp.sessions",
@@ -415,6 +419,39 @@ let lastRoleCount = -1;
 let wrappedKindCount = 0;
 let wrappedRoleCount = 0;
 
+function wrapPlaceholderOnly(node: UiNodeLike): UiNodeLike {
+	const proxy = Object.create(node) as UiNodeLike;
+	Object.defineProperty(proxy, "props", {
+		configurable: true,
+		value: () => {
+			const orig = node.props();
+			if (!isEnabled() || !orig || typeof orig !== "object") return orig;
+			const rec = orig as Record<string, unknown>;
+			let clone: Record<string, unknown> | null = null;
+			if (rec.placeholder !== undefined && rec.placeholder !== null && rec.placeholder !== "") {
+				const nextP =
+					typeof rec.placeholder === "string" ? translateGlobal(rec.placeholder) : translateTspText(rec.placeholder);
+				if (nextP !== rec.placeholder) {
+					clone = { ...rec, placeholder: nextP };
+				}
+			}
+			if (rec.term && typeof rec.term === "object") {
+				const tRec = rec.term as Record<string, unknown>;
+				if (tRec.placeholder !== undefined && tRec.placeholder !== null && tRec.placeholder !== "") {
+					const nextTP =
+						typeof tRec.placeholder === "string" ? translateGlobal(tRec.placeholder) : translateTspText(tRec.placeholder);
+					if (nextTP !== tRec.placeholder) {
+						if (!clone) clone = { ...rec };
+						clone.term = { ...tRec, placeholder: nextTP };
+					}
+				}
+			}
+			return clone ?? orig;
+		},
+	});
+	return proxy;
+}
+
 function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): PainterFn {
 	if (wrappedFns.has(orig)) return orig;
 
@@ -423,6 +460,11 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 		maybeWrapLazyRoles();
 
 		if (!isEnabled() || !hostPaint) return orig(node, cx);
+
+		// For editor/input fields, ONLY translate right-aligned/empty `placeholder` — NEVER user text/value!
+		if (PLACEHOLDER_ONLY_KINDS.has(kind)) {
+			return orig(wrapPlaceholderOnly(node), cx);
+		}
 
 		const role = fixedRole ?? hostPaint.roleOf(node);
 		if (SKIP_KINDS.has(kind) || isSkippedRole(role)) {

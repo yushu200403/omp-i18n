@@ -79,6 +79,18 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Switch to\s+(.+)$/, replace: (_m, rest) => `切换至 ${rest}` },
 	{ re: /^Current:\s*(.+)$/, replace: (_m, rest) => `当前：${translateShortValue(rest)}` },
 	{ re: /^Status:\s*(.+)$/, replace: (_m, rest) => `状态：${translateShortValue(rest)}` },
+	// Composer right-side empty-field placeholder hints (`composer-hints.ts`, `interactive-mode.ts`)
+	{ re: /^to see\s+(\d+)\s+running agents?$/, replace: "查看 $1 个运行中的智能体" },
+	{ re: /^to change thinking effort$/, replace: "切换推理强度" },
+	{ re: /^↑\s*answer the questions above,\s*or type here to skip them$/, replace: "↑ 回答上方问题，或在此输入以跳过" },
+	{ re: /^Press Enter again to run\s+(\S+);\s*add a leading space to send\s+"(.+)"\s+as a message$/, replace: '再按一次 Enter 运行 $1；行首加空格以作为消息发送 "$2"' },
+	{ re: /^Press\s+(.+?)\s+again to clear the prompt$/, replace: "再按一次 $1 清空输入" },
+	{ re: /^A bash command is already running\.\s*Press\s+(.+?)\s+to cancel it first\.?$/, replace: "已有 bash 命令正在运行，请先按 $1 取消。" },
+	{ re: /^A Python execution is already running\.\s*Press\s+(.+?)\s+to cancel it first\.?$/, replace: "已有 Python 代码正在运行，请先按 $1 取消。" },
+	{ re: /^Testing connection to\s+"(.+?)"\.\.\.\s*\((.+?)\s+to cancel\)$/, replace: '正在测试 "$1" 连接…（按 $2 取消）' },
+	{ re: /^Waiting for authorization\.\.\.\s*\(Press\s+(.+?)\s+to cancel,\s*5 minute timeout\)$/, replace: "等待授权中…（按 $1 取消，5 分钟超时）" },
+	{ re: /^(.+?)\s+to paste inline$/, replace: "$1 内联粘贴" },
+
 	// Model assignment / role / thinking grey status notices (`showStatus`)
 	{ re: /^(Default|Smol|Slow|Vision|Plan|Commit|Tiny|Memory|Task|Advisor|Widget|Image|Web|Speech|Dictation|Judge)\s+model:\s*(.+)$/, replace: (_m, role, model) => `${translateRoleName(role)}模型：${model}` },
 	{ re: /^Agent\s+(\S+)\s+model:\s*(.+)$/, replace: "智能体 $1 模型：$2" },
@@ -300,6 +312,14 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["Shared workspace · per-agent LoC not attributable", "共享工作区 · 无法按智能体统计改动行数"],
 	["Read-only · 0 LoC", "只读 · 0 行改动"],
 	["Select an agent to inspect", "选择智能体以查看详情"],
+	["No response or tool activity yet", "暂无回复或工具活动"],
+	["1 Agents", "1 智能体"],
+	["2 Activity", "2 活动"],
+	["By parent", "按父级"],
+	["Recent activity", "最近活动"],
+	["fallback →", "回退 →"],
+	["usage —", "用量 —"],
+	["search: ", "搜索："],
 	["Select an extension", "选择扩展"],
 	["to view details", "以查看详情"],
 	["pick what to put on the clipboard", "选择要复制到剪贴板的内容"],
@@ -497,6 +517,14 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\b(\d+)\s+failed\b/g, "$1 项失败"],
 	[/\b(\d+)\s+notes?\b/g, "$1 条批注"],
 	[/\b(\d+)\s+children\b/g, "$1 个子项"],
+	[/\b(\d+)\s+earlier\b/g, "$1 条更早"],
+	[/\b(\d+)\s+running agents?\b/g, "$1 个运行中的智能体"],
+	[/\bto see (\d+) running agents?\b/g, "查看 $1 个运行中的智能体"],
+	[/\bto change thinking effort\b/g, "切换推理强度"],
+	[/\bSpawned by\s+/g, "由谁创建："],
+	[/\bRegistered\s+/g, "注册于 "],
+	[/\bactive\s+(?=\d)/g, "活跃 "],
+	[/\(was\s+([^)]+)\)/g, "（实际 $1）"],
 	[/\[Image:\s*([^\]]+)\]/g, "[图片：$1]"],
 	[/\b(\d+)\s+of\s+(\d+)\s+answered\b/g, "已答 $1 / $2"],
 	[/\b(\d+)\s+usable\b/g, "$1 次可用"],
@@ -570,12 +598,12 @@ const SHORT_VALUES: Readonly<Record<string, string>> = {
 	Always: "始终",
 	Never: "从不",
 	Manual: "手动",
-	minimal: "极简",
-	low: "低",
-	medium: "中",
-	high: "高",
-	max: "最高",
-	full: "完整",
+	"minimal": "最低",
+	"low": "低",
+	"medium": "中",
+	"high": "高",
+	"max": "最高",
+	"full": "完整",
 	compact: "紧凑",
 	fast: "快速",
 	slow: "慢速",
@@ -587,6 +615,11 @@ const SHORT_VALUES: Readonly<Record<string, string>> = {
 	user: "用户",
 	local: "本地",
 	remote: "远程",
+	hidden: "已隐藏",
+	visible: "已显示",
+	minimal: "最低",
+	min: "最低",
+	ultra: "Ultra",
 };
 
 const NOUN_MAP: Readonly<Record<string, string>> = {
@@ -655,7 +688,7 @@ const ROLE_NAME_MAP: Readonly<Record<string, string>> = {
 	Judge: "评审",
 };
 
-/** Uppercase role tags rendered in Model Hub (`omp.model-hub`) & Model Browser chips. */
+/** Uppercase & lowercase role tags/chips rendered in Model Hub (`omp.model-hub`) & Model Browser. */
 const MODEL_HUB_TAG_MAP: Readonly<Record<string, string>> = {
 	DEFAULT: "默认",
 	SMOL: "快速",
@@ -673,18 +706,38 @@ const MODEL_HUB_TAG_MAP: Readonly<Record<string, string>> = {
 	SPEECH: "语音",
 	DICTATION: "听写",
 	JUDGE: "评审",
+	// Lowercase `roleChipLabel()` forms rendered in Model Browser chips & Model Hub strips
+	default: "默认",
+	smol: "快速",
+	slow: "深思",
+	vision: "视觉",
+	plan: "规划",
+	commit: "提交",
+	tiny: "微型",
+	memory: "记忆",
+	task: "子智能体",
+	advisor: "顾问",
+	widget: "组件",
+	image: "生图",
+	web: "联网",
+	speech: "语音",
+	dictation: "听写",
+	judge: "评审",
+	current: "当前",
 };
 
-/** Thinking / reasoning effort labels (standardized Chinese terminology). */
+/** Thinking / reasoning effort labels — exact user-specified mapping (`ultra` kept verbatim as `Ultra`). */
 const THINKING_LABEL_MAP: Readonly<Record<string, string>> = {
 	inherit: "继承默认",
-	off: "关闭",
-	minimal: "极简",
+	off: "关",
+	min: "最低",
+	minimal: "最低",
 	low: "低",
 	medium: "中",
 	high: "高",
 	xhigh: "超高",
 	max: "最高",
+	ultra: "Ultra",
 	persistent: "持续",
 	auto: "自动",
 };
@@ -1008,6 +1061,44 @@ export function translateTipValue(val: unknown): unknown {
 	return translateTspText(val);
 }
 
+/** `omp.hub` (Alt+A / double-tap left) colon-delimited key hints & status labels. */
+const HUB_COLON_HINTS: ReadonlyArray<readonly [RegExp, string]> = [
+	[/:agents\b/g, ":智能体"],
+	[/:activity\b/g, ":活动"],
+	[/:select\b/g, ":选择"],
+	[/:roster\b/g, ":花名册"],
+	[/:details\b/g, ":详情"],
+	[/:scroll\b/g, ":滚动"],
+	[/:open\b/g, ":打开"],
+	[/:transcript\b/g, ":对话记录"],
+	[/:follow\b/g, ":跟随"],
+	[/:manage\b/g, ":管理"],
+	[/:revive\b/g, ":恢复"],
+	[/:kill\b/g, ":终止"],
+	[/:close\b/g, ":关闭"],
+	[/:filter\b/g, ":筛选"],
+	[/:scope\b/g, ":范围"],
+	[/:search\b/g, ":搜索"],
+	[/:by parent\b/g, ":按父级"],
+	[/:flat\b/g, ":平铺"],
+];
+
+const HUB_EXACT_MAP: Readonly<Record<string, string>> = {
+	Roster: "花名册",
+	Flat: "平铺",
+	"By parent": "按父级",
+	Task: "任务",
+	Current: "当前",
+	Usage: "用量",
+	Lineage: "层级",
+	Changes: "变更",
+	running: "运行中",
+	idle: "空闲",
+	parked: "挂起",
+	aborted: "已中止",
+	"read-only": "只读",
+};
+
 /**
  * ANSI-safe post-processor for hardcoded UI chrome strings emitted directly by painters.
  * Preserves box-border right edges (`│` / `╮` / `╯`) by recalculating padding with `visibleWidth()`.
@@ -1017,6 +1108,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 
 	const isModelScreen =
 		role === "omp.model-hub" || role === "omp.model-picker" || role === "omp.model-browser";
+	const isHubScreen = role === "omp.hub" || role === "omp.agents" || role === "omp.agent-hub";
 
 	let changed = false;
 	const out = row.replace(
@@ -1026,9 +1118,12 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 			if (!text) return match;
 			let cur = text;
 
-			// 0. Model Hub / Model Browser uppercase role tags & thinking-level chips
+			// 0. Model Hub / Model Browser uppercase & lowercase role tags/chips & thinking-level labels
 			if (isModelScreen) {
-				const tagMatch = cur.match(/^(\s*)(DEFAULT|SMOL|SLOW|VISION|PLAN|COMMIT|TINY|MEMORY|TASK|ADVISOR|WIDGET|IMAGE|WEB|SPEECH|DICTATION|JUDGE)(\s*)$/);
+				// Whole-run exact tag (uppercase padded in Roles table, or lowercase chip after status glyph)
+				const tagMatch = cur.match(
+					/^(\s*(?:[^\w\s/-]+\s+)?)(DEFAULT|SMOL|SLOW|VISION|PLAN|COMMIT|TINY|MEMORY|TASK|ADVISOR|WIDGET|IMAGE|WEB|SPEECH|DICTATION|JUDGE|default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge|current)(\s*)$/,
+				);
 				if (tagMatch) {
 					const zhTag = MODEL_HUB_TAG_MAP[tagMatch[2]!];
 					if (zhTag) {
@@ -1037,12 +1132,31 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 						const zhW = hostWidth.visibleWidth(zhTag);
 						const padDelta = origW - zhW;
 						const tail = tagMatch[3]!;
-						const nextTail = padDelta > 0 ? tail + hostWidth.spaces(padDelta) : padDelta < 0 && tail.length >= -padDelta ? tail.slice(0, tail.length + padDelta) : tail;
+						// Preserve column padding inside Roles table (`padEnd(tagWidth)`)
+						const nextTail =
+							tagMatch[2] === tagMatch[2]!.toUpperCase() && padDelta !== 0
+								? padDelta > 0
+									? tail + hostWidth.spaces(padDelta)
+									: tail.length >= -padDelta
+										? tail.slice(0, tail.length + padDelta)
+										: tail
+								: tail;
 						return `${tagMatch[1]}${zhTag}${nextTail}`;
 					}
 				}
+				// Inline lowercase role chips separated by ` · ` (never adjacent to `/` or `-`, so model IDs are untouched!)
+				if (/(?:^|[\s●○◆✓·])(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge|current)(?=$|[\s·])/.test(cur) && !cur.includes("/")) {
+					const replaced = cur.replace(
+						/(^|[\s●○◆✓·])(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge|current)(?=$|[\s·])/g,
+						(_m, pre: string, roleTok: string) => `${pre}${MODEL_HUB_TAG_MAP[roleTok] ?? roleTok}`,
+					);
+					if (replaced !== cur) {
+						cur = replaced;
+						changed = true;
+					}
+				}
 				// Inline thinking level labels (standalone OR right after a thinking glyph like `󰟷 high` / `⦸ off`)
-				const thinkMatch = cur.match(/^(\s*(?:[^\w\s]+\s+)?)?(inherit|off|minimal|low|medium|high|xhigh|max|persistent|auto)(\s*)$/);
+				const thinkMatch = cur.match(/^(\s*(?:[^\w\s]+\s+)?)?(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)(\s*)$/);
 				if (thinkMatch) {
 					const zh = THINKING_LABEL_MAP[thinkMatch[2]!];
 					if (zh) {
@@ -1051,11 +1165,52 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					}
 				}
 				// ` · thinking high` -> ` · 思考强度 高`
-				if (/\bthinking\s+(inherit|off|minimal|low|medium|high|xhigh|max|persistent|auto)\b/.test(cur)) {
+				if (/\bthinking\s+(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)\b/.test(cur)) {
 					cur = cur.replace(
-						/\bthinking\s+(inherit|off|minimal|low|medium|high|xhigh|max|persistent|auto)\b/g,
+						/\bthinking\s+(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)\b/g,
 						(_m, lvl: string) => `思考强度 ${THINKING_LABEL_MAP[lvl] ?? lvl}`,
 					);
+					changed = true;
+				}
+			}
+
+			// 0b. Agent Hub (`omp.hub`, Alt+A / double-tap left) key:action footers & section/status labels
+			if (isHubScreen) {
+				for (const [re, rep] of HUB_COLON_HINTS) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
+				if (cur.includes("Roster · ")) {
+					cur = cur.replaceAll("Roster · ", "花名册 · ");
+					changed = true;
+				}
+				if (cur.includes("Flat/")) {
+					cur = cur.replaceAll("Flat/", "平铺/");
+					changed = true;
+				}
+				if (cur.includes("/By parent")) {
+					cur = cur.replaceAll("/By parent", "/按父级");
+					changed = true;
+				}
+				const hubLead = cur.match(/^(\s*)/)?.[1] ?? "";
+				const hubTrail = cur.match(/(\s*)$/)?.[1] ?? "";
+				const hubCore = cur.slice(hubLead.length, cur.length - hubTrail.length);
+				if (hubCore in HUB_EXACT_MAP) {
+					changed = true;
+					return hubLead + HUB_EXACT_MAP[hubCore]! + hubTrail;
+				}
+				if (/\b(\d+)\s+(running|idle|parked|aborted)\b/.test(cur)) {
+					cur = cur.replace(
+						/\b(\d+)\s+(running|idle|parked|aborted)\b/g,
+						(_m, n: string, st: string) => `${n} ${HUB_EXACT_MAP[st] ?? st}`,
+					);
+					changed = true;
+				}
+				if (/\b(\d+)\s+tools\b/.test(cur)) {
+					cur = cur.replace(/\b(\d+)\s+tools\b/g, "$1 工具");
 					changed = true;
 				}
 			}

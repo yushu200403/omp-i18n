@@ -230,6 +230,16 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Presets:\s*(\d+)\s+saved$/, replace: "管理模型预设。当前已保存：$1 个" },
 	{ re: /^Thinking:\s*model default$/, replace: "设置推理强度。当前思考强度：模型默认" },
 	{ re: /^Thinking:\s*(.+)$/, replace: (_m, lvl) => `设置推理强度。当前思考强度：${translateThinkingLabel(lvl)}` },
+	// Live working / retry / compaction / error-banner messages
+	{ re: /^Retrying\s*\((\d+)\/(\d+)\)\s+in\s+(.+?)\.?$/, replace: "正在重试（$1/$2），$3后重试" },
+	{ re: /^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/, replace: (_m, a, b, err) => `正在重试（${a}/${b}）：${translateErrorText(err)}` },
+	{ re: /^Retrying\s*·\s*attempt\s+(\d+)\s+of\s+(\d+)$/, replace: "正在重试 · 第 $1 / $2 次" },
+	{ re: /^Retry failed after\s+(\d+)\s+attempts?:\s*(.+)$/, replace: (_m, n, err) => `重试 ${n} 次后失败：${translateErrorText(err)}` },
+	{ re: /^Retry budget exhausted after\s+(\d+)\s+attempts?$/, replace: "重试次数已耗尽（共 $1 次）" },
+	{ re: /^(\d+)\s+tool calls?\s+elided\s*—\s*no result on this branch$/, replace: "已省略 $1 次工具调用 — 当前分支无结果" },
+	{ re: /^…\s*\+(\d+)\s+more lines\s*\((.+?)\s+to expand\)$/, replace: "… 还有 $1 行（$2 展开）" },
+	{ re: /^…\s*(\d+)\s+more lines?$/, replace: "… 还有 $1 行" },
+	{ re: /^…\s*(\d+)\s+earlier lines?$/, replace: "… 隐藏前 $1 行" },
 	{ re: /^Context:\s*unavailable$/, replace: "查看上下文占用详情。当前不可用" },
 	{ re: /^Context:\s*(\d+)%\s*\(([^/]+)\/([^)]+)\)$/, replace: "查看上下文占用详情。当前：$1%（$2 / $3）" },
 	{ re: /^Jobs:\s*none$/, replace: "查看后台任务。当前无任务" },
@@ -606,6 +616,12 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/-\s*Removed server\s+"([^"]+)"\s+from\s+(\S+)\s+config/g, '- 已从 $2 配置移除服务器 "$1"'],
 	[/\bUnknown subcommand:\s*(\S+)\.\s*Type\s+(\/\S+\s+help)\s+for usage\.?/g, "未知子命令：$1。输入 $2 查看用法。"],
 	[/\b(\d+)\s+earlier\b/g, "$1 条更早"],
+	[/\bRetrying\s*\((\d+)\/(\d+)\)\s+in\s+([^\s·)]+)/g, "正在重试（$1/$2），$3后重试"],
+	[/\bRetrying\s*·\s*attempt\s+(\d+)\s+of\s+(\d+)/g, "正在重试 · 第 $1 / $2 次"],
+	[/\bRetry budget exhausted after\s+(\d+)\s+attempts?/g, "重试次数已耗尽（共 $1 次）"],
+	[/\b(\d+)\s+tool calls?\s+elided\s*—\s*no result on this branch/g, "已省略 $1 次工具调用 — 当前分支无结果"],
+	[/\bDismissed when you send your next message\./g, "发送下一条消息后自动消失。"],
+	[/\bUnknown error\b/g, "未知错误"],
 	[/\b(\d+)\s+running agents?\b/g, "$1 个运行中的智能体"],
 	[/\bto see (\d+) running agents?\b/g, "查看 $1 个运行中的智能体"],
 	[/\bto change thinking effort\b/g, "切换推理强度"],
@@ -945,6 +961,7 @@ export function loadDictionaries(dir?: string, overridePath?: string | null): { 
 			"status-messages.json": 3,
 			"slash-commands-extra.json": 4,
 			"tips.json": 5,
+			"tools-and-errors.json": 6,
 		};
 		const files = fs
 			.readdirSync(dictDir)
@@ -1533,4 +1550,290 @@ function countTrailingCharBefore(s: string, end: number, ch: string): number {
 		i--;
 	}
 	return count;
+}
+
+// ---------------------------------------------------------------------------
+// Working / Retry / Error Banner / Surgical Tool-Chrome Localization
+// ---------------------------------------------------------------------------
+
+/** Common LLM/API/network error explanation patterns (preserves codes, model names, URLs, and retry-after values). */
+const ERROR_EXPLANATION_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+	[/^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/s, "正在重试（$1/$2）：$3"],
+	[/^Retry failed after\s+(\d+)\s+attempts?:\s*(.+)$/s, "重试 $1 次后仍失败：$2"],
+	[/\b(?:429\b[^.\n]*|Too [Mm]any [Rr]equests|Rate limit(?: exceeded| reached)?)\b/i, "触发速率限制（请求过于频繁，429）"],
+	[/\b(?:529\b|overloaded(?:_error)?|at capacity|capacity exceeded)\b/i, "模型服务当前过载或容量已满"],
+	[/\b(?:503\b|Service [Uu]navailable)\b/i, "服务暂时不可用（503）"],
+	[/\b(?:502\b|Bad [Gg]ateway)\b/i, "网关错误（502）"],
+	[/\b(?:500\b|Internal [Ss]erver [Ee]rror)\b/i, "服务端内部错误（500）"],
+	[/\b(?:context[_\s-]*(?:length|window)[_\s-]*exceeded|maximum context length|prompt is too long|exceeds the context window|too many tokens)\b/i, "超出上下文窗口上限"],
+	[/\b(?:invalid[_\s-]*api[_\s-]*key|incorrect api key|authentication failed)\b/i, "API 密钥无效或鉴权失败"],
+	[/\b(?:401\b|Unauthorized)\b/i, "鉴权失败 / 未授权（401）"],
+	[/\b(?:403\b|Forbidden)\b/i, "无权访问（403）"],
+	[/\b(?:insufficient[_\s-]*quota|credit balance is too low|billing[_\s-]*hard[_\s-]*limit|quota exceeded)\b/i, "账户额度不足或触发计费上限"],
+	[/\b(?:ECONNRESET|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|connection error|network error|socket hang up)\b/i, "网络连接异常"],
+	[/\b(?:request timed out|command timed out|operation timed out|timed out)\b/i, "请求/命令超时"],
+	[/\b(?:stream(?:ing)? (?:ended unexpectedly|interrupted|error|failed)|unexpected EOF)\b/i, "输出流意外中断"],
+	[/\bUnknown error\b/g, "未知错误"],
+	[/\bDismissed when you send your next message\./g, "发送下一条消息后自动消失。"],
+];
+
+/**
+ * Translate model/provider error text for `omp.errorBanner` and retry notices while
+ * preserving original technical details on the same line (never swallows error codes/URLs).
+ */
+export function translateErrorText(input: string): string {
+	if (!enabled || !input) return input;
+	const exact = exactMap.get(input.trim());
+	if (exact !== undefined) return exact;
+
+	const lines = input.split("\n");
+	let changed = false;
+	const nextLines = lines.map(line => {
+		const trimmed = line.trim();
+		if (!trimmed) return line;
+		const lineHit = exactMap.get(trimmed);
+		if (lineHit !== undefined) {
+			changed = true;
+			return line.replace(trimmed, lineHit);
+		}
+		// Match Retry wrapper first
+		const retryMatch = trimmed.match(/^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/);
+		if (retryMatch) {
+			changed = true;
+			return `正在重试（${retryMatch[1]}/${retryMatch[2]}）：${translateErrorText(retryMatch[3]!)}`;
+		}
+		const failMatch = trimmed.match(/^Retry failed after\s+(\d+)\s+attempts?:\s*(.+)$/);
+		if (failMatch) {
+			changed = true;
+			return `重试 ${failMatch[1]} 次后仍失败：${translateErrorText(failMatch[2]!)}`;
+		}
+		// Check high-signal model error patterns — prepend concise Chinese explanation if English sentence
+		let out = line;
+		for (const [re, zh] of ERROR_EXPLANATION_RULES.slice(2, -2)) {
+			if (re.test(out) && !/[\u4e00-\u9fff]/.test(out)) {
+				out = `${zh} — ${out}`;
+				changed = true;
+				break;
+			}
+		}
+		for (const [re, zh] of ERROR_EXPLANATION_RULES.slice(-2)) {
+			if (re.test(out)) {
+				out = out.replace(re, zh);
+				changed = true;
+			}
+			re.lastIndex = 0;
+		}
+		return out;
+	});
+	return changed ? nextLines.join("\n") : input;
+}
+
+/**
+ * Translate live `omp.working` status line BEFORE `paintWorking` splits it into
+ * per-character ANSI shimmer runs (otherwise shimmer ANSI makes regexes impossible).
+ */
+export function translateWorkingMessage(msg: string): string {
+	if (!enabled || !msg) return msg;
+	const hit = exactMap.get(msg.trim());
+	if (hit !== undefined) return hit;
+
+	const retryCd = msg.match(/^Retrying\s*\((\d+)\/(\d+)\)\s+in\s+(.+?)\.?$/);
+	if (retryCd) return `正在重试（${retryCd[1]}/${retryCd[2]}），${retryCd[3]}后重试`;
+
+	const retryErr = msg.match(/^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/);
+	if (retryErr) return `正在重试（${retryErr[1]}/${retryErr[2]}）：${translateErrorText(retryErr[3]!)}`;
+
+	const retryAttempt = msg.match(/^Retrying\s*·\s*attempt\s+(\d+)\s+of\s+(\d+)$/);
+	if (retryAttempt) return `正在重试 · 第 ${retryAttempt[1]} / ${retryAttempt[2]} 次`;
+
+	return translateGlobal(msg, false);
+}
+
+/** Exact tool titles shown in frame edges & unframed search/file headers (TitleCase so commands aren't touched). */
+const TOOL_TITLE_MAP: Readonly<Record<string, string>> = {
+	"AST Edit": "语法树编辑",
+	"AST Grep": "语法树搜索",
+	"Web Search": "网页搜索",
+	"Web search": "网页搜索",
+	"Read URL": "读取网页",
+	"Open its chat": "打开其对话",
+	"Content Preview": "内容预览",
+	Read: "读取",
+	Write: "写入",
+	Edit: "编辑",
+	Bash: "命令",
+	Eval: "执行代码",
+	Search: "搜索",
+	Grep: "内容搜索",
+	Find: "语义查找",
+	Glob: "文件匹配",
+	Task: "子智能体",
+	Todo: "待办",
+	Ask: "询问用户",
+	Config: "配置",
+	Process: "进程",
+	Recall: "检索记忆",
+	Reflect: "记忆反思",
+	Retain: "保存记忆",
+	Learn: "学习规则",
+	Wait: "等待",
+	Yield: "让出控制权",
+	Changes: "变更",
+	Propose: "提议",
+	Resolve: "处理",
+	Debug: "调试",
+	Message: "消息",
+	Output: "输出",
+	Details: "详情",
+	Metadata: "元数据",
+	Answer: "回答",
+	Sources: "来源",
+	Response: "响应",
+	Result: "结果",
+	Input: "输入",
+	Diff: "差异",
+	Code: "代码",
+	Args: "参数",
+	Command: "命令",
+	Diagnostics: "诊断",
+	Summary: "摘要",
+	Preview: "预览",
+};
+
+const TOOL_TITLE_KEYS = Object.keys(TOOL_TITLE_MAP).sort((a, b) => b.length - a.length);
+const TOOL_TITLE_ALT = TOOL_TITLE_KEYS.map(escapeRegexLiteral).join("|");
+const TOOL_HEAD_RE = new RegExp(`^(\\s*(?:[^\\w\\s/:-]+\\s+)?)(${TOOL_TITLE_ALT})(?=$|[\\s:：·—(])`);
+
+function translateToolMetaRun(s: string): { out: string; changed: boolean } {
+	let cur = s;
+	let changed = false;
+	const rules: ReadonlyArray<readonly [RegExp, string]> = [
+		[/\belapsed\s+(?=\d)/g, "已用时 "],
+		[/\bexit\s+(\d+)\b/g, "退出码 $1"],
+		[/\bmade executable!/g, "已设为可执行！"],
+		[/\b(\d+)\s+more file(s?)\s+pending…/g, "还有 $1 个文件待处理…"],
+		[/\b(\d+)\s+more hunks?\b/g, "还有 $1 处改动块"],
+		[/\b(\d+)\s+more lines?\b/g, "还有 $1 行"],
+		[/\b(\d+)\s+earlier lines?\b/g, "前 $1 行"],
+		[/\bshowing\s+(\d+)\s+of\s+(\d+)\b/g, "显示 $1 / 共 $2"],
+		[/\b(\d+)\s+more matches?\b/g, "还有 $1 处匹配"],
+		[/\b(\d+)\s+more hits?\b/g, "还有 $1 条命中"],
+		[/\b(\d+)\s+more files?\b/g, "还有 $1 个文件"],
+		[/\b(\d+)\s+more items?\b/g, "还有 $1 项"],
+		[/\b(\d+)\s+more sources?\b/g, "还有 $1 个来源"],
+		[/\b(\d+)\s+more recipients?\b/g, "还有 $1 位接收者"],
+		[/\b(\d+)\s+matches?\b/g, "$1 处匹配"],
+		[/\b(\d+)\s+hits?\b/g, "$1 条命中"],
+		[/\b(\d+)\s+files?\s+read\b/g, "已读 $1 个文件"],
+		[/\b(\d+)\s+files?\b/g, "$1 个文件"],
+		[/\b(\d+)\s+sources?\b/g, "$1 个来源"],
+		[/\b(\d+)\s+items?\b/g, "$1 项"],
+		[/\b(\d+)\s+lines?\b/g, "$1 行"],
+		[/\b(\d+)\s+conflicts?\b/g, "$1 处冲突"],
+		[/\b(\d+)\s+elided spans?\b/g, "已省略 $1 段"],
+		[/\b0 matches\b/g, "0 处匹配"],
+		[/\btruncated\b/g, "已截断"],
+		[/\bstreaming\b/g, "流式输出中"],
+		[/\bcorrected from\s+/g, "已从此处修正："],
+		[/\+\s*(\d+)\s+more\b/g, "另有 $1 项"],
+		[/:\s*Expand\b/g, "：展开"],
+		[/\bNo sources returned\b/g, "未返回来源"],
+		[/\bNo response data\b/g, "无响应数据"],
+		[/\b\(content above\)/g, "（上方还有内容）"],
+		[/\b\(no output\)/g, "（无输出）"],
+		[/\b\(image\)/g, "（图片）"],
+		[/\b(\d+)\s+tool calls?\s+elided\s*—\s*no result on this branch\b/g, "已省略 $1 次工具调用 — 当前分支无结果"],
+	];
+	for (const [re, rep] of rules) {
+		if (re.test(cur)) {
+			cur = cur.replace(re, rep);
+			changed = true;
+		}
+		re.lastIndex = 0;
+	}
+	return { out: cur, changed };
+}
+
+/**
+ * Surgical ANSI-safe post-processor strictly for `tool` / `omp.tool` / `omp.bash` / `omp.eval`.
+ * ONLY transforms:
+ *   1. Frame edge rows (`╭─…─╮`, `├─…─┤`, `╰─…─╯`) — titles, section dividers, footer stats
+ *   2. Unframed tool header rows (`🔍 Grep: …`, `⏳ Read: …`, `⚠ Response`, `✗ Error: …`, `Edit: N more files pending…`)
+ *   3. Strict tool chrome hints (`… N more lines ⟦Ctrl+O: Expand⟧`, `Args`, `Query:`, `Provider:`, `Usage:`, `No sources returned`, etc.)
+ * Arbitrary code, diffs, JSON, file contents, paths, and bash stdout rows pass through 100% untouched!
+ */
+export function postProcessToolRow(row: string, targetWidth?: number): string {
+	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
+	const plain = row.replace(ANSI_RE, "");
+
+	const isFrameEdge = /^[╭├╰]/.test(plain) && /[╮┤╯]$/.test(plain);
+	const isElidedOrPending =
+		/tool calls?\s+elided\s*—/.test(plain) ||
+		/\bEdit:\s*\d+\s+more files?\s+pending…/.test(plain);
+	const isHintRow =
+		/^\s*(?:│\s*)?(?:…|\.{3}|[├└]─\s*…|⟦|\[)[^│]*\b(?:more (?:lines?|hunks?|matches?|hits?|files?|items?|sources?|recipients?)|earlier lines?|content above|Expand|no output|image)\b/i.test(plain) ||
+		/^\s*(?:│\s*)?(?:Args|No sources returned|No response data|\(no output\)|\(image\))\s*(?:│)?\s*$/.test(plain) ||
+		/^\s*(?:│\s*)?(?:Query|Provider|Usage):\s*/.test(plain) ||
+		/^\s*(?:│\s*)?(?:[^\w\s]+\s+)?Error:\s*/.test(plain) ||
+		/:\s*Expand\s*[⟧\]]/.test(plain);
+	const isUnframedHead =
+		!isFrameEdge &&
+		!/^\s*│/.test(plain) &&
+		TOOL_HEAD_RE.test(plain);
+
+	if (!isFrameEdge && !isHintRow && !isUnframedHead && !isElidedOrPending) {
+		return row;
+	}
+
+	let changed = false;
+	const out = row.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
+		if (ansi !== undefined) return ansi;
+		if (!text) return match;
+		let cur = text;
+
+		// Translate tool title/section label in frame edges & unframed headers (allows leading status/spinner glyph like `✔`, `✗`, `⏳`, `⠋`)
+		if (isFrameEdge || isUnframedHead) {
+			const m = cur.match(new RegExp(`^([╭├╰─\\s]*(?:[^\\w\\s/:-]+\\s+)?)(${TOOL_TITLE_ALT})(?=$|[\\s:：·—─(])`));
+			if (m && TOOL_TITLE_MAP[m[2]!]) {
+				cur = `${m[1]}${TOOL_TITLE_MAP[m[2]!]}${cur.slice(m[0].length)}`;
+				changed = true;
+			}
+			// Standalone section divider label (`Output`, `Details`, `Answer`, `Sources`, `Metadata`, `Code`, `Content Preview`)
+			const divM = cur.match(/^(\s*)(Output|Details|Metadata|Content Preview|Code|Args|Answer|Sources|Response|Result|Input|Diff|Diagnostics|Summary|Preview|Command)(\s*)$/);
+			if (divM && TOOL_TITLE_MAP[divM[2]!]) {
+				cur = `${divM[1]}${TOOL_TITLE_MAP[divM[2]!]}${divM[3]}`;
+				changed = true;
+			}
+		}
+
+		if (isHintRow) {
+			const exactHint: Readonly<Record<string, string>> = {
+				Args: "参数",
+				"Query:": "查询：",
+				"Provider:": "提供商：",
+				"Usage:": "用量：",
+				"No sources returned": "未返回来源",
+				"No response data": "无响应数据",
+			};
+			const t = cur.trim();
+			if (t in exactHint) {
+				cur = cur.replace(t, exactHint[t]!);
+				changed = true;
+			}
+			if (/\bError:\s*/.test(cur)) {
+				cur = cur.replace(/\bError:\s*/g, "错误：");
+				changed = true;
+			}
+		}
+
+		const meta = translateToolMetaRun(cur);
+		if (meta.changed) {
+			cur = meta.out;
+			changed = true;
+		}
+		return cur;
+	});
+
+	if (!changed) return row;
+	return realignRowBorders(row, out, targetWidth);
 }

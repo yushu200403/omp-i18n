@@ -10,7 +10,16 @@
  *   nodes so actual code, prompts, and LLM outputs are never modified.
  * - Lazily wraps newly registered role painters whenever `rolePainterRegistrations().size` grows.
  */
-import { isEnabled, postProcessChromeRow, translateGlobal, translateTipValue, translateTspText } from "./translator";
+import {
+	isEnabled,
+	postProcessChromeRow,
+	postProcessToolRow,
+	translateErrorText,
+	translateGlobal,
+	translateTipValue,
+	translateTspText,
+	translateWorkingMessage,
+} from "./translator";
 
 export interface UiNodeLike {
 	kind: string;
@@ -115,8 +124,27 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.report",
 	"omp.session-info",
 	"omp.usage",
+	"omp.errorBanner",
 	"omp.error-banner",
+	"omp.working",
+	"omp.hint.retry",
+	"omp.hud",
+	"omp.queue",
+	"omp.activity",
+	"omp.statsNotice",
+	"omp.track",
+	"omp.advisor",
 	"omp.advisor-config",
+	"omp.hook.loader",
+	"omp.composer.chip",
+	"omp.composer.chips",
+	"omp.planSave",
+	"omp.mcpAddWizard",
+	"omp.annotationReview",
+	"omp.login",
+	"omp.info",
+	"omp.custom.delegation",
+	"omp.fireworks",
 	"omp.notice",
 	"omp.divider",
 	"omp.recap",
@@ -128,6 +156,20 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.widget",
 	"omp.mcp.auth-link",
 ];
+
+/** Tool kinds/roles processed via the surgical `postProcessToolRow` (never mutates code/diff/stdout bodies). */
+function isToolPostProcess(kind: string, role: string | undefined): boolean {
+	if (kind === "tool") return true;
+	if (!role) return false;
+	return (
+		role === "omp.tool" ||
+		role === "omp.bash" ||
+		role === "omp.eval" ||
+		role === "omp.tool.elided" ||
+		role === "omp.task.nested" ||
+		(role.startsWith("omp.tool.") && !role.startsWith("omp.tool.spotlight") && !role.startsWith("omp.tool.code"))
+	);
+}
 
 /** Keys inside UI node props that carry user-visible text (never ids, keys, hrefs, paths, commands). */
 const TEXT_KEYS = new Set<string>([
@@ -394,6 +436,36 @@ function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiN
 		value: () => {
 			const orig = node.props();
 			if (!isEnabled() || !orig || typeof orig !== "object") return orig;
+			// `omp.working`: wrap `term.message` function so plain text is translated BEFORE per-char shimmer ANSI!
+			if (role === "omp.working") {
+				const rec = orig as Record<string, unknown>;
+				const term = rec.term as Record<string, unknown> | undefined;
+				if (term && typeof term.message === "function") {
+					const origMsgFn = term.message as (now: number, keyLabel: (k: string) => string) => string;
+					return {
+						...rec,
+						term: {
+							...term,
+							message: (now: number, keyLabel: (k: string) => string) => translateWorkingMessage(origMsgFn(now, keyLabel)),
+						},
+					};
+				}
+			}
+			// `omp.errorBanner`: translate `term.message` BEFORE `paintErrorBanner` wraps lines!
+			if (role === "omp.errorBanner") {
+				const rec = orig as Record<string, unknown>;
+				const term = rec.term as Record<string, unknown> | undefined;
+				if (term && typeof term.message === "string") {
+					const nextMsg = translateErrorText(term.message);
+					if (nextMsg !== term.message) {
+						return { ...rec, term: { ...term, message: nextMsg } };
+					}
+				}
+			}
+			// For `tool` nodes, do NOT touch `term` code/output/args/diff payloads — only chrome post-pass runs!
+			if (kind === "tool") {
+				return orig;
+			}
 			const translated = translateObject(orig, role, kind, 0);
 			if (kind === "prefs" && translated && typeof translated === "object") {
 				return decoratePrefsValues(translated as Record<string, unknown>);
@@ -489,6 +561,21 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 		// Wrap node props so original painter measures and wraps translated Chinese text
 		const proxied = wrapNode(node, kind, role);
 		const block = orig(proxied, cx);
+
+		// Surgical tool-chrome post-pass for tool cards (NEVER touches code, diff, JSON, or stdout bodies!)
+		if (block && Array.isArray(block.rows) && block.rows.length > 0 && isToolPostProcess(kind, role)) {
+			let changed = false;
+			const nextRows = block.rows.map(r => {
+				if (typeof r !== "string") return r;
+				const t = postProcessToolRow(r, cx.width);
+				if (t !== r) changed = true;
+				return t;
+			});
+			if (changed) {
+				return { ...block, rows: nextRows };
+			}
+			return block;
+		}
 
 		// Post-process hardcoded chrome text emitted directly inside painter functions
 		if (block && Array.isArray(block.rows) && block.rows.length > 0 && shouldPostProcess(kind, role)) {

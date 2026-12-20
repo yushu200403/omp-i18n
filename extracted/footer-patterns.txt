@@ -1,0 +1,158 @@
+packages/coding-agent/src/modes/controllers/btw-controller.ts: /btw prompt not sent · ${retry} to retry
+packages/coding-agent/src/modes/controllers/btw-controller.ts: : ""} · back in the editor
+packages/coding-agent/src/modes/controllers/command-controller.ts: (org · plan)
+packages/coding-agent/src/modes/controllers/command-controller.ts: Session forked · return to original: ${resumeCommand(previousSessionId)} or /resume ${previousSessionId}
+packages/coding-agent/src/modes/controllers/command-controller.ts: · ${resets.redeemableCount} usable now
+packages/coding-agent/src/modes/controllers/event-controller.ts: Stopped waiting · ${running} background ${running === 1 ? "job" : "jobs"} still running (/jobs)
+packages/coding-agent/src/modes/controllers/event-controller.ts: · ${formatDuration(job.durationMs)}
+packages/coding-agent/src/modes/controllers/extension-ui-controller.ts: ${ASK_SKIP_NOTICE} · ${formatKeyHint(back)} answers them
+packages/coding-agent/src/modes/controllers/input-controller.ts: ${actionKey(
+packages/coding-agent/src/modes/controllers/omfg-controller.ts: Attempt ${attempt}/${MAX_ATTEMPTS} · ${parsed.error}
+packages/coding-agent/src/modes/controllers/omfg-controller.ts: Attempt ${attempt}/${MAX_ATTEMPTS} · generating…
+packages/coding-agent/src/modes/controllers/omfg-controller.ts: Attempt ${attempt}/${MAX_ATTEMPTS} · validating…
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Forked into a new session · /resume ${previous} returns
+packages/coding-agent/src/modes/controllers/selector-controller.ts: · ${summary}
+packages/coding-agent/src/modes/controllers/ssh-command-controller.ts: \n\nTip: Use ${currentTheme().fg(
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: ${parts.join(" · ")} per M${included}
+packages/coding-agent/src/modes/view-model/overlays/model-hub.ts: compacts at 340K · 85% of 400K base
+packages/coding-agent/src/ui/styles/apps/git/app.ts: ${key("alt+down", "alt+up")} hunk · ${key("]", "[")} file${select}${edit} · ${key("v")} view${commit} · ${key("?")} keys · ${key("q")} quit
+packages/coding-agent/src/ui/styles/apps/git/app.ts: ${key("up", "down")} move · ${key("left", "right")} fold${edit} · ${key("enter")} open · ${key("alt+down", "alt+up")} hunk${commit} · ${key("t")} tree · ${key("?")} keys · ${key("q")} quit
+packages/coding-agent/src/ui/styles/apps/git/app.ts: · ${key("c")} commit
+packages/coding-agent/src/ui/styles/apps/git/app.ts: · ${key("s", "u")} stage · ${key("x", "delete")} discard
+packages/coding-agent/src/ui/styles/apps/git/app.ts: · ${key("shift+up", "shift+down")} select
+packages/coding-agent/src/ui/styles/apps/git/app.ts: · ${key("space")} stage · ${key("delete")} discard
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${label} · ${kind}${lfs ? " · Git LFS" : ""}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: Before · PNG · Git LFS
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: sha256:${side.oid.slice(0, 12)}… · ${formatBytes(side.byteLength)}
+packages/coding-agent/src/ui/styles/apps/live-visualizer/look.ts: ${basic}· ${keyLabel(theme, "i")} mic · ${keyLabel(theme, "o")} speaker
+packages/coding-agent/src/ui/styles/apps/live-visualizer/look.ts: ${status} · ${keyLabel(theme, "space")} mute · ${keyLabel(theme, "escape")} end
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: ${escape} back · q back
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: ${escape} back · q back · view refreshes live
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: ${keyLabel(theme, "up")}/${keyLabel(theme, "down")} select · ${keyLabel(theme, "enter")} info · l logs · s stop · x kill · r restart · a all scopes · q quit
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: ${pen.bold("omp ps")} ${pen.dim("·")} ${title}
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: omp ps · 4 units in 2 scopes
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: · ${daemon.build}
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: · ${state}
+packages/coding-agent/src/ui/styles/apps/shell-visualizer/look.ts: Selected details ${from + 1}–${from + detailHeight}/${detail.length} · [/] scroll
+packages/coding-agent/src/ui/styles/apps/shell-visualizer/look.ts: Space ${prefs.playing ? "pause" : "play"} · ←/→ step · r reset · l live · Home/End seek · −/+ speed ${prefs.speed}× · ${formatDuration(timeline.elapsedNs / 1_000_000)} / ${formatDuration(timeline.durationNs / 1_000_000)}
+packages/coding-agent/src/ui/styles/apps/shell-visualizer/look.ts: c/i/d/e/u layers · s split:${prefs.split ? "on" : "off"} · ↑↓/Tab select · Enter details · PgUp/PgDn scroll
+packages/coding-agent/src/ui/styles/apps/shell-visualizer/look.ts: v  Raw ↔ Pseudo  ·  ${prefs.view === "pseudo" ? "Pseudo" : "Raw"}
+packages/coding-agent/src/ui/styles/composer/chips.ts: ${ink(
+packages/coding-agent/src/ui/styles/composer/shapes.ts: full
+packages/coding-agent/src/ui/styles/composer/shapes.ts: left
+packages/coding-agent/src/ui/styles/composer/shapes.ts: none
+packages/coding-agent/src/ui/styles/dock/deferred.ts: ${queued} — repeated in the transcript when the agent pauses · ${hide}
+packages/coding-agent/src/ui/styles/dock/deferred.ts: … ${hidden} more rows — ${queued} shown in full when the agent pauses · ${hide}
+packages/coding-agent/src/ui/styles/dock/progress.ts: ${theme.fg(
+packages/coding-agent/src/ui/styles/dock/progress.ts: · ${failed} failed
+packages/coding-agent/src/ui/styles/dock/progress.ts: · 2 failed
+packages/coding-agent/src/ui/styles/dock/subagents.ts: · 2 running
+packages/coding-agent/src/ui/styles/dock/todo.ts: TODO 2/5 · ☐ next task
+packages/coding-agent/src/ui/styles/dock/todo.ts: · ${stage.closed}/${stage.phase.tasks.length}
+packages/coding-agent/src/ui/styles/dock/todo.ts: · done/total
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${formatKeyHint("space")} open · ${formatKeyHint("left")}/${formatKeyHint("right")} change · ${enter} ${next}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${formatKeyHint("space")} toggle · ${enter} ${next}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${formatKeyHints(["left", "right"])} choose · ${press}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${upDown} highlight · ${enter} choose${note} · ${cancel} close
+packages/coding-agent/src/ui/styles/forms/html-form.ts: Ask · N of M answered
+packages/coding-agent/src/ui/styles/forms/html-form.ts: Note for ${label} · ${noteEditHint()}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: enter save · ${actionKey("tui.input.newLine")} new line · blank removes · esc keep
+packages/coding-agent/src/ui/styles/forms/html-form.ts: title hidden: summary · ⌥H/⏎ show · ⎋ composer
+packages/coding-agent/src/ui/styles/forms/html-form.ts: type your own · ${enter} ${next}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: · ${formatKeyHint(noteKey)} note
+packages/coding-agent/src/ui/styles/forms/html-form.ts: · ${hide} hide
+packages/coding-agent/src/ui/styles/forms/html-form.ts: · ${progress}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: · ${show} show · ${bindingGlyph("tui.select.cancel", "escape")} composer
+packages/coding-agent/src/ui/styles/forms/swipe-deck.ts: Ask · ${model.progress()}
+packages/coding-agent/src/ui/styles/forms/swipe-deck.ts: Ask · N of M
+packages/coding-agent/src/ui/styles/forms/swipe-deck.ts: · ${hide} hide
+packages/coding-agent/src/ui/styles/panels/agent-transcript-viewer.ts: Agent Hub · <id>
+packages/coding-agent/src/ui/styles/panels/ask-dialog.ts: ${head} · ${answered} of ${total} answered
+packages/coding-agent/src/ui/styles/panels/ask-dialog.ts: · ${show} show · ${bindingGlyph("tui.select.cancel", "escape")} composer
+packages/coding-agent/src/ui/styles/panels/btw-history-panel.ts: ${status.label} · ${DATE_FORMAT.format(turn.createdAt)}
+packages/coding-agent/src/ui/styles/panels/btw.ts: · ${hintText(hints, " · ")}
+packages/coding-agent/src/ui/styles/panels/cleanse-panel.ts: [${theme.fg(
+packages/coding-agent/src/ui/styles/panels/cleanse-panel.ts: · ${elapsedText(elapsed)}
+packages/coding-agent/src/ui/styles/panels/codex-reset-fireworks.ts: ${term.line ?? ""} · ${keyLabel(theme, "escape")} to return
+packages/coding-agent/src/ui/styles/panels/context-viewer.ts: Context · ${model.modelLabel}
+packages/coding-agent/src/ui/styles/panels/context-viewer.ts: Context · <model>
+packages/coding-agent/src/ui/styles/panels/move-overlay.ts: Type to filter · ${selectNavGlyphs(theme)} navigate · ${keyLabel(theme, "tab")} accept · ${bindingGlyph("tui.select.confirm", "enter", theme)} confirm · ${bindingGlyph("tui.select.cancel", "escape", theme)} cancel
+packages/coding-agent/src/ui/styles/panels/pause-screen.ts: ${interrupt} · ${keyLabel(theme,
+packages/coding-agent/src/ui/styles/panels/pause-screen.ts: ${interrupt} · ${keyLabel(theme, "enter")} · ${keyLabel(theme, "space")} — resume
+packages/coding-agent/src/ui/styles/panels/pause-screen.ts: ${settled ? "Paused" : "Pausing"} · ${interrupt} to resume
+packages/coding-agent/src/ui/styles/panels/pause-screen.ts: Paused · ⎋ to resume
+packages/coding-agent/src/ui/styles/panels/plan-save.ts: ${bindingGlyph("tui.input.submit", "enter", theme)} save · ${bindingGlyph("tui.select.cancel", "escape", theme)} cancel
+packages/coding-agent/src/ui/styles/panels/report-panel.ts: ${overflow ?
+packages/coding-agent/src/ui/styles/panels/report-panel.ts: ${overflow ? "PgUp/PgDn scroll · " : ""}${term.closeKey ?? "Esc"} to close
+packages/coding-agent/src/ui/styles/panels/session-info.ts: ${selectNavGlyphs()} scroll · ${bindingGlyph("tui.select.cancel", "escape")} close
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: ${activityTotals(calendar)} · last ${weeks} weeks
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: ${theme.fg(color,
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: Usage · Details
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: daybreak · ${account.replace(/[\r\n\t]+/g, " ")}
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: · ${model.staleNote()}
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: · ${resets.redeemableCount} usable
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: · expires ${formatDuration(resets.soonestExpiryMs)}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: /${fieldText(view.filter)}  ·
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: /${view.filter.text}  ·
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: Agent Hub · ${view.detail!.id}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: Roster · Flat/By parent · counts
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: · ${children.length} children
+packages/coding-agent/src/ui/styles/pickers/common.ts: keys label · keys label
+packages/coding-agent/src/ui/styles/pickers/copy.ts: ${index + 1}/${blocks.length} · ${block.caption}
+packages/coding-agent/src/ui/styles/pickers/copy.ts: ${theme.style(
+packages/coding-agent/src/ui/styles/pickers/copy.ts: i/n · label · N lines  ⧉ copy  ↗ open
+packages/coding-agent/src/ui/styles/pickers/copy.ts: label · N lines
+packages/coding-agent/src/ui/styles/pickers/copy.ts: ⧉ Copy · pick what to put on the clipboard
+packages/coding-agent/src/ui/styles/pickers/hook.ts: ${bindingGlyph(
+packages/coding-agent/src/ui/styles/pickers/hook.ts: ${keys} scroll · ${page + 1}/${lastPage + 1}
+packages/coding-agent/src/ui/styles/pickers/jobs.ts: Background jobs · ${term.running ?? 0} running
+packages/coding-agent/src/ui/styles/pickers/jobs.ts: cwd … · pid … · exit … · local://….log
+packages/coding-agent/src/ui/styles/pickers/link-browser.ts: Extension links · pick one anywhere in the transcript
+packages/coding-agent/src/ui/styles/pickers/model-browser.ts: ${detail.facts.join(" · ")}
+packages/coding-agent/src/ui/styles/pickers/model-browser.ts: ${symbols.symbol("status.disabled")} context ${session} exceeds ${window} limit · compacts before the next turn
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${choose} choose · ${enter} assign/clear · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${choose} save scope · ${enter} choose · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${choose} thinking level · ${enter} apply · ${cancel} keep
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enterRight} models · ${upDown} providers · type to search · ${kind} kind · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enterRight} models · ${upDown} providers · type to search · ${kind} kind${refresh} · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} ${compactionConfirmPending(strip) ? "accept" : "set"} compaction point · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} ${pick} · ${browse}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} assign roles · ${upDown} models · ${left} providers · type to search · ${kind} kind${refresh} · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} create + pick model · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} log in · ${upDown} providers · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} save preset · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${entry.label} · ${entry.annotation ?? "0"} models${scoped}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${entry.label} · not configured
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${entry.label} · refreshing model list…
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${keyLabels(theme, ["ctrl+left", "ctrl+right"])} · ${keyLabels(theme, ["p", "shift+p"])}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} models · ${left} providers · type to search · ${kind} kind · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} providers · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} providers · ${enterRight} roles · ${kind} tabs${presets ?
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} new model/provider fallback chain · ${left} providers
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} pick · f fallback · x clear${thinking}${compaction} · c cycle · [/] reorder · n new${save}${switchPreset}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} pick · type to search · ${left} providers · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} replace · f add another · x remove${thinking}${compaction} · [/] reorder · ${left} providers
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${keyLabels(theme, ["enter", "f"])} add fallback · x clear chain · ${left} providers
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: : ""} · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: · ${keyLabel(theme, "f5")} refresh
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: · ${keyLabels(theme, ["p", "shift+p"])} preset
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: · ${strip.item.id} →
+packages/coding-agent/src/ui/styles/pickers/rewind.ts: ⑂ n/m · label
+packages/coding-agent/src/ui/styles/pickers/transcript-view.ts: ${fill}${bar}\x1b[49m
+packages/coding-agent/src/ui/styles/settings/plugins.ts: ${bindingGlyph(
+packages/coding-agent/src/ui/styles/settings/plugins.ts: ${bindingGlyph("tui.editor.deleteCharBackward", "backspace", theme)} to edit search · ${bindingGlyph("tui.select.cancel", "escape", theme)} to cancel
+packages/coding-agent/src/ui/styles/settings/plugins.ts: ${bindingGlyph("tui.select.confirm", "enter", theme)}/${keyLabel(theme, "space")} to change · Type to search · ${bindingGlyph("tui.select.cancel", "escape", theme)} to cancel
+packages/tui/src/term/painters/agent.ts: 3 req · 9.0s
+packages/tui/src/term/painters/agent.ts: · ${props.retry.error}
+packages/tui/src/term/painters/json.ts: (69) 34 true, 35 false · true at 0‥12 14‥27
+packages/tui/src/term/painters/json.ts: 34 true, 35 false · true at 0‥12 14‥27 29
+packages/tui/src/term/painters/prefs.ts: ${["Click", caps(theme, "select.confirm"), keyCapsFor(theme, ["space"])].filter(part => part !== "").join("/")} to toggle · ${back}
+packages/tui/src/term/painters/prefs.ts: ${caps(theme,
+packages/tui/src/term/painters/prefs.ts: ${caps(theme, "select.confirm")} to save · ${caps(theme, "select.cancel")} to cancel · Clear field to unset
+packages/tui/src/term/painters/prefs.ts: ${caps(theme, "select.confirm")} to select · ${caps(theme, "select.cancel")} to go back
+packages/tui/src/term/painters/prefs.ts: ${changeKeys} to change · ${nav} · Type to search · ${close}
+packages/tui/src/term/painters/prefs.ts: ${confirm} to change · ${tab} to jump tabs · ${cancel} to exit search
+packages/tui/src/term/painters/prefs.ts: ${tab} to jump sections · ${switchTabs}
+packages/tui/src/term/painters/prefs.ts: ${tab} to switch tabs · ${close}
+packages/tui/src/term/painters/prefs.ts: Click to toggle · drag selected items to reorder · ${keyCapsFor(theme, ["left", "right"])} move · 1-9 place · ${back}
+packages/tui/src/term/painters/prefs.ts: omp.prefs.menu.footer

@@ -1,0 +1,971 @@
+/**
+ * Core translation engine for omp-i18n-zh-cn.
+ *
+ * Strategy:
+ * 1. Exact dictionary lookup (O(1) Map hit) on trimmed string, preserving leading/trailing whitespace.
+ * 2. Case-tolerant fallback for short standalone UI tokens (e.g. "off" / "Off").
+ * 3. Safe anchored regex template rules for dynamic UI phrases (counts, versions, key hints, progress).
+ * 4. ANSI-safe post-translation for hardcoded chrome rows inside painters, preserving border alignment
+ *    via host `@oh-my-pi/pi-tui/text/width` (`visibleWidth`, `spaces`, `truncate`).
+ */
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+export interface WidthApi {
+	spaces(count: number): string;
+	visibleWidth(text: string): number;
+}
+
+let hostWidth: WidthApi = {
+	spaces: (n: number) => (n > 0 ? " ".repeat(n) : ""),
+	visibleWidth: (text: string) => text.replace(ANSI_RE, "").length,
+};
+
+export function setWidthApi(api: WidthApi): void {
+	if (api && typeof api.visibleWidth === "function" && typeof api.spaces === "function") {
+		hostWidth = api;
+	}
+}
+
+export interface TemplateRule {
+	readonly re: RegExp;
+	readonly replace: string | ((...args: string[]) => string);
+}
+
+const ANSI_RE = /(\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])/g;
+
+/** Common status/key/update phrases rendered with dynamic numbers or versions. */
+const TEMPLATE_RULES: readonly TemplateRule[] = [
+	// Welcome self-update indicator
+	{ re: /^→ v(\S+) next launch$/, replace: "→ v$1 下次启动生效" },
+	{ re: /^→ v(\S+) update failed$/, replace: "→ v$1 更新失败" },
+	{ re: /^→ v(\S+) updating…$/, replace: "→ v$1 正在更新…" },
+	{ re: /^v(\S+) updating…$/, replace: "v$1 正在更新…" },
+	{ re: /^Tip:\s*(.+)$/, replace: (_m, body) => `提示：${translateGlobal(body)}` },
+
+	// Settings window dynamic strings
+	{ re: /^default:\s*(.+)$/, replace: (_m, val) => `默认：${translateShortValue(val)}` },
+	{ re: /^Default:\s*(.+)$/, replace: (_m, val) => `默认：${translateShortValue(val)}` },
+	{ re: /^(\d+)\s+matching settings?$/, replace: "$1 项匹配设置" },
+	{ re: /^(\d+)\s+settings? changed$/, replace: "已修改 $1 项设置" },
+	{ re: /^(\d+)\s+changed$/, replace: "已修改 $1 项" },
+	{ re: /^(\d+)\s+selected$/, replace: "已选 $1 项" },
+	{ re: /^(\d+)\s+items?$/, replace: "$1 项" },
+	{ re: /^(\d+)\s+results?$/, replace: "$1 条结果" },
+	{ re: /^(\d+)\s+matches?$/, replace: "$1 处匹配" },
+	{ re: /^(\d+)\s+commands?$/, replace: "$1 条指令" },
+	{ re: /^(\d+)\s+tools?$/, replace: "$1 个工具" },
+	{ re: /^(\d+)\s+skills?$/, replace: "$1 个技能" },
+	{ re: /^(\d+)\s+plugins?$/, replace: "$1 个插件" },
+	{ re: /^(\d+)\s+agents?$/, replace: "$1 个智能体" },
+	{ re: /^(\d+)\s+sessions?$/, replace: "$1 个会话" },
+	{ re: /^(\d+)\s+errors?$/, replace: "$1 个错误" },
+	{ re: /^(\d+)\s+warnings?$/, replace: "$1 条警告" },
+	{ re: /^(\d+)\s+files?$/, replace: "$1 个文件" },
+	{ re: /^(\d+)\s+lines?$/, replace: "$1 行" },
+	{ re: /^(\d+)\s+tokens?$/, replace: "$1 Token" },
+	{ re: /^(\d+)\s+turns?$/, replace: "$1 轮" },
+	{ re: /^(\d+)\s+of\s+(\d+)$/, replace: "$1 / $2" },
+	{ re: /^Showing\s+(\d+)-(\d+)\s+of\s+(\d+)$/, replace: "显示 $1-$2 / 共 $3" },
+	{ re: /^Page\s+(\d+)\s+of\s+(\d+)$/, replace: "第 $1 / $2 页" },
+
+	// Toggle / mode hints
+	{ re: /^Toggle\s+(.+)$/, replace: (_m, rest) => `切换${translateGlobal(rest)}` },
+	{ re: /^Enable\s+(.+)$/, replace: (_m, rest) => `启用${translateGlobal(rest)}` },
+	{ re: /^Disable\s+(.+)$/, replace: (_m, rest) => `禁用${translateGlobal(rest)}` },
+	{ re: /^Open\s+(.+)$/, replace: (_m, rest) => `打开${translateGlobal(rest)}` },
+	{ re: /^Show\s+(.+)$/, replace: (_m, rest) => `显示${translateGlobal(rest)}` },
+	{ re: /^Hide\s+(.+)$/, replace: (_m, rest) => `隐藏${translateGlobal(rest)}` },
+	{ re: /^Switch to\s+(.+)$/, replace: (_m, rest) => `切换至 ${rest}` },
+	{ re: /^Current:\s*(.+)$/, replace: (_m, rest) => `当前：${translateShortValue(rest)}` },
+	{ re: /^Status:\s*(.+)$/, replace: (_m, rest) => `状态：${translateShortValue(rest)}` },
+	// Dynamic slash-command autocomplete descriptions (`getTuiAutocompleteDescription`)
+	{ re: /^Model:\s*none selected$/, replace: "模型：未选择" },
+	{ re: /^Model:\s*(.+)$/, replace: "模型：$1" },
+	{ re: /^Advisor:\s*on\s*\((\d+)\s+advisors?\)$/, replace: "顾问：已开启（$1 个顾问）" },
+	{ re: /^Advisor:\s*on\s*\((.+)\)$/, replace: "顾问：已开启（$1）" },
+	{ re: /^Advisor:\s*configured,\s*no model$/, replace: "顾问：已配置（未选模型）" },
+	{ re: /^Advisor:\s*off$/, replace: "顾问：关" },
+	{ re: /^Collab:\s*hosting\s*\((\d+)\s+guests?\)$/, replace: "协作：主持中（$1 位访客）" },
+	{ re: /^Collab:\s*read-only guest$/, replace: "协作：只读访客" },
+	{ re: /^Collab:\s*guest$/, replace: "协作：访客" },
+	{ re: /^Collab:\s*off$/, replace: "协作：关" },
+	{ re: /^Leave collab:\s*hosting$/, replace: "退出协作：结束主持" },
+	{ re: /^Leave collab:\s*guest$/, replace: "退出协作：离开房间" },
+	{ re: /^Leave collab:\s*not in collab$/, replace: "退出协作：当前不在协作中" },
+	{ re: /^Browser:\s*disabled$/, replace: "浏览器：已禁用" },
+	{ re: /^Browser:\s*headless$/, replace: "浏览器：无头模式" },
+	{ re: /^Browser:\s*visible$/, replace: "浏览器：可见模式" },
+	{ re: /^Force:\s*no active tools$/, replace: "强制：无活跃工具" },
+	{ re: /^Force:\s*(\d+)\s+active tools?$/, replace: "强制：$1 个活跃工具" },
+	{ re: /^Compact:\s*context\s+(\d+)%\s+used$/, replace: "压缩：上下文已用 $1%" },
+	{ re: /^Compact:\s*context unavailable$/, replace: "压缩：上下文不可用" },
+	{ re: /^Clear:\s*drop context,\s*keep session$/, replace: "清空：丢弃上下文并保留会话" },
+	{ re: /^Clear:\s*unavailable while streaming$/, replace: "清空：输出流进行中不可用" },
+	{ re: /^Fresh:\s*ready$/, replace: "新上下文：就绪" },
+	{ re: /^Fresh:\s*unavailable while streaming$/, replace: "新上下文：输出流进行中不可用" },
+	{ re: /^Reload:\s*changes held to fold;\s*\/reload applies them now$/, replace: "重载：有待折叠变更；/reload 立即生效" },
+	{ re: /^Reload:\s*nothing held to fold;\s*picks up disk edits$/, replace: "重载：无待折叠变更；重新读取磁盘修改" },
+	{ re: /^Extended context:\s*(on|off)$/, replace: (_m, s) => `扩展上下文：${s === "on" ? "开" : "关"}` },
+	{ re: /^Skill listing:\s*(on|off)$/, replace: (_m, s) => `技能列表：${s === "on" ? "开" : "关"}` },
+	{ re: /^Fast:\s*(on|off)$/, replace: (_m, s) => `快速模式：${s === "on" ? "开" : "关"}` },
+	{ re: /^Ultrafast:\s*(on|off)$/, replace: (_m, s) => `极速模式：${s === "on" ? "开" : "关"}` },
+	{ re: /^Slow:\s*(on|off)$/, replace: (_m, s) => `慢速模式：${s === "on" ? "开" : "关"}` },
+	{ re: /^(Fast|Ultrafast|Slow):\s*unavailable for\s+(.+)$/, replace: (_m, label, model) => `${label === "Fast" ? "快速模式" : label === "Ultrafast" ? "极速模式" : "慢速模式"}：${model} 不支持` },
+	{ re: /^Goal:\s*off$/, replace: "目标：关" },
+	{ re: /^Goal:\s*disabled in settings$/, replace: "目标：已在设置中禁用" },
+	{ re: /^Goal:\s*blocked by\s+(plan|precise|vibe)\s+mode$/, replace: (_m, mode) => `目标：被 ${mode} 模式阻止` },
+	{ re: /^Goal:\s*([a-z_]+)\s*\((.+)\)$/, replace: (_m, st, detail) => `目标：${translateShortValue(st)}（${detail}）` },
+	{ re: /^Plan:\s*off$/, replace: "计划：关" },
+	{ re: /^Plan:\s*disabled in settings$/, replace: "计划：已在设置中禁用" },
+	{ re: /^Plan:\s*blocked by\s+(goal|precise|vibe)\s+mode$/, replace: (_m, mode) => `计划：被 ${mode} 模式阻止` },
+	{ re: /^Plan:\s*on\s*\((.+)\)$/, replace: "计划：已开启（$1）" },
+	{ re: /^Plan:\s*on$/, replace: "计划：已开启" },
+	{ re: /^Plan review:\s*available$/, replace: "计划审阅：可用" },
+	{ re: /^Plan review:\s*plan mode inactive$/, replace: "计划审阅：未处于计划模式" },
+	{ re: /^Precise:\s*off$/, replace: "精确模式：关" },
+	{ re: /^Precise:\s*on$/, replace: "精确模式：开" },
+	{ re: /^Precise:\s*blocked by\s+(goal|plan|vibe)\s+mode$/, replace: (_m, mode) => `精确模式：被 ${mode} 模式阻止` },
+	{ re: /^Vibe:\s*off$/, replace: "Vibe 模式：关" },
+	{ re: /^Vibe:\s*on$/, replace: "Vibe 模式：开" },
+	{ re: /^Vibe:\s*blocked by\s+(goal|plan|precise)\s+mode$/, replace: (_m, mode) => `Vibe 模式：被 ${mode} 模式阻止` },
+	{ re: /^Loop:\s*off$/, replace: "循环：关" },
+	{ re: /^Loop:\s*paused$/, replace: "循环：已暂停" },
+	{ re: /^Loop:\s*on\s*\(repeating prompt\)$/, replace: "循环：已开启（重复提示词）" },
+	{ re: /^Loop:\s*on\s*\(waiting for next prompt\)$/, replace: "循环：已开启（等待下一条提示词）" },
+	{ re: /^Loop:\s*on\s*\((.+)\)$/, replace: "循环：已开启（$1）" },
+	{ re: /^Presets:\s*none saved$/, replace: "预设：暂无已保存" },
+	{ re: /^Presets:\s*(\d+)\s+saved$/, replace: "预设：已保存 $1 个" },
+	{ re: /^Thinking:\s*model default$/, replace: "思考：模型默认" },
+	{ re: /^Thinking:\s*(.+)$/, replace: (_m, lvl) => `思考：${translateShortValue(lvl)}` },
+	{ re: /^Context:\s*unavailable$/, replace: "上下文：不可用" },
+	{ re: /^Context:\s*(\d+)%\s*\(([^/]+)\/([^)]+)\)$/, replace: "上下文：$1%（$2 / $3）" },
+	{ re: /^Jobs:\s*none$/, replace: "任务：无" },
+	{ re: /^Jobs:\s*(\d+)\s+running,\s*(\d+)\s+recent$/, replace: "任务：$1 个运行中，$2 个近期" },
+	{ re: /^Scheduled:\s*(\d+)$/, replace: "定时任务：$1 个" },
+	{ re: /^Todos:\s*none$/, replace: "待办：无" },
+	{ re: /^Todos:\s*(\d+)\s+open\s*\((\d+)\s+in progress,\s*(\d+)\s+done\)$/, replace: "待办：$1 项未完成（$2 项进行中，$3 项已完成）" },
+	{ re: /^Tools:\s*none available$/, replace: "工具：无可用" },
+	{ re: /^Tools:\s*(\d+)\s+active\s*\/\s*(\d+)\s+available$/, replace: "工具：$1 个启用 / $2 个可用" },
+	{ re: /^Login:\s*choose provider$/, replace: "登录：选择提供商" },
+	{ re: /^Login:\s*waiting for\s+(.+?)\s+callback$/, replace: "登录：等待 $1 回调" },
+	{ re: /^Model:\s*(.+)$/, replace: "模型：$1" },
+	{ re: /^Provider:\s*(.+)$/, replace: "提供商：$1" },
+	{ re: /^Session:\s*(.+)$/, replace: "会话：$1" },
+	{ re: /^Theme:\s*(.+)$/, replace: "主题：$1" },
+	{ re: /^Search:\s*(.+)$/, replace: "搜索：$1" },
+	{ re: /^Filter:\s*(.+)$/, replace: "筛选：$1" },
+	{ re: /^Error:\s*(.+)$/, replace: "错误：$1" },
+	{ re: /^Warning:\s*(.+)$/, replace: "警告：$1" },
+	{ re: /^Note:\s*(.+)$/, replace: "说明：$1" },
+	{ re: /^Preview:\s*(.*)$/, replace: (_m, rest) => (rest ? `预览：${rest}` : "预览：") },
+	{ re: /^Press\s+(.+?)\s+to\s+(.+)$/, replace: (_m, key, action) => `按 ${key} ${translateAction(action)}` },
+	{ re: /^No\s+matching\s+(.+)$/, replace: (_m, noun) => `没有匹配的${translateNoun(noun)}` },
+	{ re: /^No\s+(.+?)\s+available$/, replace: (_m, noun) => `暂无可用的${translateNoun(noun)}` },
+	{ re: /^No\s+(.+?)\s+found$/, replace: (_m, noun) => `未找到${translateNoun(noun)}` },
+	{ re: /^Loading\s+(.+?)…$/, replace: (_m, noun) => `正在加载${translateNoun(noun)}…` },
+	{ re: /^Loading\s+(.+?)\.\.\.$/, replace: (_m, noun) => `正在加载${translateNoun(noun)}…` },
+	{ re: /^Searching\s+(.+?)…$/, replace: (_m, noun) => `正在搜索${translateNoun(noun)}…` },
+	{ re: /^Checking\s+(.+?)…$/, replace: (_m, noun) => `正在检查${translateNoun(noun)}…` },
+	{ re: /^Saving\s+(.+?)…$/, replace: (_m, noun) => `正在保存${translateNoun(noun)}…` },
+	{ re: /^Connecting to\s+(.+?)…$/, replace: "正在连接 $1…" },
+	{ re: /^\/([a-z0-9:_-]+)\s+is host-only during a collab session$/, replace: "/$1 在协作会话中仅限房主使用" },
+	{ re: /^Enabled for this session$/, replace: "已为当前会话启用" },
+	{ re: /^Disabled for this session$/, replace: "已为当前会话禁用" },
+	{ re: /^Updated\s+(.+)$/, replace: (_m, rest) => `已更新 ${rest}` },
+	{ re: /^Saved\s+(.+)$/, replace: (_m, rest) => `已保存 ${rest}` },
+	{ re: /^Deleted\s+(.+)$/, replace: (_m, rest) => `已删除 ${rest}` },
+	{ re: /^Copied\s+(.+)$/, replace: (_m, rest) => `已复制 ${rest}` },
+	{ re: /^Removed\s+(.+)$/, replace: (_m, rest) => `已移除 ${rest}` },
+	{ re: /^Cancelled$/, replace: "已取消" },
+	{ re: /^Canceled$/, replace: "已取消" },
+	{ re: /^Completed$/, replace: "已完成" },
+	{ re: /^Working…$/, replace: "处理中…" },
+	{ re: /^Thinking…$/, replace: "思考中…" },
+	{ re: /^Streaming…$/, replace: "流式输出中…" },
+	{ re: /^Compacting…$/, replace: "压缩上下文中…" },
+	{ re: /^Retrying…$/, replace: "重试中…" },
+	{ re: /^Interrupted$/, replace: "已中断" },
+	{ re: /^Paused$/, replace: "已暂停" },
+	{ re: /^Resumed$/, replace: "已恢复" },
+	{ re: /^Ready$/, replace: "就绪" },
+];
+
+/** Hardcoded exact phrases emitted directly inside painter functions (ANSI-safe post-pass). */
+const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
+	// Settings window / pickers / menus
+	["No matching settings", "没有匹配的设置"],
+	["No settings available", "暂无可用设置"],
+	["No matching history", "没有匹配的历史记录"],
+	["No history yet", "暂无历史记录"],
+	["No usage data available.", "暂无用量数据。"],
+	["Type to search", "输入以搜索"],
+	["type to search", "输入以搜索"],
+	["type to filter", "输入以筛选"],
+	["Type to filter", "输入以筛选"],
+	["type to deny and steer", "输入内容以拒绝并引导方向"],
+	["No matches", "无匹配项"],
+	["No items", "暂无项目"],
+	["1 match", "1 处匹配"],
+	["Preview:", "预览："],
+	["Plugins", "插件"],
+	["Settings", "设置"],
+	// Model Hub / Model Browser / Model Picker hardcoded UI strings
+	["Model roles — f adds a retry fallback, cleared roles fall back to auto-selection", "模型角色 — 按 f 添加重试回退，清空后回退到自动选择"],
+	["cycle is empty — press c on a role to add it", "轮换列表为空 — 在角色上按 c 添加"],
+	["has no credentials configured", "未配置凭据"],
+	["in your environment, or add a key in config.", "到环境变量，或在配置中添加密钥。"],
+	["refreshing model list…", "正在刷新模型列表…"],
+	["Recently used models", "最近使用的模型"],
+	["Applying model…", "正在应用模型…"],
+	["New fallback chain — ", "新建回退链 — "],
+	["Adding fallback for ", "正在添加回退："],
+	["Replacing fallback of ", "正在替换回退："],
+	[" picks the model it protects, ", " 选择受保护模型，"],
+	[" picks the fallback model, ", " 选择回退模型，"],
+	[" Assigning ", " 正在分配 "],
+	[" assigns, ", " 分配，"],
+	[" cancels", " 取消"],
+	["Log in with OAuth", "使用 OAuth 登录"],
+	["not configured", "未配置"],
+	["no thinking", "无思考"],
+	["compacts before the next turn", "将在下一轮前自动压缩"],
+	["+ New role…", "+ 新建角色…"],
+	["+ New fallback…", "+ 新建回退…"],
+	["New role name:", "新角色名称："],
+	["Preset name:", "预设名称："],
+	["Preset: custom", "预设：自定义"],
+	["Preset:", "预设："],
+	["Roles:", "角色："],
+	["Kind:", "类型："],
+	["chat  kinds", "对话  专用"],
+	[" Models ", " 模型 "],
+	["All models", "全部模型"],
+	[" · custom", " · 自定义"],
+	[" · thinking ", " · 思考 "],
+	["--models scope", "--models 范围"],
+	// Agent Hub / Copy / Link Browser / Jobs / Extensions / Usage / PTY / Pause / Tree
+	["Shared workspace · per-agent LoC not attributable", "共享工作区 · 无法按智能体统计改动行数"],
+	["Read-only · 0 LoC", "只读 · 0 行改动"],
+	["Select an agent to inspect", "选择智能体以查看详情"],
+	["Select an extension", "选择扩展"],
+	["to view details", "以查看详情"],
+	["pick what to put on the clipboard", "选择要复制到剪贴板的内容"],
+	["pick one anywhere in the transcript", "选择对话记录中的任意链接"],
+	["Too many links on one row to tag; widen the terminal", "单行链接过多无法标注，请加宽终端"],
+	["Type a tag or click a link", "输入标签或点击链接"],
+	["Label (empty to remove):", "标签（留空则移除）："],
+	["input forwarded to PTY", "输入已转发至 PTY"],
+	["Background jobs", "后台任务"],
+	["Extension links", "扩展链接"],
+	["Agent Hub", "智能体中心"],
+	["Usage · Details", "用量 · 详情"],
+	["no limits", "无限制"],
+	["syncing…", "同步中…"],
+	[" · expired", " · 已过期"],
+	// Welcome card
+	["Tip: ", "提示："],
+	["NEW!", "新!"],
+	["next launch", "下次启动生效"],
+	["update failed", "更新失败"],
+	["updating…", "正在更新…"],
+	// Footer & dialog key hints across all screens
+	["Press Enter to select", "按 Enter 选择"],
+	["Click to toggle", "点击切换"],
+	["drag selected items to reorder", "拖动已选项调整顺序"],
+	["1-9 place", "1-9 排序"],
+	[" to switch tabs", " 切换页签"],
+	[" to jump tabs", " 跳转页签"],
+	[" to jump sections", " 跳转分组"],
+	[" to exit search", " 退出搜索"],
+	[" to clear the search", " 清空搜索"],
+	[" to copy again", " 再次复制"],
+	[" to go back", " 返回"],
+	[" to return", " 返回"],
+	[" to resume", " 恢复"],
+	[" to show all,", " 显示全部，"],
+	[" for default", " 恢复默认"],
+	[" to navigate", " 浏览"],
+	[" to change", " 更改"],
+	[" to select", " 选择"],
+	[" to toggle", " 切换"],
+	[" to confirm", " 确认"],
+	[" to cancel", " 取消"],
+	[" to expand", " 展开"],
+	[" to collapse", " 折叠"],
+	[" to close", " 关闭"],
+	[" to save", " 保存"],
+	[" to edit", " 编辑"],
+	[" to reset", " 重置"],
+	[" to delete", " 删除"],
+	[" to copy", " 复制"],
+	[" to filter", " 筛选"],
+	[" to open", " 打开"],
+	[" to preview", " 预览"],
+	[" to refresh", " 刷新"],
+	[" to retry", " 重试"],
+	[" to quit", " 退出"],
+	[" to exit", " 退出"],
+	[" — resume", " — 恢复"],
+	["Esc to cancel", "Esc 取消"],
+	["Esc to close", "Esc 关闭"],
+	["Esc cancel", "Esc 取消"],
+	["Esc close", "Esc 关闭"],
+	["Esc back", "Esc 返回"],
+	["Enter select", "Enter 选择"],
+	["Enter toggle", "Enter 切换"],
+	["Enter edit", "Enter 编辑"],
+	["Enter confirm", "Enter 确认"],
+	["Tab switch", "Tab 切换"],
+	["Space toggle", "空格切换"],
+	["Click/", "点击/"],
+	["copied · ", "已复制 · "],
+	["… args (", "… 参数 ("],
+	[" move ", " 移动 "],
+	["Other", "其他"],
+];
+
+/**
+ * Exact action labels allowed at the end of a ` · `-separated footer guide segment
+ * (e.g. `⏎ assign roles · ↑↓ models · ← providers · Esc close`).
+ * Scoped strictly to footer segments so prose/model IDs are never mangled.
+ */
+const FOOTER_ACTION_MAP: Readonly<Record<string, string>> = {
+	"new model/provider fallback chain": "新建模型/提供商回退链",
+	"pick the protected model": "选择受保护模型",
+	"accept compaction point": "确认压缩阈值",
+	"set compaction point": "设置压缩阈值",
+	"create + pick model": "创建并选择模型",
+	"compaction limit": "压缩阈值",
+	"thinking level": "思考等级",
+	"assign/clear": "分配/清除",
+	"assign roles": "分配角色",
+	"pick fallback": "选择回退",
+	"add fallback": "添加回退",
+	"add another": "再添加一个",
+	"clear chain": "清空回退链",
+	"save preset": "保存预设",
+	"save scope": "保存范围",
+	"force-kill": "强制终止",
+	"go back": "返回",
+	"log in": "登录",
+	"providers": "提供商",
+	"fallback": "回退",
+	"thinking": "思考",
+	"models": "模型",
+	"preset": "预设",
+	"roles": "角色",
+	"rows": "列表",
+	"tabs": "页签",
+	"kind": "类型",
+	"pick": "选择",
+	"keep": "保留",
+	"apply": "应用",
+	"choose": "选择",
+	"assign": "分配",
+	"replace": "替换",
+	"remove": "移除",
+	"clear": "清除",
+	"cycle": "轮换",
+	"reorder": "排序",
+	"refresh": "刷新",
+	"close": "关闭",
+	"cancel": "取消",
+	"new": "新建",
+	"save": "保存",
+	"accept": "确认",
+	"confirm": "确认",
+	"navigate": "浏览",
+	"scroll": "滚动",
+	"search": "搜索",
+	"filter": "筛选",
+	"edit": "编辑",
+	"delete": "删除",
+	"copy": "复制",
+	"reset": "重置",
+	"open": "打开",
+	"show": "显示",
+	"hide": "隐藏",
+	"composer": "返回输入框",
+	"toggle": "切换",
+	"select": "选择",
+	"expand": "展开",
+	"collapse": "折叠",
+	"resume": "恢复",
+	"retry": "重试",
+	"quit": "退出",
+	"exit": "退出",
+	"back": "返回",
+	"next": "下一步",
+	"prev": "上一步",
+	"done": "完成",
+	"approve": "批准",
+	"deny": "拒绝",
+	"allow": "允许",
+	"remember": "记住",
+	"pin": "固定",
+	"unpin": "取消固定",
+	"stage": "暂存",
+	"unstage": "取消暂存",
+	"commit": "提交",
+	"diff": "差异",
+	"rename": "重命名",
+	"fork": "分叉",
+	"kill": "终止",
+	"stop": "停止",
+	"pause": "暂停",
+};
+
+const FOOTER_ACTION_KEYS = Object.keys(FOOTER_ACTION_MAP).sort((a, b) => b.length - a.length);
+const FOOTER_SEGMENT_RE = new RegExp(
+	`^(\\s*(?:[^\\s]+(?:\\s*\\/\\s*[^\\s]+)*)\\s+)(${FOOTER_ACTION_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(\\s*)$`,
+	"i",
+);
+
+/** Regex post-pass rules for dynamic hardcoded painter strings (run BEFORE exact phrases so counts reorder naturally). */
+const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
+	[/\b(\d+)\s+models in catalog:/g, "目录中有 $1 个模型："],
+	[/\b(\d+)\s+matching settings?\b/g, "$1 项匹配设置"],
+	[/\b(\d+)\s+matches\b/g, "$1 处匹配"],
+	[/\b(\d+)\s+models\b/g, "$1 个模型"],
+	[/\b(\d+)\s+running\b/g, "$1 个运行中"],
+	[/\b(\d+)\s+more lines\b/g, "还有 $1 行"],
+	[/\b(\d+)\s+more\b/g, "还有 $1 项"],
+	[/\b(\d+)\s+children\b/g, "$1 个子项"],
+	[/\b(\d+)\s+of\s+(\d+)\s+answered\b/g, "已答 $1 / $2"],
+	[/\b(\d+)\s+usable\b/g, "$1 次可用"],
+	[/\blast\s+(\d+)\s+weeks\b/g, "最近 $1 周"],
+	[/\bexpires\s+/g, "过期时间 "],
+	[/\b[Cc]ontext:\s*(\S+)\s+exceeds\s+(\S+)\s+limit\b/g, "上下文：$1 超出 $2 上限"],
+	[/\bcontext\s+(\S+)\s+exceeds\s+(\S+)\s+limit\b/g, "上下文 $1 超出 $2 上限"],
+	[/\bPress\s+/g, "按 "],
+	[/^([│ ]\s*)Recent(\s+\d+)?(?=\s*(?:│|$))/gm, "$1最近使用$2"],
+	[/^([│ ]\s*)Roles(\s+\d+)?(?=\s*(?:│|$))/gm, "$1角色$2"],
+];
+
+/**
+ * Translate individual ` · `-separated footer guide segments cleanly, e.g.:
+ *   `↑↓ rows · ⏎ pick · type to search · ← providers · Esc close`
+ * -> `↑↓ 列表 · ⏎ 选择 · 输入以搜索 · ← 提供商 · Esc 关闭`
+ */
+function translateFooterSegments(text: string): { out: string; changed: boolean } {
+	if (!text.includes(" · ")) return { out: text, changed: false };
+	// Preserve leading/trailing box borders (`│` / `┤`) and padding when borders are in the same non-ANSI run
+	const leadMatch = text.match(/^([│├]\s*)/);
+	const trailMatch = text.match(/(\s*[│┤])$/);
+	const lead = leadMatch?.[1] ?? "";
+	const trail = trailMatch?.[1] ?? "";
+	const inner = text.slice(lead.length, text.length - trail.length);
+
+	const parts = inner.split(" · ");
+	let changed = false;
+	const next = parts.map(part => {
+		const m = FOOTER_SEGMENT_RE.exec(part);
+		if (!m) return part;
+		const key = m[2]!.toLowerCase();
+		const zh = FOOTER_ACTION_MAP[key];
+		if (!zh) return part;
+		changed = true;
+		return `${m[1]}${zh}${m[3]}`;
+	});
+	return changed ? { out: `${lead}${next.join(" · ")}${trail}`, changed: true } : { out: text, changed: false };
+}
+
+const SHORT_VALUES: Readonly<Record<string, string>> = {
+	on: "开",
+	off: "关",
+	On: "开",
+	Off: "关",
+	ON: "开",
+	OFF: "关",
+	true: "是",
+	false: "否",
+	yes: "是",
+	no: "否",
+	Yes: "是",
+	No: "否",
+	auto: "自动",
+	Auto: "自动",
+	none: "无",
+	None: "无",
+	all: "全部",
+	All: "全部",
+	default: "默认",
+	Default: "默认",
+	custom: "自定义",
+	Custom: "自定义",
+	enabled: "已启用",
+	disabled: "已禁用",
+	Enabled: "已启用",
+	Disabled: "已禁用",
+	always: "始终",
+	never: "从不",
+	manual: "手动",
+	Always: "始终",
+	Never: "从不",
+	Manual: "手动",
+	minimal: "极简",
+	low: "低",
+	medium: "中",
+	high: "高",
+	max: "最高",
+	full: "完整",
+	compact: "紧凑",
+	fast: "快速",
+	slow: "慢速",
+	light: "浅色",
+	dark: "深色",
+	system: "跟随系统",
+	global: "全局",
+	project: "项目",
+	user: "用户",
+	local: "本地",
+	remote: "远程",
+};
+
+const NOUN_MAP: Readonly<Record<string, string>> = {
+	settings: "设置",
+	items: "项目",
+	results: "结果",
+	matches: "匹配项",
+	models: "模型",
+	plugins: "插件",
+	skills: "技能",
+	commands: "指令",
+	tools: "工具",
+	sessions: "会话",
+	files: "文件",
+	agents: "智能体",
+	providers: "提供商",
+	themes: "主题",
+	history: "历史记录",
+	memories: "记忆",
+	secrets: "密钥",
+	extensions: "扩展",
+	updates: "更新",
+	diagnostics: "诊断",
+	"MCP servers": "MCP 服务器",
+};
+
+const ACTION_MAP: Readonly<Record<string, string>> = {
+	cancel: "取消",
+	close: "关闭",
+	exit: "退出",
+	quit: "退出",
+	confirm: "确认",
+	select: "选择",
+	toggle: "切换",
+	submit: "提交",
+	save: "保存",
+	copy: "复制",
+	edit: "编辑",
+	delete: "删除",
+	search: "搜索",
+	filter: "筛选",
+	resume: "恢复",
+	retry: "重试",
+	expand: "展开",
+	collapse: "折叠",
+	"go back": "返回",
+	"cycle": "循环切换",
+};
+
+function translateShortValue(s: string): string {
+	const t = s.trim();
+	return SHORT_VALUES[t] ?? exactMap.get(t) ?? s;
+}
+
+function translateNoun(s: string): string {
+	const t = s.trim();
+	return NOUN_MAP[t] ?? NOUN_MAP[t.toLowerCase()] ?? exactMap.get(t) ?? t;
+}
+
+function translateAction(s: string): string {
+	const t = s.trim();
+	return ACTION_MAP[t] ?? ACTION_MAP[t.toLowerCase()] ?? exactMap.get(t) ?? t;
+}
+
+const exactMap = new Map<string, string>();
+const exactLowerMap = new Map<string, string>();
+const untranslated = new Map<string, number>();
+
+interface TipPattern {
+	readonly re: RegExp;
+	readonly zhTemplate: string;
+	readonly placeholders: string[];
+}
+const tipPatterns: TipPattern[] = [];
+
+const TIP_NO_TERN = /^\[NO-TERN\]\s*/;
+const TIP_NEW = /\s*\[NEW\]\s*$/;
+const TIP_PLACEHOLDER = /\{(key|keys|tap|action):([^}]+)\}/g;
+
+function escapeRegexLiteral(s: string): string {
+	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function registerTipEntry(rawEn: string, rawZh: string): void {
+	const en = rawEn.replace(TIP_NO_TERN, "").replace(TIP_NEW, "").trim();
+	const zh = rawZh.replace(TIP_NO_TERN, "").replace(TIP_NEW, "").trim();
+	if (!en || !zh) return;
+	// Register stripped exact match (handles tips with no placeholders, e.g. `[NO-TERN]` stripped at runtime)
+	exactMap.set(en, zh);
+
+	// If tip contains `{key:...}` / `{keys:...}` / `{tap:...}` / `{action:...}`, compile a regex matcher
+	// because `tips.ts` expands placeholders to actual Nerd/Unicode/ASCII key glyphs BEFORE `paintWelcome` runs!
+	const placeholders: string[] = [];
+	let pattern = "^";
+	let last = 0;
+	let m: RegExpExecArray | null;
+	TIP_PLACEHOLDER.lastIndex = 0;
+	while ((m = TIP_PLACEHOLDER.exec(en)) !== null) {
+		pattern += escapeRegexLiteral(en.slice(last, m.index));
+		pattern += "(.+?)";
+		placeholders.push(m[0]);
+		last = m.index + m[0].length;
+	}
+	if (placeholders.length > 0) {
+		pattern += escapeRegexLiteral(en.slice(last)) + "$";
+		tipPatterns.push({ re: new RegExp(pattern), zhTemplate: zh, placeholders });
+	}
+}
+
+let enabled = true;
+let recordUntranslated = false;
+let dictDir = path.resolve(import.meta.dir, "..", "dicts", "zh-CN");
+let loadedFiles: string[] = [];
+let userOverridePath: string | null = null;
+
+/** Load all JSON dictionaries from `dir` plus optional user override JSON. */
+export function loadDictionaries(dir?: string, overridePath?: string | null): { files: number; entries: number } {
+	if (dir) dictDir = dir;
+	if (overridePath !== undefined) userOverridePath = overridePath;
+
+	exactMap.clear();
+	exactLowerMap.clear();
+	tipPatterns.length = 0;
+	loadedFiles = [];
+
+	const mergeFile = (filePath: string) => {
+		if (!fs.existsSync(filePath)) return;
+		const base = path.basename(filePath);
+		const isTips = base === "tips.json";
+		const raw = fs.readFileSync(filePath, "utf8");
+		const parsed = JSON.parse(raw) as Record<string, string>;
+		for (const [en, zh] of Object.entries(parsed)) {
+			if (typeof zh !== "string" || zh.length === 0) continue;
+			const key = en.trim();
+			if (!key) continue;
+			exactMap.set(key, zh);
+			if (isTips) {
+				registerTipEntry(en, zh);
+			}
+			// Only store lowercase fallback for short single/two-word labels to avoid bad matches
+			if (key.length <= 32 && !exactLowerMap.has(key.toLowerCase())) {
+				exactLowerMap.set(key.toLowerCase(), zh);
+			}
+		}
+		loadedFiles.push(base);
+	};
+
+	if (fs.existsSync(dictDir)) {
+		const files = fs
+			.readdirSync(dictDir)
+			.filter(f => f.endsWith(".json"))
+			.sort();
+		for (const f of files) mergeFile(path.join(dictDir, f));
+	}
+
+	// Optional user override file (e.g. ~/.omp/i18n/zh-CN.override.json)
+	if (userOverridePath) {
+		try {
+			mergeFile(userOverridePath);
+		} catch {
+			// Ignore malformed optional override silently
+		}
+	}
+
+	return { files: loadedFiles.length, entries: exactMap.size };
+}
+
+export function isEnabled(): boolean {
+	return enabled;
+}
+
+export function setEnabled(value: boolean): void {
+	enabled = value;
+}
+
+export function setRecordUntranslated(value: boolean): void {
+	recordUntranslated = value;
+}
+
+export function getStats() {
+	return {
+		enabled,
+		dictDir,
+		loadedFiles,
+		entries: exactMap.size,
+		untranslatedCount: untranslated.size,
+	};
+}
+
+export function getTopUntranslated(limit = 100): Array<[string, number]> {
+	return [...untranslated.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+}
+
+export function clearUntranslated(): void {
+	untranslated.clear();
+}
+
+function recordMiss(s: string) {
+	if (!recordUntranslated) return;
+	if (s.length < 2 || s.length > 240) return;
+	if (!/[a-zA-Z]/.test(s)) return;
+	if (/^[\u4e00-\u9fff]/.test(s)) return;
+	if (/^https?:\/\//.test(s)) return;
+	if (/^[\/~.]/.test(s)) return;
+	if (untranslated.size > 5000) return;
+	untranslated.set(s, (untranslated.get(s) ?? 0) + 1);
+}
+
+/**
+ * Translate a UI string if an exact or template rule matches.
+ * Returns the original string untouched when no rule applies (zero breakage).
+ */
+export function translateGlobal(input: string, allowLowerFallback = false): string {
+	if (!enabled || !input) return input;
+	// Already predominantly Chinese? Skip fast.
+	if (/[\u4e00-\u9fff]/.test(input) && !/[a-zA-Z]{3,}/.test(input)) return input;
+
+	const leading = input.match(/^\s*/)?.[0] ?? "";
+	const trailing = input.match(/\s*$/)?.[0] ?? "";
+	const core = input.slice(leading.length, input.length - trailing.length);
+	if (!core || !/[a-zA-Z]/.test(core)) return input;
+
+	// 1. Exact lookup
+	const hit = exactMap.get(core);
+	if (hit !== undefined) return leading + hit + trailing;
+
+	// 2. Strip trailing colon/ellipsis and re-attach
+	if (core.endsWith(":") || core.endsWith("…")) {
+		const punct = core.slice(-1);
+		const stem = core.slice(0, -1).trim();
+		const stemHit = exactMap.get(stem);
+		if (stemHit !== undefined) return leading + stemHit + (punct === ":" ? "：" : "…") + trailing;
+	}
+
+	// 3. Optional lowercase fallback (used for tabs/values/badges)
+	if (allowLowerFallback) {
+		const lhit = SHORT_VALUES[core] ?? exactLowerMap.get(core.toLowerCase());
+		if (lhit !== undefined) return leading + lhit + trailing;
+	}
+
+	// 4. Template rules (dynamic numbers/versions/prefixes)
+	for (const rule of TEMPLATE_RULES) {
+		if (rule.re.test(core)) {
+			const out =
+				typeof rule.replace === "function"
+					? core.replace(rule.re, (...args) => (rule.replace as (...a: string[]) => string)(...args.map(String)))
+					: core.replace(rule.re, rule.replace);
+			if (out !== core) return leading + out + trailing;
+		}
+	}
+
+	// 5. Fallback for short toggle values when explicitly allowed
+	if (core in SHORT_VALUES) {
+		return leading + SHORT_VALUES[core]! + trailing;
+	}
+
+	recordMiss(core);
+	return input;
+}
+
+/**
+ * Translate a plain text or `TspSpan[]` array without breaking span styles or hyperlinks.
+ * For span arrays, translates each span's `.t` individually (skipping `code`/`mono` spans
+ * and link hrefs), OR translates the joined text when it matches an entire tip verbatim.
+ */
+export function translateTspText(val: unknown): unknown {
+	if (!enabled) return val;
+	if (typeof val === "string") return translateGlobal(val);
+	if (!Array.isArray(val) || val.length === 0) return val;
+
+	// Check if entire array of spans represents a single plain text entry (e.g. welcome tip with links)
+	let changed = false;
+	const out = val.map(item => {
+		if (typeof item === "string") {
+			const t = translateGlobal(item);
+			if (t !== item) changed = true;
+			return t;
+		}
+		if (item && typeof item === "object" && typeof (item as { t?: unknown }).t === "string") {
+			const span = item as { t: string; s?: string; href?: string };
+			// Don't translate pure code/mono spans unless they are known UI labels
+			if (span.s && /\bcode\b/.test(span.s)) return item;
+			const t = translateGlobal(span.t);
+			if (t !== span.t) {
+				changed = true;
+				return { ...span, t };
+			}
+		}
+		return item;
+	});
+	return changed ? out : val;
+}
+
+/** Match a single tip string against exact `tips.json` entries and compiled `{key:...}` patterns. */
+function matchTipString(raw: string): string | null {
+	const core = raw.replace(TIP_NO_TERN, "").replace(TIP_NEW, "").trim();
+	if (!core) return null;
+	const exact = exactMap.get(core);
+	if (exact !== undefined) return exact;
+	for (const tp of tipPatterns) {
+		const m = tp.re.exec(core);
+		if (m) {
+			let out = tp.zhTemplate;
+			for (let i = 0; i < tp.placeholders.length; i++) {
+				const ph = tp.placeholders[i]!;
+				const captured = m[i + 1] ?? "";
+				out = out.replace(ph, captured);
+			}
+			return out;
+		}
+	}
+	return null;
+}
+
+/**
+ * Translate a Tip body that may contain markdown links `[label](url)` and expanded key glyphs.
+ * When `tips.txt` entries are rendered as `TspSpan[]`, link labels are split into separate spans;
+ * this helper reconstructs them, matches exact/pattern tips, and re-splits link spans with hrefs intact.
+ */
+export function translateTipValue(val: unknown): unknown {
+	if (!enabled) return val;
+	if (typeof val === "string") {
+		const matched = matchTipString(val);
+		if (matched !== null) return matched;
+		return translateGlobal(val);
+	}
+	if (!Array.isArray(val)) return val;
+
+	// Reconstruct plain string with link markers to try exact/pattern match against tips.json
+	const joined = val
+		.map(s => {
+			if (typeof s === "string") return s;
+			if (s && typeof s === "object" && typeof (s as { t?: unknown }).t === "string") {
+				const span = s as { t: string; href?: string };
+				return span.href ? `[${span.t}](${span.href})` : span.t;
+			}
+			return "";
+		})
+		.join("");
+
+	const matchedTip = matchTipString(joined);
+	if (matchedTip !== null) {
+		// Re-split `[label](url)` back into TspSpan[] preserving hrefs
+		const spans: Array<{ t: string; s?: string; href?: string }> = [];
+		const linkRe = /\[([^\]]+)\]\(([^\s)]+)\)/g;
+		let last = 0;
+		let m: RegExpExecArray | null;
+		while ((m = linkRe.exec(matchedTip)) !== null) {
+			if (m.index > last) spans.push({ t: matchedTip.slice(last, m.index) });
+			spans.push({ t: m[1]!, s: "link", href: m[2]! });
+			last = m.index + m[0].length;
+		}
+		if (last < matchedTip.length) spans.push({ t: matchedTip.slice(last) });
+		return spans;
+	}
+
+	return translateTspText(val);
+}
+
+/**
+ * ANSI-safe post-processor for hardcoded UI chrome strings emitted directly by painters.
+ * Preserves box-border right edges (`│` / `╮` / `╯`) by recalculating padding with `visibleWidth()`.
+ */
+export function postProcessChromeRow(row: string, targetWidth?: number): string {
+	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
+
+	let changed = false;
+	const out = row.replace(
+		/((?:\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])+)|([^\x1b]+)/g,
+		(match, ansi: string | undefined, text: string | undefined) => {
+			if (ansi !== undefined) return ansi;
+			if (!text) return match;
+			let cur = text;
+			// Run regex rules first (so dynamic phrases like `12 models in catalog:` reorder naturally)
+			for (const [re, rep] of CHROME_REGEX_REPLACEMENTS) {
+				if (re.test(cur)) {
+					cur = cur.replace(re, rep);
+					changed = true;
+				}
+				re.lastIndex = 0;
+			}
+			for (const [en, zh] of CHROME_REPLACEMENTS) {
+				if (cur.includes(en)) {
+					cur = cur.replaceAll(en, zh);
+					changed = true;
+				}
+			}
+			// Safe per-segment translation for ` · `-delimited footer guides
+			const segRes = translateFooterSegments(cur);
+			if (segRes.changed) {
+				cur = segRes.out;
+				changed = true;
+			}
+			// Safe standalone sidebar token replacement (e.g. `Recent`, `Roles` in split-pane hubs)
+			if (/^\s*(Recent|Roles)(\s+\d+)?\s*$/.test(cur)) {
+				cur = cur.replace(/\bRecent\b/, "最近使用").replace(/\bRoles\b/, "角色");
+				changed = true;
+			}
+			return cur;
+		},
+	);
+
+	if (!changed) return row;
+
+	// If targetWidth is known and row looks like a bordered line `│ ... │` or `╭─...─╮`, re-adjust padding
+	if (targetWidth && targetWidth > 4) {
+		const diff = targetWidth - hostWidth.visibleWidth(out);
+		if (diff !== 0) {
+			// Handle top border: ╭─ Title ───────╮
+			const topBorder = out.match(/^(.*╮(?:\x1b\[[0-9;]*m)*)$/);
+			if (topBorder && out.includes("─")) {
+				const lastFillIdx = out.lastIndexOf("─");
+				if (lastFillIdx >= 0) {
+					if (diff > 0) return out.slice(0, lastFillIdx) + "─".repeat(diff) + out.slice(lastFillIdx);
+					const shrink = Math.min(-diff, countTrailingCharBefore(out, lastFillIdx + 1, "─"));
+					if (shrink > 0) return out.slice(0, lastFillIdx + 1 - shrink) + out.slice(lastFillIdx + 1);
+				}
+			}
+			// Handle vertical bordered row: │ content      │
+			const rightBarIdx = out.lastIndexOf("│");
+			if (rightBarIdx > 0 && out.slice(rightBarIdx).replace(ANSI_RE, "") === "│") {
+				const before = out.slice(0, rightBarIdx);
+				const after = out.slice(rightBarIdx);
+				if (diff > 0) return before + hostWidth.spaces(diff) + after;
+				// Trim trailing spaces immediately before right border (outside ANSI codes)
+				let toTrim = -diff;
+				let end = before.length;
+				while (toTrim > 0 && end > 0 && before[end - 1] === " ") {
+					end--;
+					toTrim--;
+				}
+				return before.slice(0, end) + after;
+			}
+		}
+	}
+
+	return out;
+}
+
+function countTrailingCharBefore(s: string, end: number, ch: string): number {
+	let count = 0;
+	let i = end - 1;
+	while (i >= 0 && s[i] === ch) {
+		count++;
+		i--;
+	}
+	return count;
+}

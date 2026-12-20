@@ -1,0 +1,501 @@
+/**
+ * Runtime painter interceptor for @oh-my-pi/pi-tui/term/paint.
+ *
+ * Wraps every registered kind painter and role painter in the host singleton module:
+ * - Translates structured `UiNode` props BEFORE the original painter computes widths,
+ *   wrapping, truncation, padding, and borders — preventing CJK double-width misalignment.
+ * - Preserves `UiNode` identity (via lightweight `Object.create(node)` proxy) so focus,
+ *   hover, hit-testing, and reactive subscriptions remain untouched.
+ * - Strictly skips code, diff, json, markdown, editor, input, and user/assistant content
+ *   nodes so actual code, prompts, and LLM outputs are never modified.
+ * - Lazily wraps newly registered role painters whenever `rolePainterRegistrations().size` grows.
+ */
+import { isEnabled, postProcessChromeRow, translateGlobal, translateTipValue, translateTspText } from "./translator";
+
+export interface UiNodeLike {
+	kind: string;
+	props(): unknown;
+	children(): readonly UiNodeLike[];
+	key?(): string | undefined;
+}
+
+export interface PaintContextLike {
+	width: number;
+	[k: string]: unknown;
+}
+
+export interface BlockLike {
+	rows: readonly string[];
+	[k: string]: unknown;
+}
+
+export type PainterFn = (node: UiNodeLike, cx: PaintContextLike) => BlockLike;
+
+export interface PaintApi {
+	definePainter(kind: string, painter: PainterFn): void;
+	defineRolePainter(kind: string, role: string, painter: PainterFn, options?: { prefix?: boolean }): void;
+	painterFor(node: UiNodeLike): PainterFn | undefined;
+	roleOf(node: UiNodeLike): string | undefined;
+	rolePainterRegistrations(): ReadonlyMap<string, number>;
+}
+
+let hostPaint: PaintApi | null = null;
+
+export function setPaintApi(api: PaintApi): void {
+	hostPaint = api;
+}
+
+const ALL_KINDS: readonly string[] = [
+	"agent", "ansi", "badge", "button", "buttons", "canvas", "card", "chart",
+	"checklist", "code", "col", "diff", "doc", "editor", "elapsed", "icon",
+	"image", "input", "item", "json", "kbd", "kv", "list", "md", "menu", "meter",
+	"overlay", "picker", "prefs", "progress", "rate", "row", "rows", "rule",
+	"section", "seg", "shimmer", "spacer", "spinner", "status", "table", "tabs",
+	"text", "toast", "tool", "tree", "web",
+];
+
+/** Kinds holding user data, code, diffs, or LLM output — never mutate their text. */
+const SKIP_KINDS = new Set<string>([
+	"code", "diff", "json", "md", "editor", "input", "image", "chart", "web", "icon", "kbd", "spacer", "elapsed",
+]);
+
+/** Role prefixes holding user prompts, assistant replies, or raw tool outputs. */
+const SKIP_ROLE_PREFIXES = [
+	"omp.assistant",
+	"omp.user",
+	"omp.figure.code",
+	"omp.app.git.diff",
+	"omp.tool.spotlight",
+	"omp.tool.code",
+];
+
+/** Role prefixes where hardcoded chrome strings inside painters benefit from ANSI-safe post-pass. */
+const CHROME_POSTPASS_KINDS = new Set<string>(["prefs", "picker", "menu", "overlay", "card", "toast", "tabs", "buttons"]);
+const CHROME_POSTPASS_ROLES = [
+	"omp.welcome",
+	"omp.overlay",
+	"omp.prefs",
+	"omp.picker",
+	"omp.model-hub",
+	"omp.model-picker",
+	"omp.model-browser",
+	"omp.agents",
+	"omp.agent-hub",
+	"omp.sessions",
+	"omp.tree",
+	"omp.history",
+	"omp.rewind",
+	"omp.copy",
+	"omp.jobs",
+	"omp.oauth",
+	"omp.link-browser",
+	"omp.panel",
+	"omp.dialog",
+	"omp.form",
+	"omp.app",
+	"omp.setup",
+	"omp.status",
+	"omp.footer",
+	"omp.dock",
+	"omp.approval",
+	"omp.ask",
+	"omp.btw",
+	"omp.cleanse",
+	"omp.context",
+	"omp.extensions",
+	"omp.mcp",
+	"omp.move",
+	"omp.pause",
+	"omp.plan",
+	"omp.pty",
+	"omp.report",
+	"omp.session-info",
+	"omp.usage",
+	"omp.error-banner",
+	"omp.advisor-config",
+];
+
+/** Keys inside UI node props that carry user-visible text (never ids, keys, hrefs, paths, commands). */
+const TEXT_KEYS = new Set<string>([
+	"label", "title", "head", "header", "desc", "description", "detail", "hint",
+	"placeholder", "empty", "summary", "footer", "note", "warning", "message",
+	"caption", "subtitle", "sub", "badge", "tooltip", "confirmLabel", "cancelLabel",
+	"okLabel", "defaultLabel", "disabled", "lead", "body", "prompt", "status",
+	"emptyText", "loadingText", "errorText", "searchPlaceholder", "headerTitle",
+	"tabLabel", "sectionTitle", "tip",
+]);
+
+/** Keys whose value may be a short enum/word like "on", "off", "auto", "default". */
+const SHORT_VALUE_KEYS = new Set<string>(["label", "badge", "status", "value", "defaultLabel"]);
+
+/** Structural container keys inside props to recurse into. */
+const NESTED_KEYS = new Set<string>([
+	"items", "rows", "sections", "pages", "tabs", "buttons", "options", "controls",
+	"groups", "actions", "choices", "fields", "entries", "columns", "blocks",
+	"control", "term", "meta", "footer", "header", "tip", "spans", "text",
+	"label", "detail", "description", "hint", "empty", "warning", "disabled",
+]);
+
+/** Skip translating raw props of plain `text` / `row` / `col` only when clearly user/assistant content. */
+function isSkippedRole(role: string | undefined): boolean {
+	if (!role) return false;
+	for (const prefix of SKIP_ROLE_PREFIXES) {
+		if (role === prefix || role.startsWith(prefix + ".")) return true;
+	}
+	return false;
+}
+
+function shouldPostProcess(kind: string, role: string | undefined): boolean {
+	if (CHROME_POSTPASS_KINDS.has(kind)) return true;
+	if (!role) return false;
+	for (const prefix of CHROME_POSTPASS_ROLES) {
+		if (role === prefix || role.startsWith(prefix + ".")) return true;
+	}
+	return false;
+}
+
+function translateField(key: string, val: unknown, role: string | undefined, kind: string): unknown {
+	if (val === null || val === undefined) return val;
+
+	// Welcome tip special case (supports plain string, `[NO-TERN]`, `[NEW]`, expanded key glyphs, and `[label](url)` links)
+	if (key === "tip" && (role === "omp.welcome" || role?.startsWith("omp.welcome."))) {
+		return translateTipValue(val);
+	}
+
+	// NEVER translate command names / mention names / file paths in autocomplete or `item` nodes!
+	// Only their right-hand `detail` / `description` explanation should be translated.
+	if (key === "label" && (kind === "item" || role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) {
+		return val;
+	}
+
+	// Only translate `value` inside settings rows when it's a known short boolean/enum string
+	if (key === "value") {
+		if (typeof val === "string" && val.length <= 24) {
+			return translateGlobal(val, false);
+		}
+		return val;
+	}
+
+	// TspText (string or TspSpan[])
+	if (typeof val === "string") {
+		const allowLower = SHORT_VALUE_KEYS.has(key) || kind === "prefs" || kind === "tabs" || kind === "badge";
+		return translateGlobal(val, allowLower);
+	}
+
+	if (Array.isArray(val)) {
+		// Check if array is TspSpan[] (elements are strings or { t, s?, href? })
+		if (val.length > 0 && val.every(el => typeof el === "string" || (el && typeof el === "object" && "t" in el))) {
+			if (key === "tip") return translateTipValue(val);
+			return translateTspText(val);
+		}
+		let changed = false;
+		const next = val.map(el => {
+			const t = translateObject(el, role, kind, 0);
+			if (t !== el) changed = true;
+			return t;
+		});
+		return changed ? next : val;
+	}
+
+	if (typeof val === "object") {
+		return translateObject(val, role, kind, 0);
+	}
+
+	return val;
+}
+
+function translateObject(obj: unknown, role: string | undefined, kind: string, depth: number): unknown {
+	if (!obj || typeof obj !== "object" || depth > 5) return obj;
+	if (Array.isArray(obj)) {
+		let changed = false;
+		const next = obj.map(item => {
+			const t = translateObject(item, role, kind, depth + 1);
+			if (t !== item) changed = true;
+			return t;
+		});
+		return changed ? next : obj;
+	}
+
+	// Do not clone class instances, UiNodes, Signals, Maps, Sets, RegExps, Errors
+	const proto = Object.getPrototypeOf(obj);
+	if (proto !== Object.prototype && proto !== null) return obj;
+
+	const rec = obj as Record<string, unknown>;
+	let clone: Record<string, unknown> | null = null;
+
+	for (const key of Object.keys(rec)) {
+		// Never touch functional/identity/styling keys
+		if (
+			key === "id" || key === "key" || key === "href" || key === "url" ||
+			key === "path" || key === "file" || key === "cmd" || key === "command" ||
+			key === "query" || key === "cursor" || key === "selected" || key === "active" ||
+			key === "icon" || key === "role" || key === "color" || key === "tone" ||
+			key === "style" || key === "s" || key === "k" || key === "type" ||
+			key === "kind" || key === "act" || key === "name" || key === "code" ||
+			key === "raw" || key === "source" || key === "glyph" || key === "anchor" ||
+			key === "node" || key === "onMouse" || key === "paint"
+		) {
+			continue;
+		}
+
+		// Skip `value` unless inside a settings/prefs/panel-settings object
+		if (key === "value" && kind !== "prefs" && !(role?.includes("settings") || role?.includes("prefs"))) {
+			continue;
+		}
+
+		// NEVER translate command/item labels inside autocomplete popups (protect both `props.label` and `props.term.label`)
+		if (key === "label" && (kind === "item" || role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) {
+			continue;
+		}
+
+		const orig = rec[key];
+		let next = orig;
+
+		if (key === "text" && (TEXT_KEYS.has(key) || kind === "text" || kind === "button" || kind === "badge" || kind === "toast" || kind === "status" || kind === "menu" || kind === "section" || kind === "card" || role === "omp.welcome")) {
+			next = typeof orig === "string" ? translateGlobal(orig, kind === "tabs" || kind === "badge") : translateTspText(orig);
+		} else if (TEXT_KEYS.has(key)) {
+			next = translateField(key, orig, role, kind);
+		} else if (key === "options" && orig && typeof orig === "object" && !Array.isArray(orig)) {
+			// Map of itemId -> { label, detail } (e.g. picker `rows` / `options` map)
+			next = translateRecordValues(orig as Record<string, unknown>, role, kind, depth + 1);
+		} else if (key === "term" && orig && typeof orig === "object") {
+			next = translateObject(orig, role, kind, depth + 1);
+		} else if (key === "control" && orig && typeof orig === "object") {
+			next = translateObject(orig, role, kind, depth + 1);
+		} else if (NESTED_KEYS.has(key) && orig && typeof orig === "object") {
+			next = translateObject(orig, role, kind, depth + 1);
+		}
+
+		if (next !== orig) {
+			if (!clone) clone = { ...rec };
+			clone[key] = next;
+		}
+	}
+
+	return clone ?? obj;
+}
+
+function translateRecordValues(rec: Record<string, unknown>, role: string | undefined, kind: string, depth: number): Record<string, unknown> {
+	let clone: Record<string, unknown> | null = null;
+	for (const k of Object.keys(rec)) {
+		const orig = rec[k];
+		const next = translateObject(orig, role, kind, depth + 1);
+		if (next !== orig) {
+			if (!clone) clone = { ...rec };
+			clone[k] = next;
+		}
+	}
+	return clone ?? rec;
+}
+
+/**
+ * Inject localized display strings into `prefs` `term.values` for switch/enum controls
+ * (e.g. `true` -> `开`, `false` -> `关`, `dark` -> `深色`) without mutating `control.on` / `control.value`.
+ */
+function decoratePrefsValues(props: Record<string, unknown>): Record<string, unknown> {
+	const sections = props.sections;
+	if (!Array.isArray(sections)) return props;
+
+	const origTerm = (props.term && typeof props.term === "object" ? props.term : {}) as Record<string, unknown>;
+	const origValues = (origTerm.values && typeof origTerm.values === "object" ? origTerm.values : {}) as Record<
+		string,
+		string
+	>;
+	const nextValues: Record<string, string> = { ...origValues };
+	let added = false;
+
+	for (const sec of sections) {
+		if (!sec || typeof sec !== "object") continue;
+		const rows = (sec as { rows?: unknown }).rows;
+		if (!Array.isArray(rows)) continue;
+		for (const row of rows) {
+			if (!row || typeof row !== "object") continue;
+			const r = row as { id?: string; control?: { k?: string; on?: boolean; value?: unknown; ordered?: boolean } };
+			if (!r.id || !r.control) continue;
+			if (r.id in origValues) {
+				const ov = origValues[r.id];
+				if (typeof ov === "string") {
+					const tv = translateGlobal(ov, false);
+					if (tv !== ov) {
+						nextValues[r.id] = tv;
+						added = true;
+					}
+				}
+				continue;
+			}
+			if (r.control.k === "switch" && typeof r.control.on === "boolean") {
+				nextValues[r.id] = r.control.on ? "开" : "关";
+				added = true;
+			} else if (r.control.k === "choice" && typeof r.control.value === "string") {
+				const tv = translateGlobal(r.control.value, false);
+				if (tv !== r.control.value) {
+					nextValues[r.id] = tv;
+					added = true;
+				}
+			}
+		}
+	}
+
+	if (!added) return props;
+	return { ...props, term: { ...origTerm, values: nextValues } };
+}
+
+/**
+ * Lightweight UiNode proxy preserving original prototype and identity for `key()`, handlers, etc.
+ * Translates `props()` on demand. For `omp.autocomplete`, also wraps `list` -> `item` children
+ * so `paintPopup` reads translated `term.detail` / `detail` / `label`.
+ */
+function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiNodeLike {
+	const proxy = Object.create(node) as UiNodeLike;
+
+	Object.defineProperty(proxy, "props", {
+		configurable: true,
+		value: () => {
+			const orig = node.props();
+			if (!isEnabled() || !orig || typeof orig !== "object") return orig;
+			const translated = translateObject(orig, role, kind, 0);
+			if (kind === "prefs" && translated && typeof translated === "object") {
+				return decoratePrefsValues(translated as Record<string, unknown>);
+			}
+			return translated;
+		},
+	});
+
+	if (role === "omp.autocomplete") {
+		Object.defineProperty(proxy, "children", {
+			configurable: true,
+			value: () => {
+				const kids = node.children();
+				if (!isEnabled()) return kids;
+				return kids.map(kid => wrapAutocompleteSubtree(kid));
+			},
+		});
+	}
+
+	return proxy;
+}
+
+function wrapAutocompleteSubtree(node: UiNodeLike): UiNodeLike {
+	if (node.kind === "item") return wrapNode(node, "item", "omp.autocomplete.item");
+	const proxy = Object.create(node) as UiNodeLike;
+	Object.defineProperty(proxy, "children", {
+		configurable: true,
+		value: () => node.children().map(kid => wrapAutocompleteSubtree(kid)),
+	});
+	return proxy;
+}
+
+// ---------------------------------------------------------------------------
+// Painter registry wrapping (idempotent, catches lazily registered role painters)
+// ---------------------------------------------------------------------------
+const wrappedFns = new WeakSet<PainterFn>();
+let lastRoleCount = -1;
+let wrappedKindCount = 0;
+let wrappedRoleCount = 0;
+
+function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): PainterFn {
+	if (wrappedFns.has(orig)) return orig;
+
+	const wrapped: PainterFn = (node: UiNodeLike, cx: PaintContextLike): BlockLike => {
+		// Opportunistically catch any lazily registered role painters
+		maybeWrapLazyRoles();
+
+		if (!isEnabled() || !hostPaint) return orig(node, cx);
+
+		const role = fixedRole ?? hostPaint.roleOf(node);
+		if (SKIP_KINDS.has(kind) || isSkippedRole(role)) {
+			return orig(node, cx);
+		}
+
+		// Wrap node props so original painter measures and wraps translated Chinese text
+		const proxied = wrapNode(node, kind, role);
+		const block = orig(proxied, cx);
+
+		// Post-process hardcoded chrome text emitted directly inside painter functions
+		if (block && Array.isArray(block.rows) && block.rows.length > 0 && shouldPostProcess(kind, role)) {
+			let changed = false;
+			const nextRows = block.rows.map(r => {
+				if (typeof r !== "string") return r;
+				const t = postProcessChromeRow(r, cx.width);
+				if (t !== r) changed = true;
+				return t;
+			});
+			if (changed) {
+				return { ...block, rows: nextRows };
+			}
+		}
+
+		return block;
+	};
+
+	wrappedFns.add(wrapped);
+	return wrapped;
+}
+
+function maybeWrapLazyRoles(): void {
+	if (!hostPaint) return;
+	const regs = hostPaint.rolePainterRegistrations();
+	if (regs.size === lastRoleCount) return;
+	installRoleWrappers();
+}
+
+function installKindWrappers(): number {
+	if (!hostPaint) return 0;
+	let count = 0;
+	for (const kind of ALL_KINDS) {
+		try {
+			const fake: UiNodeLike = { kind, props: () => ({}), children: () => [] };
+			const orig = hostPaint.painterFor(fake);
+			if (typeof orig !== "function" || wrappedFns.has(orig)) continue;
+			hostPaint.definePainter(kind, makeWrapper(orig, kind));
+			count++;
+		} catch {
+			// Skip any unknown kind
+		}
+	}
+	wrappedKindCount += count;
+	return count;
+}
+
+function installRoleWrappers(): number {
+	if (!hostPaint) return 0;
+	const regs = hostPaint.rolePainterRegistrations();
+	let count = 0;
+	for (const [key] of regs) {
+		const pipe = key.indexOf("|");
+		if (pipe < 0) continue;
+		const kind = key.slice(0, pipe);
+		const rawRole = key.slice(pipe + 1);
+		const isPrefix = rawRole.endsWith(".*");
+		const role = isPrefix ? rawRole.slice(0, -2) : rawRole;
+		const probeRole = isPrefix ? `${role}.__omp_i18n__` : role;
+
+		try {
+			const fake: UiNodeLike = { kind, props: () => ({ role: probeRole }), children: () => [] };
+			const orig = hostPaint.painterFor(fake);
+			if (typeof orig !== "function" || wrappedFns.has(orig)) continue;
+			hostPaint.defineRolePainter(kind, role, makeWrapper(orig, kind, role), isPrefix ? { prefix: true } : undefined);
+			count++;
+		} catch {
+			// Skip safely
+		}
+	}
+	lastRoleCount = hostPaint.rolePainterRegistrations().size;
+	wrappedRoleCount += count;
+	return count;
+}
+
+/** Install wrappers on all currently registered kind and role painters. Safe to call repeatedly. */
+export function installPainterHooks(): { kinds: number; roles: number; totalKinds: number; totalRoles: number } {
+	const kinds = installKindWrappers();
+	const roles = installRoleWrappers();
+	return { kinds, roles, totalKinds: wrappedKindCount, totalRoles: wrappedRoleCount };
+}
+
+export function getHookStats() {
+	return {
+		wrappedKinds: wrappedKindCount,
+		wrappedRoles: wrappedRoleCount,
+		registeredRoles: hostPaint ? hostPaint.rolePainterRegistrations().size : 0,
+	};
+}

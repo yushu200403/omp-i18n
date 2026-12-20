@@ -1,0 +1,435 @@
+packages/coding-agent/src/config/model-roles.ts: ${MODEL_ROLE_ALIAS_PREFIX}${role}
+packages/coding-agent/src/config/service-tier.ts: ${model.provider}/${model.id} cannot run at the "${speed}" speed.
+packages/coding-agent/src/config/service-tier.ts: Invalid service tier for task.agentServiceTierOverrides.${agentName}: ${String(setting)}. Expected one of: ${SERVICE_TIER_INHERIT_SETTING_VALUES.join(", ")}.
+packages/coding-agent/src/config/service-tier.ts: Invalid task.agentServiceTierOverrides: expected a map of agent name to service tier, got ${Array.isArray(value) ? "an array" :
+packages/coding-agent/src/modes/controllers/btw-controller.ts: /btw prompt not sent · ${retry} to retry
+packages/coding-agent/src/modes/controllers/btw-controller.ts: BTW history could not be saved: ${sanitizeErrorLine(failure)}. The session operation was stopped; retry after fixing storage. Unsaved answers remain in /btw.
+packages/coding-agent/src/modes/controllers/btw-controller.ts: Cannot open /btw history: ${toError(error).message}
+packages/coding-agent/src/modes/controllers/btw-controller.ts: Copied /btw ${what} to clipboard
+packages/coding-agent/src/modes/controllers/btw-controller.ts: The agent stopped: ${what} went back to the editor
+packages/coding-agent/src/modes/controllers/btw-controller.ts: your ${pending.length} messages
+packages/coding-agent/src/modes/controllers/cleanse-command-controller.ts: A /cleanse run is already active — ${actionKey("app.interrupt", this.ctx.keybindings)} cancels it.
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${active ? "● " : ""}${label}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${activeModel.provider}/${activeModel.id}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Context:")} ${ctx}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Cost:")} $${stats.cost.toFixed(4)}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Credits:")} ${formatCreditValue(stats.credits.cost)}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Edit Rejections:")} ${total} ${currentTheme().fg("dim",
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Messages:")} ${a.messages.total.toLocaleString()}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Model:")} ${a.model.provider}/${a.model.id}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Model:")} ${model.provider}/${model.id}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Running:")} ${replaceTabs(sanitizeText(formatRuntimeIdentity(running)))}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Running:")} ${tree.running.length}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Tokens:")} ${stats.tokens.total.toLocaleString()}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.cost.toFixed(4)}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.messages.total.toLocaleString()}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.tokens.total.toLocaleString()}\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg("dim", "Total:")} ${stats.totalMessages}\n\n
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${currentTheme().fg(a.status === "running" ? "success" : "error", glyph)} ${a.name} ${currentTheme().fg("dim",
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${formatLimitTitle(limit)}|${windowId}|${limit.id}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${formatNumber(usedAmount, 2)} ${limit.amount.unit}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${label} failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${label} failed: ${message}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${p.active ? uiTheme.fg("accent", label) : label}${badge ? uiTheme.fg("success", badge) : ""}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${replaceTabs(sanitizeText(id))}${count > 1 ? currentTheme().fg("dim",
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${replaceTabs(sanitizeText(kind.replaceAll("_", " ")))} ${count}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${uiTheme.fg("accent", "Saved rate-limit resets")} ${uiTheme.fg("dim", "(/usage reset to spend)")}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ${uiTheme.fg("dim", "Name:")} ${details.provider}
+packages/coding-agent/src/modes/controllers/command-controller.ts: ; skipped ${skipped} curated model(s)
+packages/coding-agent/src/modes/controllers/command-controller.ts: Bash command failed: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Builds 2–${hidden + 1}:
+packages/coding-agent/src/modes/controllers/command-controller.ts: Configured model "${selector}" is unavailable.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Context reset — ${result.droppedCount} ${noun} dropped; session continues.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Could not open a fork in ${placementInfo.displayName}. See logs for details.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Could not open a fork in ${placementInfo.displayName}: ${error.message}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Custom share failed: ${err instanceof Error ? err.message : String(err)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Deleted mental model ${id} from bank ${state.bankId}.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to copy advisor history: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to copy session: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to create directory: ${err instanceof Error ? err.message : String(err)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to fetch usage data: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to open trace: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to restore source workspace after rollback: workspace remains at ${actual}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to roll back move: ${rollbackError instanceof Error ? rollbackError.message : String(rollbackError)} (failed to re-align workspace to ${actual})
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to roll back move: ${rollbackError instanceof Error ? rollbackError.message : String(rollbackError)} (workspace remains at ${actual})
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to save pending settings: ${err instanceof Error ? err.message : String(err)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to share session: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to switch workspace: ${initialError instanceof Error ? initialError.message : String(initialError)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to write debug transcript: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Failed to write session dump: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Fresh provider session started (${result.closedProviderSessions} ${stateLabel} pruned).
+packages/coding-agent/src/modes/controllers/command-controller.ts: History — ${model.name}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Memory ${action} failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Memory clear failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Memory enqueue failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Memory queue failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Memory queue is not available for the ${backend.id} backend.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Memory sync failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Mental model not found: ${id}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Move failed: ${err instanceof Error ? err.message : String(err)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: No built-in seeds apply to scoping=${config.scoping}.
+packages/coding-agent/src/modes/controllers/command-controller.ts: No mental models opted into auto-refresh; ${skipped} curated model(s) left untouched. Pass an explicit id to refresh one of them.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Python execution failed: ${error instanceof Error ? error.message : "Unknown error"}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Refresh failed for ${item.id}: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Refresh queued for ${queued}/${targets.length} auto-refresh model(s)${skippedSuffix}.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Refresh queued for mental model ${id}.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Rename failed: ${err instanceof Error ? err.message : String(err)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Seed failed for ${seed.id}: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Seeded ${created} new mental model(s); ${skipped} already present.
+packages/coding-agent/src/modes/controllers/command-controller.ts: Session forked · return to original: ${resumeCommand(previousSessionId)} or /resume ${previousSessionId}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Tern could not open the fork: ${refusal}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Worktree created, but cleaning source checkout failed: ${cleanup.errorMessage}
+packages/coding-agent/src/modes/controllers/command-controller.ts: Worktree creation failed: ${err instanceof Error ? err.message : String(err)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: \n\n${currentTheme().fg("dim", "Use")} ${bold("/changelog full")} ${currentTheme().fg("dim", "to view the complete changelog.")}
+packages/coding-agent/src/modes/controllers/command-controller.ts: \n\n**Source query:** ${model.source_query}
+packages/coding-agent/src/modes/controllers/command-controller.ts: \n_last refreshed: ${model.last_refreshed_at}_
+packages/coding-agent/src/modes/controllers/command-controller.ts: \n_tags: ${model.tags.join(", ")}_
+packages/coding-agent/src/modes/controllers/command-controller.ts: account ${index + 1}
+packages/coding-agent/src/modes/controllers/command-controller.ts: mm delete failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: mm history failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: mm list failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: mm refresh failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: mm seed failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: mm show failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/command-controller.ts: soonest expires in ${formatDuration(remaining)} (${expiryDate})
+packages/coding-agent/src/modes/controllers/command-controller.ts: • ${label}: ${resets.bankedCount} saved reset${resets.bankedCount === 1 ? "" : "s"}${availability}${isActive ? " (active)" : ""}
+packages/coding-agent/src/modes/controllers/composer-prediction-controller.ts: ${entry.provider}/${entry.model}
+packages/coding-agent/src/modes/controllers/composer-prediction-controller.ts: ${model.provider}/${model.id}
+packages/coding-agent/src/modes/controllers/event-controller.ts: ${provider.charAt(0).toUpperCase()}${provider.slice(1)} account
+packages/coding-agent/src/modes/controllers/event-controller.ts: ${role}:${customType}:${timestamp}
+packages/coding-agent/src/modes/controllers/event-controller.ts: ${role}:${customType}:${timestamp}:${JSON.stringify([details?.from, details?.to])}:${hash}
+packages/coding-agent/src/modes/controllers/event-controller.ts: ${role}:${customType}:id:${details.id}
+packages/coding-agent/src/modes/controllers/event-controller.ts: ${usageLimitSubject(provider)}${reset}
+packages/coding-agent/src/modes/controllers/event-controller.ts: Retry failed after ${event.attempt} attempts: ${event.finalError || "Unknown error"}
+packages/coding-agent/src/modes/controllers/event-controller.ts: Retry failed after ${event.attempt} attempts: ${event.finalError || pinnedError || "Unknown error"}
+packages/coding-agent/src/modes/controllers/event-controller.ts: Stopped waiting · ${running} background ${running === 1 ? "job" : "jobs"} still running (/jobs)
+packages/coding-agent/src/modes/controllers/event-controller.ts: Todo update failed${detail ?
+packages/coding-agent/src/modes/controllers/extension-ui-controller.ts: ${confirmation.from} has ${reserve}. Switch to ${confirmation.to}? Choose No to keep using the current plan.
+packages/coding-agent/src/modes/controllers/extension-ui-controller.ts: ${formatKeyHints(["up", "down"])} navigate  ${formatKeyHint("enter")} ${enterAction}  ${extra}${formatKeyHint("escape")} cancel
+packages/coding-agent/src/modes/controllers/extension-ui-controller.ts: Extension ${what} failed to render: ${errorMessage(error)}
+packages/coding-agent/src/modes/controllers/extension-ui-controller.ts: Extension sendMessage failed: ${errorMessage(err)}
+packages/coding-agent/src/modes/controllers/extension-ui-controller.ts: Extension sendUserMessage failed: ${errorMessage(err)}
+packages/coding-agent/src/modes/controllers/input-controller.ts: (${decided.size + 1}/${total})
+packages/coding-agent/src/modes/controllers/input-controller.ts: A Python execution is already running. Press ${actionKey("app.interrupt", this.ctx.keybindings)} to cancel it first.
+packages/coding-agent/src/modes/controllers/input-controller.ts: A bash command is already running. Press ${actionKey("app.interrupt", this.ctx.keybindings)} to cancel it first.
+packages/coding-agent/src/modes/controllers/input-controller.ts: Failed to abort ${label}
+packages/coding-agent/src/modes/controllers/input-controller.ts: Failed to open external editor: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/input-controller.ts: Failed to suspend: ${reason}
+packages/coding-agent/src/modes/controllers/input-controller.ts: Image not found at ${displayPath}
+packages/coding-agent/src/modes/controllers/input-controller.ts: Image not found at ${displayPath}. Over SSH this path is local to your terminal — paste the image directly (clipboard image-paste shortcut) to send its bytes.
+packages/coding-agent/src/modes/controllers/input-controller.ts: Press ${actionKey("app.clear", this.ctx.keybindings)} again to clear the prompt
+packages/coding-agent/src/modes/controllers/input-controller.ts: Press ${actionKey("app.exit", this.ctx.keybindings)} again to exit
+packages/coding-agent/src/modes/controllers/input-controller.ts: Press Enter again to run ${bareSlashCommand.command}; add a leading space to send "${text}" as a message
+packages/coding-agent/src/modes/controllers/input-controller.ts: Saved ${lineCount} pasted lines to local://${name}
+packages/coding-agent/src/modes/controllers/input-controller.ts: Saved secret @s:${id}
+packages/coding-agent/src/modes/controllers/input-controller.ts: Suspend (${actionKey("app.suspend", this.ctx.keybindings)}) is not supported on this platform
+packages/coding-agent/src/modes/controllers/input-controller.ts: That command runs in the main session — press ${formatDoubleTap("left")} to return first
+packages/coding-agent/src/modes/controllers/input-controller.ts: Thinking blocks: ${this.ctx.hideThinkingBlock ? "hidden" : "visible"}
+packages/coding-agent/src/modes/controllers/input-controller.ts: Tool activity is hidden — show it with ${visibilityHint} before expanding
+packages/coding-agent/src/modes/controllers/input-controller.ts: Tool output expansion: ${this.ctx.toolOutputExpanded ? "enabled" : "disabled"}
+packages/coding-agent/src/modes/controllers/mcp-blocks.tsx: Waiting for authorization... (Press ${props.interruptKey} to cancel, 5 minute timeout)
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${fg("accent", name)}${fg("warning", " ◌ disabled")}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${sym("status.disabled")} Disabled "${name}"${scopeSuffix}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${sym("status.enabled")} Connected to "${safeName}"
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${sym("status.enabled")} Enabled "${name}"${scopeSuffix}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${sym("status.enabled")} Reconnected to "${name}"
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${sym("status.enabled")} Successfully connected to "${name}"
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${sym("status.error")} Connected to "${safeName}", but failed to refresh tools: ${safeError}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ${sym("status.error")} Failed to connect to "${safeName}": ${safeError}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: - Cleared auth for "${name}" (${found.scope} config)
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Authentication failed for "${name}": ${errorMessage(error)}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Connection test for "${name}" failed.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Failed to add server: ${message}${tip}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Failed to connect to "${name}": ${message}${errorTip(message, TEST_ERROR_TIPS)}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Failed to reauthorize server: ${errorMessage(error)}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Failed to reconnect to "${name}"
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Failed to reconnect to "${name}". Check server status and logs.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: No stored OAuth auth to remove for "${name}".
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: OAuth flow failed for "${name}": ${errorMessage(oauthError)}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Run ${fg("accent", "/mcp list")} to see all configured servers.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Server "${name}" is already ${enabled ? "enabled" : "disabled"}.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Server "${name}" is disabled. Run /mcp enable ${name} first.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Server "${name}" not found in ${scope} config.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Server "${name}" not found.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Server "${name}" not found.\n\nTip: Run ${fg("accent", "/mcp list")} to see available servers.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Testing connection to "${name}"... (${interruptKey} to cancel)
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Tip: Press ${formatKeyHint("ctrl+c")} or ${interruptKey} anytime to cancel
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Tip: Use ${fg("accent", "/mcp list")} to see existing servers.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: Use ${fg("accent", "/mcp add")} to add a server.
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: running, pid ${runtime.pid}
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: subscribed (${count} URI${count !== 1 ? "s" : ""})
+packages/coding-agent/src/modes/controllers/mcp-command-controller.ts: ✓ Reauthorized "${name}" (${found.scope} config)
+packages/coding-agent/src/modes/controllers/omfg-controller.ts: Attempt ${attempt} failed validation:\n${failure}\nFailed candidate:\n${validated.candidate.fileContent}
+packages/coding-agent/src/modes/controllers/omfg-controller.ts: Attempt ${attempt} failed: invalid rule (${parsed.error}).\nFailed candidate:\n${failedRule}
+packages/coding-agent/src/modes/controllers/omfg-controller.ts: Saved TTSR rule to ${shortenPath(target.filePath)}
+packages/coding-agent/src/modes/controllers/omfg-rule.ts: - ... ${outputs.length - shown.length} more output(s)
+packages/coding-agent/src/modes/controllers/omfg-rule.ts: The judge answered no to question ${JSON.stringify(question)} for every in-scope output checked (${subjects}). Rephrase the question so the offending output clearly answers yes, or prefer a \
+packages/coding-agent/src/modes/controllers/omfg-rule.ts: The judge failed: ${errorMessage(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${activeModel.provider}/${activeModel.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${current.provider}/${current.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${defaultAdvisorModel.provider}/${defaultAdvisorModel.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${defaultStatusLabel} model: ${selector ?? model.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${model.provider}/${model.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${roleInfo?.tag ?? roleInfo?.name ?? role} fallbacks: ${chain.join(" → ")}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${roleInfo?.tag ?? roleInfo?.name ?? role} model: ${selector ?? model.id} (this session)
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${scopeLabel}${roleInfo?.tag ?? roleInfo?.name ?? role} model: ${selector ?? model.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${scopeLabel}${roleInfo?.tag ?? roleInfo?.name ?? role} role cleared — auto-selection applies
+packages/coding-agent/src/modes/controllers/selector-controller.ts: ${this.ctx.session.model.provider}/${this.ctx.session.model.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Agent ${focusedAgentId} model: ${selector}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Compaction limit for ${model.provider}/${model.id}: ${described}${summary ?
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Copied ${label} to clipboard
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Could not disconnect the account. Finish at ${manage.label}: ${manage.url}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Could not load provider accounts: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Could not load saved resets: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Credentials saved to ${destination}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Current auth comes from ${source}; remove that source to log out.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Default model: ${fallbackModel.provider}/${fallbackModel.id}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Disconnected ${account.label} from ${providerName}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Failed to delete session: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Failed to list ${sourceName} sessions: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Failed to persist ${sourceName} session
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Failed to save pending settings: ${err instanceof Error ? err.message : String(err)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Failed to save pending settings: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: If sign-in didn’t finish, paste the address from your browser (or the code it shows), then press ${formatKeyHint("enter")}:
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Install failed: ${err}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Login failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Logout failed: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Logout skipped: ${account.label} is no longer stored for ${providerName}.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: No stored OAuth accounts for ${providerName}. Use /login to add one.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Pinned ${account.label} to this session for ${providerName}.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Reset failed for ${account.label}: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Saved ${scope} WATCHDOG.yml — ${count} advisor${count === 1 ? "" : "s"} active.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Saved ${scope} WATCHDOG.yml. Run /advisor on to activate the configured advisors.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Selected ${sourceName} session is no longer available
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Session-only model: ${selector}. Use ${roleSelectorHint} or /model for roles.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Signed out ${account.label} on this device
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Spending 1 saved reset for ${sanitizeText(account.label.replace(/[\r\n\t]+/g, " "))} (${account.providerLabel})…
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Starting sign-in: ${provider.name}…
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Successfully logged out ${account.label} from ${providerName}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Task subagent model (session-only): ${selector}. Use /agents to persist.
+packages/coding-agent/src/modes/controllers/selector-controller.ts: Uninstall failed: ${err}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: model:${selector}:${thinkingLevel ?? ""}
+packages/coding-agent/src/modes/controllers/selector-controller.ts: role:${entry.role}
+packages/coding-agent/src/modes/controllers/session-focus-controller.ts: Agent ${id} runs outside this session: open its transcript in the Agent Hub.
+packages/coding-agent/src/modes/controllers/ssh-command-controller.ts: Failed to add host: ${errorMsg}${helpText}
+packages/coding-agent/src/modes/controllers/ssh-command-controller.ts: Failed to list hosts: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/ssh-command-controller.ts: Failed to remove host: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/ssh-command-controller.ts: Host "${name}" not found in ${scope} config.
+packages/coding-agent/src/modes/controllers/ssh-command-controller.ts: Run ${currentTheme().fg("accent", "/ssh list")} to see all configured hosts.
+packages/coding-agent/src/modes/controllers/ssh-command-controller.ts: Use ${currentTheme().fg("accent", "/ssh add")} to add a host.
+packages/coding-agent/src/modes/controllers/todo-command-controller.ts: Failed to open external editor: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/todo-command-controller.ts: Failed to read todos: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/todo-command-controller.ts: Failed to write todos: ${error instanceof Error ? error.message : String(error)}
+packages/coding-agent/src/modes/controllers/todo-command-controller.ts: No task matched "${rest}". Use /todo to list current tasks.
+packages/coding-agent/src/modes/view-model/overlays/agent-activity.ts: ${count} file${count === 1 ? "" : "s"}
+packages/coding-agent/src/modes/view-model/overlays/agent-hub-projection.ts: ${usage?.input}:${usage?.output}:${usage?.cacheWrite}:${usage?.cost?.total}:${blocks}
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: $${formatCostLeg(cost.input)}${sep}${formatCostLeg(cost.output)}
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: ${assignment.model.provider}/${assignment.model.id}
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: ${formatCostPair(model)} per M${pricingDeclaration(model) === "included" ? " (included)" : ""}
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: ${id} ${model.name}
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: ${item.provider}/${modelLabelSearchText(item)}
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: ${model.provider}/${model.id}
+packages/coding-agent/src/modes/view-model/overlays/model-browser.ts: ${model.provider}\0${model.id}
+packages/coding-agent/src/modes/view-model/overlays/model-frontier.ts: Int ${Math.round(model.int)}
+packages/coding-agent/src/modes/view-model/overlays/model-frontier.ts: role ${held.assigned.join(", ")}
+packages/coding-agent/src/modes/view-model/overlays/model-frontier.ts: via ${model.providers.slice(0, TITLE_PROVIDERS).join(", ")}${model.providers.length > TITLE_PROVIDERS ?
+packages/coding-agent/src/modes/view-model/overlays/tree-entry-labels.ts: ${family}:${tier}
+packages/coding-agent/src/modes/view-model/overlays/tree-entry-labels.ts: : ""}${provider}/${model}]
+packages/coding-agent/src/modes/view-model/overlays/tree-entry-labels.ts: [model usage: ${purpose} ${role ?
+packages/coding-agent/src/modes/view-model/overlays/tree-entry-labels.ts: [service tier: ${tiers}]
+packages/coding-agent/src/ui/styles/advisor-config/look.ts: )}${shown}${fill}${frame(
+packages/coding-agent/src/ui/styles/advisor-config/look.ts: model:${id}
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: ${spinner} running ${formatElapsed(cx.now() - running.startedAt)} ${replaceTabs(running.command)}
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: ${state.metricName} ${formatNum(pending.parsedPrimary, state.metricUnit)}
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: ... ${current.length - visible.length} earlier runs hidden ...
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: Pending run: #${pending.runNumber}
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: Pending run: #${pending.runNumber} (${pending.passed ? "passed" : "failed"}) — log_experiment required
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: Result: ${pending.passed ? "passed" : "failed"}${primary}
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: pending run #${pending.runNumber}
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: | ${state.metricName}=${formatNum(pending.parsedPrimary, state.metricUnit)}
+packages/coding-agent/src/ui/styles/apps/autoresearch/look.ts: | running ${formatElapsed(now - runtime.runningExperiment.startedAt)}
+packages/coding-agent/src/ui/styles/apps/git/app.ts: ${key("up", "down")} move · ${key("left", "right")} fold${edit} · ${key("enter")} open · ${key("alt+down", "alt+up")} hunk${commit} · ${key("t")} tree · ${key("?")} keys · ${key("q")} quit
+packages/coding-agent/src/ui/styles/apps/git/app.ts: ${left.text}${spaces(leftPad)}${shown}${spaces(pad)}${right.text}
+packages/coding-agent/src/ui/styles/apps/git/app.ts: · ${key("space")} stage · ${key("delete")} discard
+packages/coding-agent/src/ui/styles/apps/git/colors.ts: ${RESET}${bg}
+packages/coding-agent/src/ui/styles/apps/git/colors.ts: ${bgHex(hex)}${fgHex(contrastOn(hex))}${label}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/colors.ts: ${bgHex(mixHex(canvas, text, 0.1))}${fgHex(mixHex(canvas, text, 0.62))}${label}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/colors.ts: ${bgHex(mixHex(canvasHex(theme), hex, 0.18))}${fgHex(hex)}${label}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/colors.ts: ${fgHex(fill)}▐${bgHex(fill)}${fgHex(contrastOn(fill))}${label}${RESET}${fgHex(fill)}▌${RESET}
+packages/coding-agent/src/ui/styles/apps/git/colors.ts: ${withBg(text, selectionBg(theme))}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${fgHex(colors.mapDel)}${oldLabel}${spaces(gutter + 1)}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${fgHex(side === "old" ? colors.mapDel : colors.mapAdd)}${text}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${fgHex(upper ?? lower ?? "#000000")}${lower ? bgHex(lower) : ""}▀${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${soft}${spaces(textWidth - used)}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${spaces(gutter)}${fgHex(colors.mapAdd)}${newLabel}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${withBg(padded, band)}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: ${withBg(slice.text, bg)}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/diff-pane.ts: , soft)}${RESET}
+packages/coding-agent/src/ui/styles/apps/git/sidebar.ts: ${fieldBar(theme, row.selected)}${fieldLine(theme, row.line, Math.max(1, width - 4))}
+packages/coding-agent/src/ui/styles/apps/git/sidebar.ts: ${fieldBar(theme, row.selected)}${field}
+packages/coding-agent/src/ui/styles/apps/git/sidebar.ts: ${row.count} file${row.count === 1 ? "" : "s"}
+packages/coding-agent/src/ui/styles/apps/git/sidebar.ts: ${row.folded ? "▸" : "▾"} ${row.area === "unstaged" ? "Unstaged" : "Staged"} Files (${row.count})
+packages/coding-agent/src/ui/styles/apps/git/sidebar.ts: ${row.total} file change${row.total === 1 ? "" : "s"} on
+packages/coding-agent/src/ui/styles/apps/live-visualizer/look.ts: ${status} · ${keyLabel(theme, "space")} mute · ${keyLabel(theme, "escape")} end
+packages/coding-agent/src/ui/styles/apps/ps-top/look.ts: ${keyLabel(theme, "up")}/${keyLabel(theme, "down")} select · ${keyLabel(theme, "enter")} info · l logs · s stop · x kill · r restart · a all scopes · q quit
+packages/coding-agent/src/ui/styles/apps/shell-visualizer/look.ts: Selected details ${from + 1}–${from + detailHeight}/${detail.length} · [/] scroll
+packages/coding-agent/src/ui/styles/apps/shell-visualizer/look.ts: Space ${prefs.playing ? "pause" : "play"} · ←/→ step · r reset · l live · Home/End seek · −/+ speed ${prefs.speed}× · ${formatDuration(timeline.elapsedNs / 1_000_000)} / ${formatDuration(timeline.durationNs / 1_000_000)}
+packages/coding-agent/src/ui/styles/apps/shell-visualizer/look.ts: c/i/d/e/u layers · s split:${prefs.split ? "on" : "off"} · ↑↓/Tab select · Enter details · PgUp/PgDn scroll
+packages/coding-agent/src/ui/styles/composer/frame.ts: ${reset}${bg}
+packages/coding-agent/src/ui/styles/composer/frame.ts: ${reset}${bg}${fg}
+packages/coding-agent/src/ui/styles/composer/frame.ts: ${reset}${fg}
+packages/coding-agent/src/ui/styles/composer/popup.ts: ${plain(entry.label)} (${entry.count})
+packages/coding-agent/src/ui/styles/dock/deferred.ts: … ${hidden} more rows — ${queued} shown in full when the agent pauses · ${hide}
+packages/coding-agent/src/ui/styles/dock/jobs.ts: jobs.open=${line.id}
+packages/coding-agent/src/ui/styles/dock/status.ts: ${" ".repeat(Math.max(0, width - visibleWidth(shown) - 1))}${shown}
+packages/coding-agent/src/ui/styles/dock/subagents.ts: ${dot} ${model ?
+packages/coding-agent/src/ui/styles/dock/todo.ts: · ${stage.closed}/${stage.phase.tasks.length}
+packages/coding-agent/src/ui/styles/forms/field.ts: Search: ${props.query}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${bindingGlyph("app.ask.hide", "alt+h")}/${bindingGlyph("tui.select.confirm", "enter")}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${enter} ${model.pressed()?.label.toLowerCase() ?? "submit"}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${enter} ${model.sole ? "submit" : "choose"}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${enter} ${next}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${flattenLine(question)}${total > 1 ?
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${formatKeyHint("space")} open · ${formatKeyHint("left")}/${formatKeyHint("right")} change · ${enter} ${next}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${formatKeyHint("space")} toggle · ${enter} ${next}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${head} (${Math.ceil(look.remaining / 1000)}s)
+packages/coding-agent/src/ui/styles/forms/html-form.ts: ${upDown} highlight · ${enter} choose${note} · ${cancel} close
+packages/coding-agent/src/ui/styles/forms/html-form.ts: enter save · ${actionKey("tui.input.newLine")} new line · blank removes · esc keep
+packages/coding-agent/src/ui/styles/forms/html-form.ts: open:${index}
+packages/coding-agent/src/ui/styles/forms/html-form.ts: type your own · ${enter} ${next}
+packages/coding-agent/src/ui/styles/forms/swipe-deck.ts: ${head} (${Math.ceil(remaining / 1000)}s)
+packages/coding-agent/src/ui/styles/forms/swipe-deck.ts: ${model.questions[index]}${left > 0 ?
+packages/coding-agent/src/ui/styles/forms/swipe-deck.ts: Ask · ${model.progress()}
+packages/coding-agent/src/ui/styles/forms/swipe-faces.ts: ${tally[verdict]} ${verdict === "skip" ? "skipped" : model.label(verdict)}
+packages/coding-agent/src/ui/styles/overlays/composer-shape-preview.ts: ${reset}${bg}
+packages/coding-agent/src/ui/styles/overlays/composer-shape-preview.ts: ${reset}${bg}${fg}
+packages/coding-agent/src/ui/styles/overlays/composer-shape-preview.ts: ${reset}${fg}
+packages/coding-agent/src/ui/styles/panels/agent-transcript-viewer.ts: ${bindingGlyph("tui.input.submit", "enter", theme)}:send  ${keys}
+packages/coding-agent/src/ui/styles/panels/agent-transcript-viewer.ts: ${padTo(truncate(lines[model.scroll + row] ?? "", inner), inner)}${bar}
+packages/coding-agent/src/ui/styles/panels/agent-transcript-viewer.ts: ${sep}${model.model}
+packages/coding-agent/src/ui/styles/panels/ask-dialog.ts: ${bindingGlyph("app.ask.hide", "alt+h")}/${bindingGlyph("tui.select.confirm", "enter")}
+packages/coding-agent/src/ui/styles/panels/ask-dialog.ts: ${chips.join(" ")}${shown.some(pill => pill.chosen) ? noteSuffix(theme, note) : ""}
+packages/coding-agent/src/ui/styles/panels/ask-dialog.ts: ${head} · ${answered} of ${total} answered
+packages/coding-agent/src/ui/styles/panels/ask-dialog.ts: Ask (${model.remaining}s)
+packages/coding-agent/src/ui/styles/panels/btw-history-panel.ts: ${keyGlyph("tab")}/${keyGlyph("ctrl+/")}
+packages/coding-agent/src/ui/styles/panels/btw-history-panel.ts: History (${model.records.length})
+packages/coding-agent/src/ui/styles/panels/codex-reset-fireworks.ts: ${term.line ?? ""} · ${keyLabel(theme, "escape")} to return
+packages/coding-agent/src/ui/styles/panels/context-viewer.ts: ${bindingGlyph("tui.select.pageUp", "pageUp")}/${bindingGlyph("tui.select.pageDown", "pageDown")} page
+packages/coding-agent/src/ui/styles/panels/context-viewer.ts: ${grid}${" ".repeat(Math.max(0, map.width - visibleWidth(grid)) + MAP_LEGEND_GAP)}${shown[row] ?? ""}
+packages/coding-agent/src/ui/styles/panels/context-viewer.ts: Context · ${model.modelLabel}
+packages/coding-agent/src/ui/styles/panels/error-banner.ts: … +${body.length - MAX_ROWS} more lines (${expandKeyLabel(theme)} to expand)
+packages/coding-agent/src/ui/styles/panels/extensions.ts: ${box.horizontal.repeat(Math.max(0, width - 3 - visibleWidth(shown)))}${box.topRight}
+packages/coding-agent/src/ui/styles/panels/extensions.ts: ${indent}… ${hidden} more (${expandKey} to expand)
+packages/coding-agent/src/ui/styles/panels/extensions.ts: ${status("disabled")} ${enablementLabel(state, reason)}
+packages/coding-agent/src/ui/styles/panels/extensions.ts: ${status("enabled")} ${enablementLabel(state)}
+packages/coding-agent/src/ui/styles/panels/extensions.ts: … ${hidden} more (${expandKey} to expand)
+packages/coding-agent/src/ui/styles/panels/extensions.ts: … ${rows.length - DESCRIPTION_LINES} more (${expandKey} to expand)
+packages/coding-agent/src/ui/styles/panels/extensions.ts: … ${rows.length - shown} more (${expandKey} to expand)
+packages/coding-agent/src/ui/styles/panels/extensions.ts: … args (${expandKey} to expand)
+packages/coding-agent/src/ui/styles/panels/hook-dialogs.ts: ${bindingGlyph("tui.input.submit", "enter", theme)} submit  ${interruptGlyph(theme)} cancel
+packages/coding-agent/src/ui/styles/panels/hook-dialogs.ts: ${keyLabel(theme, "enter")} or ${keyLabel(theme, followUp[0]!)} submit  ${tail}
+packages/coding-agent/src/ui/styles/panels/mcp-add-wizard.ts: (Press ${bindingGlyph("tui.select.cancel", "escape")} to cancel)
+packages/coding-agent/src/ui/styles/panels/mcp-add-wizard.ts: [${bindingGlyph("tui.input.submit", "enter")} to continue, ${cancel} to ${view.escape}]
+packages/coding-agent/src/ui/styles/panels/mcp-add-wizard.ts: [${bindingGlyph("tui.select.confirm", "enter")} to save, ${bindingGlyph("tui.select.cancel", "escape")} to go back]
+packages/coding-agent/src/ui/styles/panels/mcp-add-wizard.ts: [${selectNavGlyphs()} to navigate, ${bindingGlyph("tui.select.confirm", "enter")} to select, ${bindingGlyph("tui.select.cancel", "escape")} to ${view.escape}]
+packages/coding-agent/src/ui/styles/panels/mcp-add-wizard.ts: [Press ${bindingGlyph("tui.input.submit", "enter")} to skip or continue]
+packages/coding-agent/src/ui/styles/panels/mcp-add-wizard.ts: [Press ${bindingGlyph("tui.select.cancel", "escape")} to go back]
+packages/coding-agent/src/ui/styles/panels/move-overlay.ts: Type to filter · ${selectNavGlyphs(theme)} navigate · ${keyLabel(theme, "tab")} accept · ${bindingGlyph("tui.select.confirm", "enter", theme)} confirm · ${bindingGlyph("tui.select.cancel", "escape", theme)} cancel
+packages/coding-agent/src/ui/styles/panels/pause-screen.ts: ${interrupt} · ${keyLabel(theme, "enter")} · ${keyLabel(theme, "space")} — resume
+packages/coding-agent/src/ui/styles/panels/pause-screen.ts: ${settled ? "Paused" : "Pausing"} · ${interrupt} to resume
+packages/coding-agent/src/ui/styles/panels/plan-save.ts: ${bindingGlyph("tui.input.submit", "enter", theme)} save · ${bindingGlyph("tui.select.cancel", "escape", theme)} cancel
+packages/coding-agent/src/ui/styles/panels/report-panel.ts: ${overflow ? "PgUp/PgDn scroll · " : ""}${term.closeKey ?? "Esc"} to close
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: ${account} — ${message}
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: checked ${formatDuration(model.nowMs - fetchedAt)} ago
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: daybreak · ${account.replace(/[\r\n\t]+/g, " ")}
+packages/coding-agent/src/ui/styles/panels/usage-dashboard.ts: ✦ ${resets.bankedCount} reset${resets.bankedCount === 1 ? "" : "s"}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: ${filter}1:agents  2:activity  ${tab}:roster  ${pages}:scroll  ${ok}:open  t:${next}  ${esc}:roster
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: ${filter}1:agents  2:activity  j/k/wheel:select  ${pages}:details  ${ok}/click:open  t:${next}  r:revive  x:kill  ${esc}:close
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: ${filter}j/k:select  ${ok}:open  t:${next}  ${tab}:details  r/x:manage  ${esc}:close
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: ${prefix}${pen.dimSep}${oneLine(row.summary, available)}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: ${tab("agents", "1 Agents")}${pen.dimSep}${tab("activity", "2 Activity")}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: (was ${model.was})
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: , … +${remaining}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: 1:agents  j/k:select  ${bindingGlyph("tui.select.confirm", "enter", theme)}:transcript  ${keyLabel(theme, "space")}:follow  f:filter  s:scope  /:search  ${bindingGlyph("tui.select.cancel", "escape", theme)}:close
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: active ${detail.active}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: search: ${fieldText(view.search)}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: search: ${view.search.text}
+packages/coding-agent/src/ui/styles/pickers/agent-hub.ts: thinking.${model.level}
+packages/coding-agent/src/ui/styles/pickers/copy.ts: ${turn.count} block${turn.count === 1 ? "" : "s"} →
+packages/coding-agent/src/ui/styles/pickers/hook.ts: ${keys} scroll · ${page + 1}/${lastPage + 1}
+packages/coding-agent/src/ui/styles/pickers/hook.ts: ${selectNavGlyphs()} navigate  ${bindingGlyph("tui.select.confirm", "enter")} select  ${bindingGlyph("tui.select.cancel", "escape")} cancel
+packages/coding-agent/src/ui/styles/pickers/hook.ts: ${shown}/${options.length}
+packages/coding-agent/src/ui/styles/pickers/hook.ts: ${shown}/${options.length} of ${term.total}
+packages/coding-agent/src/ui/styles/pickers/hook.ts: (${total})  ${term.placeholder ?? "Type to search"}
+packages/coding-agent/src/ui/styles/pickers/jobs.ts: Background jobs · ${term.running ?? 0} running
+packages/coding-agent/src/ui/styles/pickers/model-browser.ts: ${symbols.symbol("status.disabled")} context ${session} exceeds ${window} limit · compacts before the next turn
+packages/coding-agent/src/ui/styles/pickers/model-browser.ts: ${symbols.symbol("status.disabled")} context>${row.overContext}
+packages/coding-agent/src/ui/styles/pickers/model-browser.ts: ${symbols.symbol("status.enabled")} ${role.label}
+packages/coding-agent/src/ui/styles/pickers/model-browser.ts: ${symbols.symbol("status.shadowed")} ${role.label}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${choose} choose · ${enter} assign/clear · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${choose} save scope · ${enter} choose · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${choose} thinking level · ${enter} apply · ${cancel} keep
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enterRight} models · ${upDown} providers · type to search · ${kind} kind · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enterRight} models · ${upDown} providers · type to search · ${kind} kind${refresh} · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} ${compactionConfirmPending(strip) ? "accept" : "set"} compaction point · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} ${pick} · ${browse}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} assign roles · ${upDown} models · ${left} providers · type to search · ${kind} kind${refresh} · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} create + pick model · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} log in · ${upDown} providers · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${enter} save preset · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${model.id}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} models · ${left} providers · type to search · ${kind} kind · ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} new model/provider fallback chain · ${left} providers
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} pick · f fallback · x clear${thinking}${compaction} · c cycle · [/] reorder · n new${save}${switchPreset}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} pick · type to search · ${left} providers · ${cancel} close
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${enter} replace · f add another · x remove${thinking}${compaction} · [/] reorder · ${left} providers
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: ${upDown} rows · ${keyLabels(theme, ["enter", "f"])} add fallback · x clear chain · ${left} providers
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: All available models${scoped}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: New fallback chain — ${enter} picks the model it protects, ${cancel} cancels
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: Recently used models${scoped}
+packages/coding-agent/src/ui/styles/pickers/model-hub.ts: auto → ${assignment.model.provider}/${assignment.model.id}
+packages/coding-agent/src/ui/styles/pickers/rewind.ts: ${steps}  ${keyLabel(theme, "f")} filter  ${rewind}${earlier}  ${expandKeyLabel(theme)} expand  ${cancel} cancel
+packages/coding-agent/src/ui/styles/pickers/rewind.ts: , term.filter.text, term.filter.cursor, width)}  ${status}
+packages/coding-agent/src/ui/styles/pickers/sessions.ts: ${metadata}${model}
+packages/coding-agent/src/ui/styles/pickers/tree.ts: ${bindingGlyph("tui.select.pageUp", "pageUp", theme)}/${bindingGlyph("tui.select.pageDown", "pageDown", theme)} (${keyLabels(theme, ["left", "right"])}): page.
+packages/coding-agent/src/ui/styles/pickers/tree.ts: ${lead}${graphRow(theme, row.graph.cells, row.active, row.graph.split, lanesWindow)}${text}
+packages/coding-agent/src/ui/styles/pickers/tree.ts: ${term.total} entries hidden by the current filter ${term.filterLabel.trim() || "[default]"}
+packages/coding-agent/src/ui/styles/pickers/tree.ts: (0/${term.total})${term.filterLabel}
+packages/coding-agent/src/ui/styles/pickers/tree.ts: No entries match search "${term.field.text}"
+packages/coding-agent/src/ui/styles/pickers/tree.ts: Press ${keyLabel(theme, "alt+a")} to show all, ${keyLabel(theme, "alt+d")} for default
+packages/coding-agent/src/ui/styles/pickers/tree.ts: Press ${keyLabel(theme, "backspace")} to clear the search
+packages/coding-agent/src/ui/styles/settings/plugins.ts: ${bindingGlyph("tui.editor.deleteCharBackward", "backspace", theme)} to edit search · ${bindingGlyph("tui.select.cancel", "escape", theme)} to cancel
+packages/coding-agent/src/ui/styles/settings/plugins.ts: ${bindingGlyph("tui.select.confirm", "enter", theme)}/${keyLabel(theme, "space")} to change · Type to search · ${bindingGlyph("tui.select.cancel", "escape", theme)} to cancel
+packages/coding-agent/src/ui/styles/settings/plugins.ts: Search: ${block.query}
+packages/coding-agent/src/ui/styles/settings/plugins.ts: Search: ${query}
+packages/coding-agent/src/ui/styles/setup/scenes.ts: ${left.text}${spaces(width - used - right.width - 3)}${right.text}
+packages/coding-agent/src/ui/styles/setup/splash.ts: ${" ".repeat(Math.max(0, Math.floor((width - visibleWidth(shown)) / 2)))}${shown}
+packages/coding-agent/src/ui/styles/setup/splash.ts: press ${enter} to skip
+packages/coding-agent/src/ui/styles/status/top.ts: ${capSgr}${unfaint}${bandCap}${RESET}
+packages/coding-agent/src/ui/styles/status/top.ts: ${capSgr}${unfaint}${caps.left}${RESET}
+packages/coding-agent/src/ui/styles/status/top.ts: ${capSgr}${unfaint}${caps.right}${RESET}
+packages/tui/src/term/painters/card.ts: … ${hidden} more line${hidden === 1 ? "" : "s"}
+packages/tui/src/term/painters/checklist.ts: ${phase.items.filter(isClosedItem).length}/${phase.items.length}
+packages/tui/src/term/painters/editor.ts: ${open}${fgSgr(fg, depth)}
+packages/tui/src/term/painters/editor.ts: ${open}${linkOpen}
+packages/tui/src/term/painters/editor.ts: ${run.out}${style.open}${label}${style.close}${base[0]}
+packages/tui/src/term/painters/elapsed.ts: ${Math.floor(total / 3600)}h ${Math.floor((total % 3600) / 60)}m
+packages/tui/src/term/painters/elapsed.ts: ${Math.floor(total / 60)}m ${total % 60}s
+packages/tui/src/term/painters/picker.ts: ${lead}${shown}
+packages/tui/src/term/painters/picker.ts: ${lead}${shown}${gap}${cut}
+packages/tui/src/term/painters/prefs-model.ts: ${icon} ${meta?.label ?? page ?? ""}
+packages/tui/src/term/painters/prefs-model.ts: __tab:${page}
+packages/tui/src/term/painters/prefs-model.ts: tab.${icon}
+packages/tui/src/term/painters/prefs.ts: ${["Click", caps(theme, "select.confirm"), keyCapsFor(theme, ["space"])].filter(part => part !== "").join("/")} to toggle · ${back}
+packages/tui/src/term/painters/prefs.ts: ${caps(theme, "select.confirm")} to save · ${caps(theme, "select.cancel")} to cancel · Clear field to unset
+packages/tui/src/term/painters/prefs.ts: ${caps(theme, "select.confirm")} to select · ${caps(theme, "select.cancel")} to go back
+packages/tui/src/term/painters/prefs.ts: ${changeKeys} to change · ${nav} · Type to search · ${close}
+packages/tui/src/term/painters/prefs.ts: ${confirm} to change · ${tab} to jump tabs · ${cancel} to exit search
+packages/tui/src/term/painters/prefs.ts: ${icon} ${count}
+packages/tui/src/term/painters/prefs.ts: ${prefix}${shown}
+packages/tui/src/term/painters/prefs.ts: ${prefix}${shown}${gap}${cut}
+packages/tui/src/term/painters/prefs.ts: ${tab} to jump sections · ${switchTabs}
+packages/tui/src/term/painters/prefs.ts: ${tab} to switch tabs · ${close}
+packages/tui/src/term/painters/prefs.ts: Click to toggle · drag selected items to reorder · ${keyCapsFor(theme, ["left", "right"])} move · 1-9 place · ${back}
+packages/tui/src/term/painters/prefs.ts: tab:${zone.id}

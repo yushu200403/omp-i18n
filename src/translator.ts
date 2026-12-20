@@ -42,6 +42,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^→ v(\S+) update failed$/, replace: "→ v$1 更新失败" },
 	{ re: /^→ v(\S+) updating…$/, replace: "→ v$1 正在更新…" },
 	{ re: /^v(\S+) updating…$/, replace: "v$1 正在更新…" },
+	{ re: /^※\s*recap:\s*(.*)$/i, replace: "※ 回顾：$1" },
 	{ re: /^Tip:\s*(.+)$/, replace: (_m, body) => `提示：${translateGlobal(body)}` },
 
 	// Settings window dynamic strings
@@ -134,6 +135,9 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Saved\s+(\d+)\s+pasted lines to\s+(.+)$/, replace: "已将 $1 行粘贴内容保存至 $2" },
 	{ re: /^Session renamed to\s+"(.+)"\.?$/, replace: '会话已重命名为“$1”' },
 	{ re: /^Session exported to:\s*(.+)$/, replace: "会话已导出至：$1" },
+	{ re: /^Session deleted:\s*(.+?)\.\s*New session:\s*(\S+)\s*\((.+)\)\.?$/, replace: "会话已删除：$1。新会话：$2（$3）。" },
+	{ re: /^Started new session\s+(\S+),\s*but failed to delete\s+(.+?):\s*(.+)$/, replace: "已开启新会话 $1，但删除 $2 失败：$3" },
+	{ re: /^Failed to start a new session:\s*(.+)$/, replace: "开启新会话失败：$1" },
 	{ re: /^Share URL:\s*(.+)$/, replace: "分享链接：$1" },
 	{ re: /^Trace:\s*(.+)$/, replace: "追踪链接：$1" },
 	{ re: /^Resumed session in\s+(.+)$/, replace: "已在 $1 中恢复会话" },
@@ -491,6 +495,9 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["copied · ", "已复制 · "],
 	["… args (", "… 参数 ("],
 	[" move ", " 移动 "],
+	["※ recap:", "※ 回顾："],
+	["New Session", "新会话"],
+	["New session", "新会话"],
 	["Other", "其他"],
 ];
 
@@ -600,6 +607,8 @@ const FOOTER_SEGMENT_RE = new RegExp(
 
 /** Regex post-pass rules for dynamic hardcoded painter strings (run BEFORE exact phrases so counts reorder naturally). */
 const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
+	[/^(\s*※\s*)recap:\s*/i, "$1回顾："],
+	[/\bSession deleted:\s*([^.]+)\.\s*New session:\s*([^\s(]+)\s*\(([^)]+)\)\.?/g, "会话已删除：$1。新会话：$2（$3）。"],
 	[/\b(\d+)\s+models in catalog:/g, "目录中有 $1 个模型："],
 	[/\b(\d+)\s+matching settings?\b/g, "$1 项匹配设置"],
 	[/\b(\d+)\s+matches\b/g, "$1 处匹配"],

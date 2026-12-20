@@ -162,6 +162,8 @@
   "Rewind to here…": "回溯至此处…",
   "To composer": "填入输入框",
   "New session": "新会话",
+  "New Session": "新会话",
+  "Session deletion cancelled.": "已取消删除会话。",
   "Delegated to agent ·": "已委派给智能体 ·",
   "Rule applied:": "已应用规则：",
   "Redacted secret": "已脱敏密钥",

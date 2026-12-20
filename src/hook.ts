@@ -148,6 +148,7 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.fireworks",
 	"omp.notice",
 	"omp.divider",
+	"omp.marker",
 	"omp.recap",
 	"omp.changelog",
 	"omp.diagnostics",

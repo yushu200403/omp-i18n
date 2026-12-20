@@ -438,7 +438,7 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 			let changed = false;
 			const nextRows = block.rows.map(r => {
 				if (typeof r !== "string") return r;
-				const t = postProcessChromeRow(r, cx.width);
+				const t = postProcessChromeRow(r, cx.width, role);
 				if (t !== r) changed = true;
 				return t;
 			});

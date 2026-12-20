@@ -1,0 +1,133 @@
+﻿${defaultStatusLabel} model: ${selector ?? model.id}
+${label("pending")} cancelled
+${label} skipped: context is already compacting
+${text.split(/\s+/, 1)[0]} is host-only during a collab session
+/btw answer ready
+/btw answer ready · /btw to read it
+/local is host-only during a collab session
+/queue is host-only during a collab session
+/retry is host-only during a collab session
+Advisor history copied to clipboard
+Agent ${focusedAgentId} model: ${selector}
+Agent ${ref.id} is ${state}; returned to ${to}
+Already at this point
+Appended to ${targetPhase.name}: ${finalContent}
+Audio paste is not supported in this prompt
+Cancelled MCP test for "${name}"
+Cannot pin an account while the session is streaming.
+Checking saved rate-limit resets…
+Cleared all todos.
+Clipboard is empty
+Clipboard paste was empty
+Closed ${sanitizeText(chosen.url)} in editor.
+Copied ${label} to clipboard
+Copied /btw ${what} to clipboard
+Copied plan to clipboard
+Copied the tangent's report to clipboard
+Copied to clipboard
+Copied todos as Markdown to clipboard.
+Current model does not support thinking
+Debug transcript written to:\n${tmpPath}
+Delete cancelled
+Deleted mental model ${id} from bank ${state.bankId}.
+Dispatched background tan ${cloneId}
+Extension-initiated turns are host-only during a collab session
+Failed to paste raw text from clipboard
+Failed to read clipboard
+Failed to read pasted image path
+Fresh provider session started (${result.closedProviderSessions} ${stateLabel} pruned).
+Goal dropped.
+Goal is already complete.
+Goal mode completed.
+Goal mode disabled.
+Goal mode resumed.
+Image paste is not supported in this prompt
+Imported ${phases.length} phase(s), ${taskCount} task(s) from ${source}.
+Installed ${name} from ${marketplace}
+Installing ${name} from ${marketplace}…
+Kept ${result.kept} of ${found.items.length} from ${found.tool.label}.${reload}
+Left out ${blank} blank placeholder image${blank === 1 ? "" : "s"}
+Loading provider accounts…
+Local execution is host-only during a collab session
+Loop mode disabled.
+Loop mode enabled.
+Marked ${target}: ${taskHit.task.content}
+Marked all tasks ${target}.
+Marked phase ${phaseHit.name} ${target}.
+MCP connections cancelled.
+MCP test for "${name}" already finished
+Memory consolidation enqueued.
+Memory consolidation ran.
+Memory data cleared and system prompt refreshed.
+Mental-model cache reloaded.
+No built-in seeds apply to scoping=${config.scoping}.
+No entries in session
+No extension links in the transcript
+No goal set.
+No history recorded for ${id}.
+No local:// files in this session yet.
+No mental models on bank ${state.bankId}.
+No messages to branch from
+No prompt to resend before this answer
+No provider accounts found. Use /login to add one.
+No queued messages to restore
+No request in flight
+No stored provider credentials to log out. Remove env or config auth at its source.
+No text in clipboard to paste raw
+No todos. Use /todo append <task> to start one.
+Nothing to copy
+Nothing to copy in that item
+Nothing to copy yet.
+Nothing to retry
+Only one role model available
+Opening ${label}: ${href}
+Paste cancelled
+Pasted path is not a supported image
+Pinned ${account.label} to this session for ${providerName}.
+Plan mode disabled.
+Plan mode enabled. Plan file: ${planFilePath}
+Precise mode disabled.
+Precise mode enabled.
+Press ${actionKey("app.exit", this.ctx.keybindings)} again to exit
+Protected as ephemeral ${numberedChipLabel(lock, n ?? 1)} (this session only)
+Recording to ${this.#recorder.path} · /record again to stop
+Refresh queued for mental model ${id}.
+Removed phase: ${phaseHit.name}
+Removed: ${taskHit.task.content}
+Restarting a request is host-only during a collab session
+Restored last queued message to editor
+Resumed session in ${shortenPath(newCwd)}
+Saved ${lineCount} pasted lines to local://${name}
+Saved plan to ${displayPath}.
+Saved secret @s:${id}
+Saved TTSR rule to ${shortenPath(target.filePath)}
+Seeded ${created} new mental model(s); ${skipped} already present.
+Select a model before pinning a provider account.
+Send or clear the draft to retry this turn
+Session deleted
+Session exported to: ${filePath}
+Session renamed to "${name}".
+Session shared
+Share URL: ${result}
+Started: ${hit.task.content}
+Steered the main chat with the /btw conversation
+Still closing… (flushing memory backend / network)
+That message is no longer on this branch
+The agent finished: sent it ${what}
+The agent stopped: ${what} went back to the editor
+The request is already being aborted
+Thinking blocks: ${this.ctx.hideThinkingBlock ? "hidden" : "visible"}
+Thinking is off — enable thinking to show blocks
+This call's audio runs on the app that started it
+This collab link is read-only — prompting is disabled
+Todos updated from editor: ${parsed.length} phase(s), ${taskCount} task(s).
+Tool activity is hidden — show it with ${visibilityHint} before expanding
+Tool activity: ${next}
+Trace: ${url}
+Uninstalled ${pluginId}
+Uninstalling ${pluginId}…
+Usage: /omfg <complaint>
+Usage: /tan <work>
+Vibe mode enabled.
+Video paste is not supported in this prompt
+Wrote todos to ${target}

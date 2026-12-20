@@ -79,6 +79,58 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Switch to\s+(.+)$/, replace: (_m, rest) => `切换至 ${rest}` },
 	{ re: /^Current:\s*(.+)$/, replace: (_m, rest) => `当前：${translateShortValue(rest)}` },
 	{ re: /^Status:\s*(.+)$/, replace: (_m, rest) => `状态：${translateShortValue(rest)}` },
+	// Model assignment / role / thinking grey status notices (`showStatus`)
+	{ re: /^(Default|Smol|Slow|Vision|Plan|Commit|Tiny|Memory|Task|Advisor|Widget|Image|Web|Speech|Dictation|Judge)\s+model:\s*(.+)$/, replace: (_m, role, model) => `${translateRoleName(role)}模型：${model}` },
+	{ re: /^Agent\s+(\S+)\s+model:\s*(.+)$/, replace: "智能体 $1 模型：$2" },
+	{ re: /^Session-only model:\s*(.+?)\.\s*Use\s+(.+?)\s+or\s+\/model\s+for\s+roles\.?$/, replace: "仅当前会话模型：$1（使用 $2 或 /model 分配角色）" },
+	{ re: /^Model set to\s+(.+?)\.?$/, replace: "已将模型设为 $1" },
+	{ re: /^Thinking blocks:\s*(hidden|visible)$/, replace: (_m, v) => `思维链块：${v === "hidden" ? "已隐藏" : "已显示"}` },
+	{ re: /^Thinking set to\s+(.+?)\.?$/, replace: (_m, v) => `已将推理强度设为 ${translateThinkingLabel(v)}` },
+	{ re: /^Tool activity:\s*(.+)$/, replace: (_m, v) => `工具活动：${translateShortValue(v)}` },
+	{ re: /^Tool activity is hidden — show it with\s+(.+?)\s+before expanding$/, replace: "工具活动已隐藏 — 请先按 $1 显示后再展开" },
+	{ re: /^Plan mode enabled\.\s*Plan file:\s*(.+)$/, replace: "已开启计划模式。计划文件：$1" },
+	{ re: /^Saved plan to\s+(.+?)\.?$/, replace: "已将计划保存至 $1" },
+	{ re: /^Saved secret\s+(.+)$/, replace: "已保存密钥 $1" },
+	{ re: /^Saved TTSR rule to\s+(.+)$/, replace: "已将 TTSR 规则保存至 $1" },
+	{ re: /^Saved\s+(\d+)\s+pasted lines to\s+(.+)$/, replace: "已将 $1 行粘贴内容保存至 $2" },
+	{ re: /^Session renamed to\s+"(.+)"\.?$/, replace: '会话已重命名为“$1”' },
+	{ re: /^Session exported to:\s*(.+)$/, replace: "会话已导出至：$1" },
+	{ re: /^Share URL:\s*(.+)$/, replace: "分享链接：$1" },
+	{ re: /^Trace:\s*(.+)$/, replace: "追踪链接：$1" },
+	{ re: /^Resumed session in\s+(.+)$/, replace: "已在 $1 中恢复会话" },
+	{ re: /^Recording to\s+(.+?)\s*·\s*\/record again to stop$/, replace: "正在录制到 $1 · 再次输入 /record 停止" },
+	{ re: /^Removed phase:\s*(.+)$/, replace: "已移除阶段：$1" },
+	{ re: /^Removed:\s*(.+)$/, replace: "已移除：$1" },
+	{ re: /^Started:\s*(.+)$/, replace: "已开始：$1" },
+	{ re: /^Wrote todos to\s+(.+)$/, replace: "已将待办写入 $1" },
+	{ re: /^Todos updated from editor:\s*(\d+)\s*phase\(s\),\s*(\d+)\s*task\(s\)\.?$/, replace: "已从编辑器更新待办：$1 个阶段，$2 项任务" },
+	{ re: /^Imported\s+(\d+)\s*phase\(s\),\s*(\d+)\s*task\(s\)\s*from\s+(.+?)\.?$/, replace: "已从 $3 导入 $1 个阶段，$2 项任务" },
+	{ re: /^Pinned\s+(.+?)\s+to this session for\s+(.+?)\.?$/, replace: "已在本会话为 $2 固定账号 $1" },
+	{ re: /^Fresh provider session started\s*\((\d+)\s+provider states?\s+pruned\)\.?$/, replace: "已开启新的提供商会话（已清理 $1 个状态）" },
+	{ re: /^Cancelled MCP test for\s+"(.+)"$/, replace: '已取消对 "$1" 的 MCP 测试' },
+	{ re: /^MCP test for\s+"(.+)"\s+already finished$/, replace: '对 "$1" 的 MCP 测试已结束' },
+	{ re: /^Installed\s+(\S+)\s+from\s+(\S+)$/, replace: "已从 $2 安装 $1" },
+	{ re: /^Installing\s+(\S+)\s+from\s+(\S+)…$/, replace: "正在从 $2 安装 $1…" },
+	{ re: /^Uninstalled\s+(\S+)$/, replace: "已卸载 $1" },
+	{ re: /^Uninstalling\s+(\S+)…$/, replace: "正在卸载 $1…" },
+	{ re: /^Press\s+(.+?)\s+again to exit$/, replace: "再按一次 $1 退出" },
+	{ re: /^No history recorded for\s+(.+?)\.?$/, replace: "$1 暂无历史记录" },
+	{ re: /^No mental models on bank\s+(.+?)\.?$/, replace: "记忆库 $1 中暂无心智模型" },
+	{ re: /^Refresh queued for mental model\s+(.+?)\.?$/, replace: "已将心智模型 $1 加入刷新队列" },
+	{ re: /^Deleted mental model\s+(.+?)\s+from bank\s+(.+?)\.?$/, replace: "已从记忆库 $2 删除心智模型 $1" },
+	{ re: /^Seeded\s+(\d+)\s+new mental model\(s\);\s*(\d+)\s+already present\.?$/, replace: "已初始化 $1 个新心智模型；$2 个已存在" },
+	{ re: /^Copied\s+(.+?)\s+to clipboard$/, replace: "已将 $1 复制到剪贴板" },
+	{ re: /^Copied \/btw\s+(.+?)\s+to clipboard$/, replace: "已将 /btw $1 复制到剪贴板" },
+	{ re: /^Opening\s+(.+?):\s*(.+)$/, replace: "正在打开 $1：$2" },
+	{ re: /^New version\s+(\S+)\s+is available\.\s*Run:?$/, replace: "发现新版本 $1，请运行：" },
+	{ re: /^New version\s+(\S+)\s+is available\.\s*Run:\s*(.+)$/, replace: "发现新版本 $1，请运行：$2" },
+	{ re: /^·\s*New version\s+(\S+)\s+is available\.\s*Run$/, replace: "· 发现新版本 $1，请运行" },
+	{ re: /^The agent finished:\s*sent it\s+(.+)$/, replace: "智能体已完成：已发送 $1" },
+	{ re: /^The agent stopped:\s*(.+?)\s+went back to the editor$/, replace: "智能体已停止：$1 已退回输入框" },
+	{ re: /^Left out\s+(\d+)\s+blank placeholder images?$/, replace: "已忽略 $1 张空白占位图片" },
+	{ re: /^Kept\s+(\d+)\s+of\s+(\d+)\s+from\s+(.+?)\.(.*)$/, replace: "已从 $3 保留 $1 / $2$4" },
+	{ re: /^Agent\s+(\S+)\s+is\s+(\S+);\s*returned to\s+(.+)$/, replace: "智能体 $1 状态：$2；已返回 $3" },
+
 	// Dynamic slash-command autocomplete descriptions (`getTuiAutocompleteDescription`)
 	{ re: /^Model:\s*none selected$/, replace: "模型：未选择" },
 	{ re: /^Model:\s*(.+)$/, replace: "模型：$1" },
@@ -584,6 +636,68 @@ const ACTION_MAP: Readonly<Record<string, string>> = {
 	"cycle": "循环切换",
 };
 
+const ROLE_NAME_MAP: Readonly<Record<string, string>> = {
+	Default: "默认",
+	Smol: "快速",
+	Slow: "深度思考",
+	Vision: "视觉",
+	Plan: "架构规划",
+	Commit: "提交信息",
+	Tiny: "微型",
+	Memory: "记忆",
+	Task: "子智能体",
+	Advisor: "顾问",
+	Widget: "任务小组件",
+	Image: "图像生成",
+	Web: "网页搜索",
+	Speech: "语音合成",
+	Dictation: "语音听写",
+	Judge: "评审",
+};
+
+/** Uppercase role tags rendered in Model Hub (`omp.model-hub`) & Model Browser chips. */
+const MODEL_HUB_TAG_MAP: Readonly<Record<string, string>> = {
+	DEFAULT: "默认",
+	SMOL: "快速",
+	SLOW: "深思",
+	VISION: "视觉",
+	PLAN: "规划",
+	COMMIT: "提交",
+	TINY: "微型",
+	MEMORY: "记忆",
+	TASK: "子智能体",
+	ADVISOR: "顾问",
+	WIDGET: "组件",
+	IMAGE: "生图",
+	WEB: "联网",
+	SPEECH: "语音",
+	DICTATION: "听写",
+	JUDGE: "评审",
+};
+
+/** Thinking / reasoning effort labels (standardized Chinese terminology). */
+const THINKING_LABEL_MAP: Readonly<Record<string, string>> = {
+	inherit: "继承默认",
+	off: "关闭",
+	minimal: "极简",
+	low: "低",
+	medium: "中",
+	high: "高",
+	xhigh: "超高",
+	max: "最高",
+	persistent: "持续",
+	auto: "自动",
+};
+
+function translateRoleName(role: string): string {
+	return ROLE_NAME_MAP[role] ?? role;
+}
+
+function translateThinkingLabel(level: string): string {
+	const t = level.trim().toLowerCase();
+	return THINKING_LABEL_MAP[t] ?? level;
+}
+
 function translateShortValue(s: string): string {
 	const t = s.trim();
 	return SHORT_VALUES[t] ?? exactMap.get(t) ?? s;
@@ -898,8 +1012,11 @@ export function translateTipValue(val: unknown): unknown {
  * ANSI-safe post-processor for hardcoded UI chrome strings emitted directly by painters.
  * Preserves box-border right edges (`│` / `╮` / `╯`) by recalculating padding with `visibleWidth()`.
  */
-export function postProcessChromeRow(row: string, targetWidth?: number): string {
+export function postProcessChromeRow(row: string, targetWidth?: number, role?: string): string {
 	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
+
+	const isModelScreen =
+		role === "omp.model-hub" || role === "omp.model-picker" || role === "omp.model-browser";
 
 	let changed = false;
 	const out = row.replace(
@@ -908,6 +1025,40 @@ export function postProcessChromeRow(row: string, targetWidth?: number): string 
 			if (ansi !== undefined) return ansi;
 			if (!text) return match;
 			let cur = text;
+
+			// 0. Model Hub / Model Browser uppercase role tags & thinking-level chips
+			if (isModelScreen) {
+				const tagMatch = cur.match(/^(\s*)(DEFAULT|SMOL|SLOW|VISION|PLAN|COMMIT|TINY|MEMORY|TASK|ADVISOR|WIDGET|IMAGE|WEB|SPEECH|DICTATION|JUDGE)(\s*)$/);
+				if (tagMatch) {
+					const zhTag = MODEL_HUB_TAG_MAP[tagMatch[2]!];
+					if (zhTag) {
+						changed = true;
+						const origW = hostWidth.visibleWidth(tagMatch[2]!);
+						const zhW = hostWidth.visibleWidth(zhTag);
+						const padDelta = origW - zhW;
+						const tail = tagMatch[3]!;
+						const nextTail = padDelta > 0 ? tail + hostWidth.spaces(padDelta) : padDelta < 0 && tail.length >= -padDelta ? tail.slice(0, tail.length + padDelta) : tail;
+						return `${tagMatch[1]}${zhTag}${nextTail}`;
+					}
+				}
+				// Inline thinking level labels (standalone OR right after a thinking glyph like `󰟷 high` / `⦸ off`)
+				const thinkMatch = cur.match(/^(\s*(?:[^\w\s]+\s+)?)?(inherit|off|minimal|low|medium|high|xhigh|max|persistent|auto)(\s*)$/);
+				if (thinkMatch) {
+					const zh = THINKING_LABEL_MAP[thinkMatch[2]!];
+					if (zh) {
+						changed = true;
+						return `${thinkMatch[1] ?? ""}${zh}${thinkMatch[3]}`;
+					}
+				}
+				// ` · thinking high` -> ` · 思考强度 高`
+				if (/\bthinking\s+(inherit|off|minimal|low|medium|high|xhigh|max|persistent|auto)\b/.test(cur)) {
+					cur = cur.replace(
+						/\bthinking\s+(inherit|off|minimal|low|medium|high|xhigh|max|persistent|auto)\b/g,
+						(_m, lvl: string) => `思考强度 ${THINKING_LABEL_MAP[lvl] ?? lvl}`,
+					);
+					changed = true;
+				}
+			}
 			// 1. Exact whole-run dictionary lookup (handles hardcoded English labels/sentences inside chrome painters!)
 			// Strictly skip bare lowercase identifiers, `/commands`, `@mentions`, and `--flags` so command names are NEVER altered.
 			const leadWs = cur.match(/^([│├┤─\s]*)/)?.[1] ?? "";

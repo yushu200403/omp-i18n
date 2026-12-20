@@ -159,6 +159,14 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Press\s+(.+?)\s+again to exit$/, replace: "再按一次 $1 退出" },
 	{ re: /^No history recorded for\s+(.+?)\.?$/, replace: "$1 暂无历史记录" },
 	{ re: /^No mental models on bank\s+(.+?)\.?$/, replace: "记忆库 $1 中暂无心智模型" },
+	{ re: /^Mental Models\s+—\s+(.+)$/, replace: "心智模型 — $1" },
+	{ re: /^History\s+—\s+(.+)$/, replace: "历史记录 — $1" },
+	{ re: /^Mental model not found:\s*(.+)$/, replace: "未找到心智模型：$1" },
+	{ re: /^Memory queue is not available for the\s+(.+?)\s+backend\.?$/, replace: "$1 后端不支持记忆队列。" },
+	{ re: /^Memory\s+(clear|enqueue|queue|sync|stats|diagnose)\s+failed:\s*(.+)$/, replace: (_m, op, err) => {
+		const map: Record<string, string> = { clear: "清空", enqueue: "入队", queue: "查看队列", sync: "同步", stats: "统计", diagnose: "诊断" };
+		return `记忆${map[op] ?? op}失败：${err}`;
+	} },
 	{ re: /^Refresh queued for mental model\s+(.+?)\.?$/, replace: "已将心智模型 $1 加入刷新队列" },
 	{ re: /^Deleted mental model\s+(.+?)\s+from bank\s+(.+?)\.?$/, replace: "已从记忆库 $2 删除心智模型 $1" },
 	{ re: /^Seeded\s+(\d+)\s+new mental model\(s\);\s*(\d+)\s+already present\.?$/, replace: "已初始化 $1 个新心智模型；$2 个已存在" },

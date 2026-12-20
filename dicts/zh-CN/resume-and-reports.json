@@ -27,5 +27,12 @@
   "Show graph": "显示分支图",
   "Hide graph": "隐藏分支图",
   "Unpin": "取消置顶",
-  "Pin": "置顶"
+  "Pin": "置顶",
+  "Memory Injection Payload": "记忆注入载荷",
+  "Memory Queue": "记忆队列",
+  "Memory Stats": "记忆统计",
+  "Memory Diagnostics": "记忆诊断",
+  "Memory payload is empty.": "记忆载荷为空。",
+  "Keyboard Shortcuts": "快捷键",
+  "Mental models are disabled (hindsight.mentalModelsEnabled = false).": "心智模型已禁用（hindsight.mentalModelsEnabled = false）。"
 }

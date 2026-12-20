@@ -158,6 +158,11 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.toast",
 	"omp.widget",
 	"omp.mcp.auth-link",
+	"omp.spotlight",
+	"omp.irc",
+	"omp.preview",
+	"omp.figure.pending",
+	"omp.transcript.browser",
 ];
 
 /** Tool kinds/roles processed via the surgical `postProcessToolRow` (never mutates code/diff/stdout bodies). */

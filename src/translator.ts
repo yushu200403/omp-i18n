@@ -184,6 +184,12 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Press\s+(.+?)\s+again to exit$/, replace: "再按一次 $1 退出" },
 	{ re: /^No history recorded for\s+(.+?)\.?$/, replace: "$1 暂无历史记录" },
 	{ re: /^No mental models on bank\s+(.+?)\.?$/, replace: "记忆库 $1 中暂无心智模型" },
+	{ re: /^Advisor Status\s*\((\d+)\s+advisors?\)$/, replace: "顾问状态（$1 个顾问）" },
+	{ re: /^Host name required\.\s*Usage:\s*(.+)$/, replace: "需要提供主机名称。用法：$1" },
+	{ re: /^--host is required\.\s*Usage:\s*(.+)$/, replace: "必须指定 --host。用法：$1" },
+	{ re: /^Invalid --port value\.\s*Must be an integer between 1 and 65535\.?$/, replace: "无效的 --port 值，必须是 1 到 65535 之间的整数。" },
+	{ re: /^Usage:\s*\/(memory|ssh|mcp)\s+(.+)$/, replace: "用法：/$1 $2" },
+	{ re: /^mm (list|show|history|refresh|seed|reload|delete) failed:\s*(.+)$/, replace: "mm $1 失败：$2" },
 	{ re: /^Mental Models\s+—\s+(.+)$/, replace: "心智模型 — $1" },
 	{ re: /^History\s+—\s+(.+)$/, replace: "历史记录 — $1" },
 	{ re: /^Mental model not found:\s*(.+)$/, replace: "未找到心智模型：$1" },
@@ -1366,6 +1372,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 	const isModelScreen =
 		role === "omp.model-hub" || role === "omp.model-picker" || role === "omp.model-browser";
 	const isHubScreen = role === "omp.hub" || role === "omp.agents" || role === "omp.agent-hub";
+	const isReportScreen = role === "omp.report" || role?.startsWith("omp.report.");
 	const plainRow = row.replace(ANSI_RE, "");
 	const isModelKindRow =
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
@@ -1500,6 +1507,73 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\bRegistered\s+/g, "注册于 "],
 				];
 				for (const [re, rep] of hubRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
+			}
+			// 0c. Command report views (`omp.report`: /ssh, /mcp, /advisor, /jobs, /memory)
+			if (isReportScreen) {
+				const reportExact: Readonly<Record<string, string>> = {
+					"Provider": "提供商",
+					"Quota": "配额",
+					"Messages": "消息",
+					"Context": "上下文",
+					"Spend": "消耗",
+					"Totals": "总计",
+					"Discovered": "自动发现",
+					"read-only": "只读",
+					"Model:": "模型：",
+					"Tokens:": "Token：",
+					"User:": "用户：",
+					"Assistant:": "助手：",
+					"Total:": "合计：",
+					"Input:": "输入：",
+					"Output:": "输出：",
+					"Cache Read:": "缓存读取：",
+					"Cost:": "费用：",
+					"Running:": "运行中：",
+					"Templates:": "模板：",
+					"[running]": "[运行中]",
+					"[off]": "[关闭]",
+					"[no model]": "[无模型]",
+					"[quota exhausted]": "[配额耗尽]",
+					"[error]": "[错误]",
+					"Advisor is disabled.": "顾问已禁用。",
+					"No async jobs yet.": "暂无异步任务。",
+					"No model is assigned to the 'advisor' role.": "未给 'advisor' 角色分配模型。",
+				};
+				const rLead = cur.match(/^(\s*)/)?.[1] ?? "";
+				const rTrail = cur.match(/(\s*)$/)?.[1] ?? "";
+				const rCore = cur.slice(rLead.length, cur.length - rTrail.length);
+				if (rCore in reportExact) {
+					changed = true;
+					return rLead + reportExact[rCore]! + rTrail;
+				}
+				const rRules: ReadonlyArray<readonly [RegExp, string]> = [
+					[/^Configured model "([^"]+)" is unavailable\.?$/, '已配置的模型 "$1" 不可用。'],
+					[/\bUse \/ssh add to add a host\./g, "使用 /ssh add 添加主机。"],
+					[/\bUse \/mcp add to add a server\./g, "使用 /mcp add 添加服务器。"],
+					[/^(\s*)Use\s+$/, "$1使用 "],
+					[/^(\s*)to add a host\.$/, "$1添加主机。"],
+					[/^(\s*)to add a server\.$/, "$1添加服务器。"],
+					[/\bDiscovered\b/g, "自动发现"],
+					[/\bread-only\b/g, "只读"],
+					[/^(\s*)Running:\s+/gm, "$1运行中："],
+					[/^(\s*)Model:\s+/gm, "$1模型："],
+					[/^(\s*)Tokens:\s+/gm, "$1Token："],
+					[/^(\s*)User:\s+/gm, "$1用户："],
+					[/^(\s*)Assistant:\s+/gm, "$1助手："],
+					[/^(\s*)Total:\s+/gm, "$1合计："],
+					[/^(\s*)Input:\s+/gm, "$1输入："],
+					[/^(\s*)Output:\s+/gm, "$1输出："],
+					[/^(\s*)Cache Read:\s+/gm, "$1缓存读取："],
+					[/^(\s*)Cost:\s+/gm, "$1费用："],
+					[/\b(\d[\d,]*)\s+in\s*\/\s*(\d[\d,]*)\s+out\b/g, "$1 输入 / $2 输出"],
+				];
+				for (const [re, rep] of rRules) {
 					if (re.test(cur)) {
 						cur = cur.replace(re, rep);
 						changed = true;
@@ -2265,6 +2339,29 @@ const MCP_CANVAS_RULES: ReadonlyArray<readonly [RegExp, string]> = [
 	[/Alternative if browser did not open:/g, "如果浏览器未自动打开，请手动访问："],
 	[/✓ Authorization completed in browser\./g, "✓ 已在浏览器中完成授权。"],
 
+	// `/ssh add` / `remove` (`ssh-command-controller.ts`)
+	[/\+\s*Added SSH host "([^"]+)" to (\S+) config/g, '+ 已将 SSH 主机 "$1" 添加至 $2 配置'],
+	[/-\s*Removed SSH host "([^"]+)" from (\S+) config/g, '- 已从 $2 配置移除 SSH 主机 "$1"'],
+	[/Tip: Use \/ssh remove first, or choose a different name\./g, "提示：请先使用 /ssh remove，或更换主机名称。"],
+	[/to see all configured hosts\./g, "查看所有已配置的主机。"],
+	[/^(\s*)Host:\s+/gm, "$1主机："],
+	[/^(\s*)User:\s+/gm, "$1用户："],
+	[/^(\s*)Port:\s+/gm, "$1端口："],
+	[/^(\s*)Key:\s+/gm, "$1密钥："],
+	[/^(\s*)Desc:\s+/gm, "$1描述："],
+	[/^(\s*)Compat:\s+true/gm, "$1兼容模式：是"],
+
+	// `UpdateNotice` (`update-notice.tsx`)
+	[/New version (\S+) is available\.\s*Run:\s*/g, "发现新版本 $1，请运行："],
+	[/Update Available/g, "有可用更新"],
+
+	// `StartupChangelog` summary (`utils/changelog.ts`)
+	[/Updated omp\. Use \/changelog for recent changes\./g, "omp 已更新。输入 /changelog 查看近期变更。"],
+	[/Updated to v(\S+) · (\d+) changes? in 1 release/g, "已更新至 v$1 · 1 个版本共 $2 项变更"],
+	[/Updated to v(\S+) · (\d+) changes? across (\d+) releases?/g, "已更新至 v$1 · 共 $3 个版本，$2 项变更"],
+	[/\+(\d+) earlier releases? · Use \/changelog full for history\./g, "另有 $1 个更早版本 · 输入 /changelog full 查看历史。"],
+	[/Use \/changelog for details\./g, "输入 /changelog 查看详情。"],
+
 	// Tips & split `Status:` / `Run ` runs
 	[/Tip: Check that the command or URL is correct\./g, "提示：请检查命令或 URL 是否正确。"],
 	[/Tip: Check file\/command permissions\./g, "提示：请检查文件/命令权限。"],
@@ -2278,7 +2375,7 @@ const MCP_CANVAS_RULES: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 
 const MCP_CANVAS_FAST_RE =
-	/(?:Connecting to "|Connected to "|still connecting|Connection check complete|Could not connect to "|Failed to connect to "|Added server "|Removed server "|Successfully connected|Server is connecting|Server added|Server creation cancelled|Testing connection to "|Tested connection to "|Cancelled connection test|Connection test for "|Available tools:|^\s*Tools:\s+\d+|Server "|Enabled "|Disabled "|No stored OAuth auth|Cleared auth for "|Reauthorizing "|Reauthorized "|Reloading MCP|MCP reload complete|Connected servers:|Connecting servers:|Reconnecting to "|Reconnected to "|Some servers failed to connect|OAuth Authorization Required|Preparing browser authorization|Waiting for authorization|Headless\? Paste|Attempting to open browser|Alternative if browser|Authorization completed in browser|Tip: (?:Check|The server|Insufficient|Run \/mcp|Use \/mcp|Press )|\/mcp (?:list|test)|Status:)/;
+	/(?:Connecting to "|Connected to "|still connecting|Connection check complete|Could not connect to "|Failed to connect to "|Added server "|Removed server "|Added SSH host "|Removed SSH host "|Successfully connected|Server is connecting|Server added|Server creation cancelled|Testing connection to "|Tested connection to "|Cancelled connection test|Connection test for "|Available tools:|^\s*Tools:\s+\d+|^\s*(?:Host|User|Port|Key|Desc):\s+|^\s*Compat:\s+true|Server "|Enabled "|Disabled "|No stored OAuth auth|Cleared auth for "|Reauthorizing "|Reauthorized "|Reloading MCP|MCP reload complete|Connected servers:|Connecting servers:|Reconnecting to "|Reconnected to "|Some servers failed to connect|OAuth Authorization Required|Preparing browser authorization|Waiting for authorization|Headless\? Paste|Attempting to open browser|Alternative if browser|Authorization completed in browser|Tip: (?:Check|The server|Insufficient|Run \/mcp|Use \/mcp|Use \/ssh|Press )|\/(?:mcp|ssh|changelog)\b|Update Available|New version \S+ is available|Updated (?:omp\.|to v)|Status:)/;
 
 const MCP_STATUS_WORD_MAP: Readonly<Record<string, string>> = {
 	Connected: "已连接",
@@ -2299,7 +2396,7 @@ export function postProcessMcpCanvasRow(row: string): string {
 	const plain = row.replace(ANSI_RE, "");
 	if (!MCP_CANVAS_FAST_RE.test(plain)) return row;
 
-	const hasMcpCmd = plain.includes("/mcp ");
+	const hasCmdHint = plain.includes("/mcp ") || plain.includes("/ssh ");
 	const hasStatusPrefix = /\bStatus:\s*/.test(plain);
 	let changed = false;
 
@@ -2315,7 +2412,7 @@ export function postProcessMcpCanvasRow(row: string): string {
 			}
 			re.lastIndex = 0;
 		}
-		if (hasMcpCmd && /^(\s*)Run\s+$/.test(cur)) {
+		if (hasCmdHint && /^(\s*)Run\s+$/.test(cur)) {
 			cur = cur.replace(/^(\s*)Run(\s+)$/, "$1运行$2");
 			changed = true;
 		}

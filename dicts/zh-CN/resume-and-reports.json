@@ -42,5 +42,8 @@
   "No prompts available on connected servers.": "已连接服务器上暂无可用提示词。",
   "No servers support notifications.": "暂无支持通知的服务器。",
   "Reloading MCP servers and runtime tools...": "正在重载 MCP 服务器与运行时工具…",
-  "MCP reload complete": "MCP 重载完成"
+  "MCP reload complete": "MCP 重载完成",
+  "SSH Hosts": "SSH 主机",
+  "Advisor is disabled.": "顾问已禁用。",
+  "No async jobs yet.": "暂无异步任务。"
 }

@@ -156,6 +156,18 @@ function isSkippedRole(role: string | undefined): boolean {
 }
 
 function shouldPostProcess(kind: string, role: string | undefined): boolean {
+	// NEVER run post-pass on autocomplete popups, mention pickers, or command `item` nodes!
+	// Those rows contain command/subcommand/path/tool names; only their `detail`/`description`
+	// props are translated in the pre-pass.
+	if (kind === "item") return false;
+	if (
+		role === "omp.autocomplete" ||
+		role?.startsWith("omp.autocomplete.") ||
+		role === "omp.mention-picker" ||
+		role?.startsWith("omp.mention-picker.")
+	) {
+		return false;
+	}
 	if (CHROME_POSTPASS_KINDS.has(kind)) return true;
 	if (!role) return false;
 	for (const prefix of CHROME_POSTPASS_ROLES) {

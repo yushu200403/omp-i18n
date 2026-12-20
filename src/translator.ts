@@ -909,10 +909,12 @@ export function postProcessChromeRow(row: string, targetWidth?: number): string 
 			if (!text) return match;
 			let cur = text;
 			// 1. Exact whole-run dictionary lookup (handles hardcoded English labels/sentences inside chrome painters!)
+			// Strictly skip bare lowercase identifiers, `/commands`, `@mentions`, and `--flags` so command names are NEVER altered.
 			const leadWs = cur.match(/^([│├┤─\s]*)/)?.[1] ?? "";
 			const trailWs = cur.match(/([\s│├┤─]*)$/)?.[1] ?? "";
 			const core = cur.slice(leadWs.length, cur.length - trailWs.length);
-			if (core.length >= 3 && /[a-zA-Z]{2,}/.test(core)) {
+			const isCommandLike = /^[/@#-]|^[a-z][a-z0-9:_-]*$/.test(core);
+			if (core.length >= 3 && !isCommandLike && /[a-zA-Z]{2,}/.test(core)) {
 				const exactHit = exactMap.get(core);
 				if (exactHit !== undefined && exactHit !== core) {
 					changed = true;

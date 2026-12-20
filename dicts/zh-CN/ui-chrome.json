@@ -495,5 +495,15 @@
   "Where should it live?": "它应该存放在哪里？",
   "Why not cached": "未缓存原因",
   "Write this file and reload the live advisors without a restart.": "写入此文件并热重载顾问，无需重启。",
-  "You can connect more than one.": "可以连接多个。"
+  "You can connect more than one.": "可以连接多个。",
+  "Copy current line": "复制当前行",
+  "Copy whole prompt": "复制整个提示词",
+  "Undo": "撤销",
+  "Move cursor to message end": "将光标移至消息末尾",
+  "Move cursor to message start": "将光标移至消息开头",
+  "Move cursor to line start": "将光标移至行首",
+  "Move cursor to line end": "将光标移至行尾",
+  "Current message": "当前消息",
+  "GitHub pull request": "GitHub 拉取请求 (PR)",
+  "GitHub issue": "GitHub 议题 (Issue)"
 }

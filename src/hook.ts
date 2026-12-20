@@ -224,6 +224,43 @@ function shouldPostProcess(kind: string, role: string | undefined): boolean {
 	return false;
 }
 
+/**
+ * Exact case-sensitive allowlist of `#` prompt-action labels (`autocomplete/prompt-actions.ts`).
+ * Unlike slash commands, `@` mentions, or file paths, these are pure UI action labels;
+ * their `value` / `key` stays untouched so selection and execution remain 100% native.
+ */
+const AUTOCOMPLETE_ACTION_LABELS = new Set<string>([
+	"Copy current line",
+	"Copy whole prompt",
+	"Undo",
+	"Move cursor to message end",
+	"Move cursor to message start",
+	"Move cursor to line start",
+	"Move cursor to line end",
+]);
+
+function translateAutocompleteActionLabel(val: unknown): unknown {
+	if (typeof val === "string") {
+		return AUTOCOMPLETE_ACTION_LABELS.has(val) ? translateGlobal(val, false) : val;
+	}
+	if (Array.isArray(val) && val.length > 0) {
+		let plain = "";
+		for (const el of val) {
+			if (typeof el === "string") plain += el;
+			else if (el && typeof el === "object" && typeof (el as { t?: unknown }).t === "string") {
+				plain += (el as { t: string }).t;
+			} else {
+				return val;
+			}
+		}
+		if (AUTOCOMPLETE_ACTION_LABELS.has(plain)) {
+			const zh = translateGlobal(plain, false);
+			if (zh !== plain) return [{ t: zh }];
+		}
+	}
+	return val;
+}
+
 function translateField(key: string, val: unknown, role: string | undefined, kind: string): unknown {
 	if (val === null || val === undefined) return val;
 
@@ -233,9 +270,9 @@ function translateField(key: string, val: unknown, role: string | undefined, kin
 	}
 
 	// NEVER translate command names / mention names / file paths in autocomplete or `item` nodes!
-	// Only their right-hand `detail` / `description` explanation should be translated.
+	// Only the explicit `#` prompt-action UI labels are translated; right-hand `detail`/`description` still translate.
 	if (key === "label" && (kind === "item" || role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) {
-		return val;
+		return translateAutocompleteActionLabel(val);
 	}
 
 	// Only translate `value` inside settings rows when it's a known short boolean/enum string
@@ -322,8 +359,14 @@ function translateObject(
 			continue;
 		}
 
-		// NEVER translate command/item labels inside autocomplete popups (protect both `props.label` and `props.term.label`)
+		// NEVER translate command/item labels inside autocomplete popups (except exact `#` prompt-action labels)
 		if (key === "label" && (kind === "item" || role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) {
+			const origLabel = rec[key];
+			const nextLabel = translateAutocompleteActionLabel(origLabel);
+			if (nextLabel !== origLabel) {
+				if (!clone) clone = { ...rec };
+				clone[key] = nextLabel;
+			}
 			continue;
 		}
 

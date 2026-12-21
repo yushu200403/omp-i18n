@@ -48,7 +48,7 @@
   "Type a tag or click a link": "输入标签或点击链接",
   "Too many links on one row to tag; widen the terminal": "单行链接过多无法标注，请加宽终端",
   "Read-only · 0 LoC": "只读 · 0 行改动",
-  "Shared workspace · per-agent LoC not attributable": "共享工作区 · 无法按子代理统计改动行数",
+  "Shared workspace · per-agent LoC not attributable": "共享工作区 · 无法按子智能体统计改动行数",
   "syncing…": "同步中…",
   "expired": "已过期",
   "Paused": "已暂停",

@@ -131,7 +131,7 @@
   "Reconnect to a specific MCP server": "重新连接指定的 MCP 服务器",
   "Refresh auto-refresh models bank-wide, or one model by id": "刷新整个记忆库的自动更新模型，或按 id 刷新单个",
   "Reload without breaking the prompt cache; changes apply at the next prompt refresh": "在不破坏提示词缓存的情况下重载；变更将在下次刷新提示词时生效",
-  "Reload: changes held to fold; /reload applies them now": "重载配置与扩展。当前有待折叠变更，立即生效",
+  "Reload: changes held to fold; /reload applies them now": "重载配置与扩展。当前有待折叠变更，运行 /reload 立即生效",
   "Reload: nothing held to fold; picks up disk edits": "重载配置与扩展。当前无待折叠变更，将读取磁盘修改",
   "Remove OAuth auth from a server": "移除服务器的 OAuth 授权",
   "Remove a marketplace source": "移除插件市场源",

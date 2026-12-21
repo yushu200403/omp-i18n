@@ -66,7 +66,7 @@
   "no model": "无模型",
   "Background jobs": "后台任务",
   "No background jobs": "暂无后台任务",
-  "Commands and subagent tasks started in the background show up here while they run.": "在后台启动的命令与子代理任务运行期间会显示在这里。",
+  "Commands and subagent tasks started in the background show up here while they run.": "在后台启动的命令与子智能体任务运行期间会显示在这里。",
   "Show job details": "查看任务详情",
   "Cancel job": "取消任务",
   "Show console": "显示控制台",

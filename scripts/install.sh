@@ -55,7 +55,7 @@ for arg in "$@"; do
   esac
 done
 
-info "Oh My Pi 公开一键安装脚本启动（仅安装 omp 与配套插件，不写入任何模型配置或密钥）"
+info "Oh My Pi 公开一键安装脚本启动（安装 omp 与配套插件；仅在缺失时写入无密钥的 DeepSeek 示例 models.yml）"
 
 # --------------------------- 0. prerequisites -------------------------------
 command -v curl >/dev/null 2>&1 || die "缺少 curl，请先安装：apt install curl / brew install curl"

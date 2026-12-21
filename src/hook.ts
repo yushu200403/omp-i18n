@@ -89,12 +89,16 @@ const SKIP_ROLE_PREFIXES = [
 	"omp.secret-paste.value",
 	"omp.ps.logs",
 	"omp.debug.stream",
+	"omp.approval.code",
+	"omp.approval.shell",
+	"omp.approval.cmd",
+	"omp.approval.ps1",
 	"omp.tool.spotlight",
 	"omp.tool.code",
 ];
 
 /** Role prefixes where hardcoded chrome strings inside painters benefit from ANSI-safe post-pass. */
-const CHROME_POSTPASS_KINDS = new Set<string>(["prefs", "picker", "menu", "overlay", "card", "toast", "tabs", "buttons"]);
+const CHROME_POSTPASS_KINDS = new Set<string>(["prefs", "picker", "menu", "toast", "tabs", "buttons"]);
 const CHROME_POSTPASS_ROLES = [
 	"omp.welcome",
 	"omp.overlay",
@@ -192,7 +196,6 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.fleet",
 	"omp.tape",
 	"omp.debug.bar",
-	"omp.debug.block",
 	"omp.viewer.frame",
 	"omp.ps.processes",
 	"omp.ps.info",
@@ -237,7 +240,7 @@ const TEXT_KEYS = new Set<string>([
 	"caption", "subtitle", "sub", "badge", "tooltip", "confirmLabel", "cancelLabel",
 	"okLabel", "defaultLabel", "disabled", "lead", "body", "prompt", "status",
 	"emptyText", "loadingText", "errorText", "searchPlaceholder", "headerTitle",
-	"tabLabel", "sectionTitle", "tip", "aria", "noun", "heading", "copy", "action",
+	"tabLabel", "sectionTitle", "tip", "aria", "noun", "heading", "copy",
 	"sideLabel", "step",
 ]);
 
@@ -286,6 +289,9 @@ function shouldPostProcess(kind: string, role: string | undefined): boolean {
 	) {
 		return false;
 	}
+	if (isSkippedRole(role) || role === "omp.app.screen" || role === "omp.debug.block") {
+		return false;
+	}
 	if (CHROME_POSTPASS_KINDS.has(kind)) return true;
 	if (!role) return false;
 	for (const prefix of CHROME_POSTPASS_ROLES) {
@@ -331,7 +337,14 @@ function translateAutocompleteActionLabel(val: unknown): unknown {
 	return val;
 }
 
-function translateField(key: string, val: unknown, role: string | undefined, kind: string): unknown {
+function translateField(
+	key: string,
+	val: unknown,
+	role: string | undefined,
+	kind: string,
+	depth: number,
+	seen: WeakMap<object, unknown>,
+): unknown {
 	if (val === null || val === undefined) return val;
 
 	// Welcome tip special case (supports plain string, `[NO-TERN]`, `[NEW]`, expanded key glyphs, and `[label](url)` links)
@@ -367,7 +380,7 @@ function translateField(key: string, val: unknown, role: string | undefined, kin
 		}
 		let changed = false;
 		const next = val.map(el => {
-			const t = translateObject(el, role, kind, 0);
+			const t = translateObject(el, role, kind, depth + 1, seen);
 			if (t !== el) changed = true;
 			return t;
 		});
@@ -375,7 +388,7 @@ function translateField(key: string, val: unknown, role: string | undefined, kin
 	}
 
 	if (typeof val === "object") {
-		return translateObject(val, role, kind, 0);
+		return translateObject(val, role, kind, depth + 1, seen);
 	}
 
 	return val;
@@ -386,25 +399,27 @@ function translateObject(
 	role: string | undefined,
 	kind: string,
 	depth: number,
-	seen: WeakSet<object> = new WeakSet(),
+	seen: WeakMap<object, unknown> = new WeakMap(),
 ): unknown {
 	if (!obj || typeof obj !== "object" || depth > 5) return obj;
-	if (seen.has(obj)) return obj;
+	if (seen.has(obj)) return seen.get(obj);
 	if (Array.isArray(obj)) {
-		seen.add(obj);
+		seen.set(obj, obj);
 		let changed = false;
 		const next = obj.map(item => {
 			const t = translateObject(item, role, kind, depth + 1, seen);
 			if (t !== item) changed = true;
 			return t;
 		});
-		return changed ? next : obj;
+		const out = changed ? next : obj;
+		seen.set(obj, out);
+		return out;
 	}
 
 	// Do not clone class instances, UiNodes, Signals, Maps, Sets, RegExps, Errors
 	const proto = Object.getPrototypeOf(obj);
 	if (proto !== Object.prototype && proto !== null) return obj;
-	seen.add(obj);
+	seen.set(obj, obj);
 
 	const rec = obj as Record<string, unknown>;
 	let clone: Record<string, unknown> | null = null;
@@ -448,9 +463,11 @@ function translateObject(
 
 		if (key === "spans" && Array.isArray(orig)) {
 			next = role === "omp.welcome.tip-text" ? translateTipValue(orig) : translateTspText(orig);
-		} else if (key === "pieces" && Array.isArray(orig)) {
+		} else if (key === "pieces" && Array.isArray(orig) && (role === "omp.status" || role?.startsWith("omp.status."))) {
 			next = translatePiecesArray(orig);
 		} else if ((key === "k" || key === "v") && kind === "kv") {
+			next = typeof orig === "string" ? translateGlobal(orig, false) : translateTspText(orig);
+		} else if (key === "action" && role === "omp.copy") {
 			next = typeof orig === "string" ? translateGlobal(orig, false) : translateTspText(orig);
 		} else if (key === "line" && typeof orig === "string" && (role === "omp.widget.line" || role?.startsWith("omp.notice"))) {
 			next = translateGlobal(orig, false);
@@ -464,7 +481,7 @@ function translateObject(
 						? translateGlobal(orig, kind === "tabs" || kind === "badge")
 						: translateTspText(orig);
 		} else if (TEXT_KEYS.has(key)) {
-			next = translateField(key, orig, role, kind);
+			next = translateField(key, orig, role, kind, depth, seen);
 		} else if (key === "options" && orig && typeof orig === "object" && !Array.isArray(orig)) {
 			// Map of itemId -> { label, detail } (e.g. picker `rows` / `options` map)
 			next = translateRecordValues(orig as Record<string, unknown>, role, kind, depth + 1, seen);
@@ -482,7 +499,9 @@ function translateObject(
 		}
 	}
 
-	return clone ?? obj;
+	const result = clone ?? obj;
+	seen.set(obj, result);
+	return result;
 }
 
 function translateRecordValues(
@@ -490,7 +509,7 @@ function translateRecordValues(
 	role: string | undefined,
 	kind: string,
 	depth: number,
-	seen: WeakSet<object> = new WeakSet(),
+	seen: WeakMap<object, unknown> = new WeakMap(),
 ): Record<string, unknown> {
 	let clone: Record<string, unknown> | null = null;
 	for (const k of Object.keys(rec)) {
@@ -531,7 +550,7 @@ function decoratePrefsValues(props: Record<string, unknown>): Record<string, unk
 			if (r.id in origValues) {
 				const ov = origValues[r.id];
 				if (typeof ov === "string") {
-					const tv = translateGlobal(ov, false);
+					const tv = translateGlobal(ov, true);
 					if (tv !== ov) {
 						nextValues[r.id] = tv;
 						added = true;
@@ -543,7 +562,7 @@ function decoratePrefsValues(props: Record<string, unknown>): Record<string, unk
 				nextValues[r.id] = r.control.on ? "开" : "关";
 				added = true;
 			} else if (r.control.k === "choice" && typeof r.control.value === "string") {
-				const tv = translateGlobal(r.control.value, false);
+				const tv = translateGlobal(r.control.value, true);
 				if (tv !== r.control.value) {
 					nextValues[r.id] = tv;
 					added = true;
@@ -563,20 +582,21 @@ function decoratePrefsValues(props: Record<string, unknown>): Record<string, unk
  * Uses `Proxy` (not `Object.create`) so `#private` class fields (like `#nativeScroll`)
  * keep working without `TypeError`. Never mutates the real model or `data.categories` identities.
  */
-/** Translate `LookPiece[]` (`term.pieces`) inside `omp.status.*` / `login-dialog.ts` while preserving glyphs/styles. */
+/** Translate `LookPiece[]` (`term.pieces`) inside `omp.status.*`, skipping bare identifiers (branch/repo/model names). */
 function translatePiecesArray(arr: readonly unknown[]): unknown {
 	let changed = false;
+	const isBareIdent = (s: string) => /^[a-z0-9_]+$/.test(s);
 	const next = arr.map(el => {
 		if (!el || typeof el !== "object") return el;
 		const rec = el as Record<string, unknown>;
 		let clone: Record<string, unknown> | null = null;
-		if (typeof rec.t === "string") {
+		if (typeof rec.t === "string" && !isBareIdent(rec.t)) {
 			const nt = translateGlobal(rec.t, false);
 			if (nt !== rec.t) {
 				clone = { ...rec, t: nt };
 			}
 		}
-		if (typeof rec.else === "string") {
+		if (typeof rec.else === "string" && !isBareIdent(rec.else)) {
 			const ne = translateGlobal(rec.else, false);
 			if (ne !== rec.else) {
 				if (!clone) clone = { ...rec };
@@ -593,6 +613,86 @@ const contextModelCache = new WeakMap<object, object>();
 const nodeProxyCache = new WeakMap<UiNodeLike, { kind: string; role: string | undefined; proxy: UiNodeLike }>();
 const placeholderProxyCache = new WeakMap<UiNodeLike, UiNodeLike>();
 const acSubtreeCache = new WeakMap<UiNodeLike, UiNodeLike>();
+const proxyToReal = new WeakMap<UiNodeLike, UiNodeLike>();
+const skippedSubtreeNodes = new WeakSet<UiNodeLike>();
+
+function unwrapNode(node: UiNodeLike): UiNodeLike {
+	return proxyToReal.get(node) ?? node;
+}
+
+function isDeepSkipRole(role: string | undefined): boolean {
+	if (!role) return false;
+	return (
+		role === "omp.secret-paste.value" ||
+		role.startsWith("omp.secret-paste.value.") ||
+		role === "omp.approval.code" ||
+		role.startsWith("omp.approval.code.") ||
+		role === "omp.approval.shell" ||
+		role === "omp.approval.cmd"
+	);
+}
+
+function createNodeProxy(
+	node: UiNodeLike,
+	overrides: { props?: () => unknown; children?: () => UiNodeLike[] },
+): UiNodeLike {
+	const real = unwrapNode(node);
+	const proxy = new Proxy(real, {
+		get(target, prop, _receiver) {
+			if (prop === "props" && overrides.props) return overrides.props;
+			if (prop === "children" && overrides.children) return overrides.children;
+			const val = Reflect.get(target, prop, target);
+			return typeof val === "function" && !("peek" in val) ? val.bind(target) : val;
+		},
+		set(target, prop, value, _receiver) {
+			return Reflect.set(target, prop, value, target);
+		},
+		has(target, prop) {
+			return Reflect.has(target, prop);
+		},
+	});
+	proxyToReal.set(proxy, real);
+	return proxy;
+}
+
+function wrapContext(cx: PaintContextLike, skipSubtree = false): PaintContextLike {
+	if (!cx || typeof cx !== "object") return cx;
+	return new Proxy(cx, {
+		get(target, prop, _receiver) {
+			const val = Reflect.get(target, prop, target);
+			if (typeof val !== "function") return val;
+			if (prop === "focused" || prop === "hovered") {
+				return (n: UiNodeLike) => val.call(target, unwrapNode(n));
+			}
+			if (prop === "paint") {
+				return (child: UiNodeLike, ...rest: unknown[]) => {
+					const realChild = unwrapNode(child);
+					if (skipSubtree) skippedSubtreeNodes.add(realChild);
+					return val.call(target, realChild, ...rest);
+				};
+			}
+			return val;
+		},
+	});
+}
+
+function unwrapBlockHits(block: BlockLike): BlockLike {
+	const hits = (block as { hits?: unknown } | null | undefined)?.hits;
+	if (!Array.isArray(hits) || hits.length === 0) return block;
+	let changed = false;
+	const nextHits = hits.map(h => {
+		if (h && typeof h === "object" && "node" in h) {
+			const rawNode = (h as { node: UiNodeLike }).node;
+			const real = proxyToReal.get(rawNode);
+			if (real) {
+				changed = true;
+				return { ...(h as Record<string, unknown>), node: real };
+			}
+		}
+		return h;
+	});
+	return changed ? ({ ...block, hits: nextHits } as BlockLike) : block;
+}
 
 function wrapContextModel(real: object): object {
 	const cached = contextModelCache.get(real);
@@ -642,7 +742,7 @@ function wrapContextModel(real: object): object {
 				return origSummary;
 			}
 			const val = Reflect.get(target, prop, target);
-			return typeof val === "function" ? val.bind(target) : val;
+			return typeof val === "function" && !("peek" in val) ? val.bind(target) : val;
 		},
 		set(target, prop, value, _receiver) {
 			return Reflect.set(target, prop, value, target);
@@ -666,115 +766,107 @@ const EDITOR_MODE_MAP: Readonly<Record<string, string>> = {
  * so `paintPopup` reads translated `term.detail` / `detail` / `label`.
  */
 function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiNodeLike {
-	const cached = nodeProxyCache.get(node);
+	const realNode = unwrapNode(node);
+	const cached = nodeProxyCache.get(realNode);
 	if (cached && cached.kind === kind && cached.role === role) return cached.proxy;
-	const proxy = Object.create(node) as UiNodeLike;
-
-	Object.defineProperty(proxy, "props", {
-		configurable: true,
-		value: () => {
-			const orig = node.props();
-			if (!isEnabled() || !orig || typeof orig !== "object") return orig;
-			// `omp.working`: wrap `term.message` function so ONLY built-in status strings
-			// (e.g. `Working…`, compaction, retry) are translated BEFORE shimmer ANSI slicing.
-			// Always return without running `translateObject()` on free-form LLM tool intents.
-			if (role === "omp.working") {
-				const rec = orig as Record<string, unknown>;
-				const term = rec.term as Record<string, unknown> | undefined;
-				if (term && typeof term.message === "function") {
-					const origMsgFn = term.message as (now: number, keyLabel: (k: string) => string) => string;
-					return {
-						...rec,
-						term: {
-							...term,
-							message: (now: number, keyLabel: (k: string) => string) => translateWorkingMessage(origMsgFn(now, keyLabel)),
-						},
-					};
-				}
-				return orig;
+	const propsOverride = () => {
+		const orig = realNode.props();
+		if (!isEnabled() || !orig || typeof orig !== "object") return orig;
+		// `omp.working`: wrap `term.message` function so ONLY built-in status strings
+		// (e.g. `Working…`, compaction, retry) are translated BEFORE shimmer ANSI slicing.
+		// Always return without running `translateObject()` on free-form LLM tool intents.
+		if (role === "omp.working") {
+			const rec = orig as Record<string, unknown>;
+			const term = rec.term as Record<string, unknown> | undefined;
+			if (term && typeof term.message === "function") {
+				const origMsgFn = term.message as (now: number, keyLabel: (k: string) => string) => string;
+				return {
+					...rec,
+					term: {
+						...term,
+						message: (now: number, keyLabel: (k: string) => string) => translateWorkingMessage(origMsgFn(now, keyLabel)),
+					},
+				};
 			}
-			// Native `<shimmer>` / `omp.working.label`: strict allowlist only, never global dict.
-			if (kind === "shimmer" || role === "omp.working.label") {
-				const rec = orig as Record<string, unknown>;
-				if (role === "omp.welcome.new" && rec.text === "New") {
-					return { ...rec, text: "新!" };
-				}
-				if (typeof rec.text === "string") {
-					const nt = translateWorkingMessage(rec.text);
-					if (nt !== rec.text) return { ...rec, text: nt };
-				}
-				if (Array.isArray(rec.spans) && rec.spans.length === 1) {
-					const first = rec.spans[0];
-					if (first && typeof first === "object" && typeof (first as { t?: unknown }).t === "string") {
-						const t = (first as { t: string }).t;
-						const next = translateWorkingMessage(t);
-						if (next !== t) {
-							return { ...rec, spans: [{ ...(first as Record<string, unknown>), t: next }] };
-						}
-					}
-				}
-				return orig;
+			return orig;
+		}
+		// Native `<shimmer>` / `omp.working.label`: strict allowlist only, never global dict.
+		if (kind === "shimmer" || role === "omp.working.label") {
+			const rec = orig as Record<string, unknown>;
+			if (role === "omp.welcome.new" && rec.text === "New") {
+				return { ...rec, text: "新!" };
 			}
-			// `omp.context`: proxy `term.model` so notes/legend/summary/category title translate BEFORE wrapping!
-			if (role === "omp.context") {
-				const rec = orig as Record<string, unknown>;
-				const term = rec.term as Record<string, unknown> | undefined;
-				if (term && term.model && typeof term.model === "object") {
-					return {
-						...rec,
-						term: { ...term, model: wrapContextModel(term.model as object) },
-					};
-				}
+			if (typeof rec.text === "string") {
+				const nt = translateWorkingMessage(rec.text);
+				if (nt !== rec.text) return { ...rec, text: nt };
 			}
-			// `omp.errorBanner`: translate `term.message` BEFORE `paintErrorBanner` wraps lines!
-			if (role === "omp.errorBanner") {
-				const rec = orig as Record<string, unknown>;
-				const term = rec.term as Record<string, unknown> | undefined;
-				if (term && typeof term.message === "string") {
-					const nextMsg = translateErrorText(term.message);
-					if (nextMsg !== term.message) {
-						return { ...rec, term: { ...term, message: nextMsg } };
+			if (Array.isArray(rec.spans) && rec.spans.length === 1) {
+				const first = rec.spans[0];
+				if (first && typeof first === "object" && typeof (first as { t?: unknown }).t === "string") {
+					const t = (first as { t: string }).t;
+					const next = translateWorkingMessage(t);
+					if (next !== t) {
+						return { ...rec, spans: [{ ...(first as Record<string, unknown>), t: next }] };
 					}
 				}
 			}
-			// For `tool` nodes & tool sub-roles, do NOT touch `term` code/output/args/diff payloads — only chrome post-pass runs!
-			if (isToolPostProcess(kind, role)) {
-				return orig;
+			return orig;
+		}
+		// `omp.context`: proxy `term.model` so notes/legend/summary/category title translate BEFORE wrapping!
+		if (role === "omp.context") {
+			const rec = orig as Record<string, unknown>;
+			const term = rec.term as Record<string, unknown> | undefined;
+			if (term && term.model && typeof term.model === "object") {
+				return {
+					...rec,
+					term: { ...term, model: wrapContextModel(term.model as object) },
+				};
 			}
-			const translated = translateObject(orig, role, kind, 0);
-			if (kind === "prefs" && translated && typeof translated === "object") {
-				return decoratePrefsValues(translated as Record<string, unknown>);
+		}
+		// `omp.errorBanner`: translate `term.message` BEFORE `paintErrorBanner` wraps lines!
+		if (role === "omp.errorBanner") {
+			const rec = orig as Record<string, unknown>;
+			const term = rec.term as Record<string, unknown> | undefined;
+			if (term && typeof term.message === "string") {
+				const nextMsg = translateErrorText(term.message);
+				if (nextMsg !== term.message) {
+					return { ...rec, term: { ...term, message: nextMsg } };
+				}
 			}
-			return translated;
-		},
-	});
-
-	if (role === "omp.autocomplete") {
-		Object.defineProperty(proxy, "children", {
-			configurable: true,
-			value: () => {
-				const kids = node.children();
-				if (!isEnabled()) return kids;
-				return kids.map(kid => wrapAutocompleteSubtree(kid));
-			},
-		});
-	}
-
-	nodeProxyCache.set(node, { kind, role, proxy });
+		}
+		// For `tool` nodes & tool sub-roles, do NOT touch `term` code/output/args/diff payloads — only chrome post-pass runs!
+		if (isToolPostProcess(kind, role)) {
+			return orig;
+		}
+		const translated = translateObject(orig, role, kind, 0);
+		if (kind === "prefs" && translated && typeof translated === "object") {
+			return decoratePrefsValues(translated as Record<string, unknown>);
+		}
+		return translated;
+	};
+	const childrenOverride =
+		role === "omp.autocomplete"
+			? () => {
+					const kids = realNode.children();
+					if (!isEnabled()) return kids;
+					return kids.map(kid => wrapAutocompleteSubtree(kid));
+				}
+			: undefined;
+	const proxy = createNodeProxy(realNode, { props: propsOverride, children: childrenOverride });
+	nodeProxyCache.set(realNode, { kind, role, proxy });
 	return proxy;
 }
 
 function wrapAutocompleteSubtree(node: UiNodeLike): UiNodeLike {
-	if (SKIP_KINDS.has(node.kind)) return node;
-	if (node.kind === "item") return wrapNode(node, "item", "omp.autocomplete.item");
-	const cached = acSubtreeCache.get(node);
+	const realNode = unwrapNode(node);
+	if (SKIP_KINDS.has(realNode.kind)) return realNode;
+	if (realNode.kind === "item") return wrapNode(realNode, "item", "omp.autocomplete.item");
+	const cached = acSubtreeCache.get(realNode);
 	if (cached) return cached;
-	const proxy = Object.create(node) as UiNodeLike;
-	Object.defineProperty(proxy, "children", {
-		configurable: true,
-		value: () => node.children().map(kid => wrapAutocompleteSubtree(kid)),
+	const proxy = createNodeProxy(realNode, {
+		children: () => realNode.children().map(kid => wrapAutocompleteSubtree(kid)),
 	});
-	acSubtreeCache.set(node, proxy);
+	acSubtreeCache.set(realNode, proxy);
 	return proxy;
 }
 
@@ -782,9 +874,18 @@ function wrapAutocompleteSubtree(node: UiNodeLike): UiNodeLike {
 // Painter registry wrapping (idempotent, catches lazily registered role painters)
 // ---------------------------------------------------------------------------
 const wrappedFns = new WeakSet<PainterFn>();
+const wrappedRoleKeys = new Set<string>();
 let lastRoleTotal = -1;
 let wrappedKindCount = 0;
-let wrappedRoleCount = 0;
+
+function readRoleRegistrations(): ReadonlyMap<string, number> | null {
+	if (!hostPaint || typeof hostPaint.rolePainterRegistrations !== "function") return null;
+	try {
+		return hostPaint.rolePainterRegistrations();
+	} catch {
+		return null;
+	}
+}
 
 function sumRoleCounts(regs: ReadonlyMap<string, number>): number {
 	let total = 0;
@@ -793,13 +894,12 @@ function sumRoleCounts(regs: ReadonlyMap<string, number>): number {
 }
 
 function wrapPlaceholderOnly(node: UiNodeLike): UiNodeLike {
-	const cached = placeholderProxyCache.get(node);
+	const realNode = unwrapNode(node);
+	const cached = placeholderProxyCache.get(realNode);
 	if (cached) return cached;
-	const proxy = Object.create(node) as UiNodeLike;
-	Object.defineProperty(proxy, "props", {
-		configurable: true,
-		value: () => {
-			const orig = node.props();
+	const proxy = createNodeProxy(realNode, {
+		props: () => {
+			const orig = realNode.props();
 			if (!isEnabled() || !orig || typeof orig !== "object") return orig;
 			const rec = orig as Record<string, unknown>;
 			let clone: Record<string, unknown> | null = null;
@@ -817,7 +917,7 @@ function wrapPlaceholderOnly(node: UiNodeLike): UiNodeLike {
 					clone.ghost = `${gm[1]}${gm[2]}${gm[3]}还有 ${gm[4]} 项${gm[5]}`;
 				}
 			}
-			if (typeof rec.mode === "string" && rec.mode in EDITOR_MODE_MAP) {
+			if (typeof rec.mode === "string" && Object.hasOwn(EDITOR_MODE_MAP, rec.mode)) {
 				if (!clone) clone = { ...rec };
 				clone.mode = EDITOR_MODE_MAP[rec.mode]!;
 			}
@@ -855,7 +955,7 @@ function wrapPlaceholderOnly(node: UiNodeLike): UiNodeLike {
 			return clone ?? orig;
 		},
 	});
-	placeholderProxyCache.set(node, proxy);
+	placeholderProxyCache.set(realNode, proxy);
 	return proxy;
 }
 
@@ -863,21 +963,23 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 	if (wrappedFns.has(orig)) return orig;
 
 	const wrapped: PainterFn = (node: UiNodeLike, cx: PaintContextLike): BlockLike => {
-		// Opportunistically catch any lazily registered role painters
+		if (!isEnabled() || !hostPaint) return orig(node, cx);
+
+		// Opportunistically catch any lazily registered role painters (only while enabled)
 		maybeWrapLazyRoles();
 
-		if (!isEnabled() || !hostPaint) return orig(node, cx);
+		const realNode = unwrapNode(node);
 
 		// For editor/input fields, ONLY translate right-aligned/empty `placeholder` — NEVER user text/value!
 		if (PLACEHOLDER_ONLY_KINDS.has(kind)) {
-			return orig(wrapPlaceholderOnly(node), cx);
+			return unwrapBlockHits(orig(wrapPlaceholderOnly(realNode), wrapContext(cx)));
 		}
 
-		const role = fixedRole ?? hostPaint.roleOf(node);
+		const role = hostPaint.roleOf(realNode) ?? fixedRole;
 		// For `omp.assistant` / `omp.assistant.rewound`, NEVER mutate reply props/prose;
 		// only post-process the exact metadata rows above/below replies (`tok this turn`, `Thinking`, `request`, `recovered`, `Error:`, markers).
 		if (role === "omp.assistant" || role?.startsWith("omp.assistant.")) {
-			const block = orig(node, cx);
+			const block = orig(realNode, cx);
 			if (block && Array.isArray(block.rows) && block.rows.length > 0) {
 				let changed = false;
 				const nextRows = block.rows.map(r => {
@@ -892,7 +994,7 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 		}
 		// For `omp.recap`: NEVER run global chrome rules on AI recap prose — ONLY rewrite the leading `※ recap:` marker!
 		if (role === "omp.recap" || role?.startsWith("omp.recap.")) {
-			const block = orig(node, cx);
+			const block = orig(realNode, cx);
 			if (block && Array.isArray(block.rows) && block.rows.length > 0) {
 				let changed = false;
 				const nextRows = block.rows.map(r => {
@@ -905,13 +1007,14 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 			}
 			return block;
 		}
-		if (SKIP_KINDS.has(kind) || isSkippedRole(role)) {
-			return orig(node, cx);
+		const deepSkip = skippedSubtreeNodes.has(realNode) || isDeepSkipRole(role);
+		if (deepSkip || SKIP_KINDS.has(kind) || isSkippedRole(role)) {
+			return deepSkip ? orig(realNode, wrapContext(cx, true)) : orig(realNode, cx);
 		}
 
-		// Wrap node props so original painter measures and wraps translated Chinese text
-		const proxied = wrapNode(node, kind, role);
-		const block = orig(proxied, cx);
+		// Wrap node props via Proxy preserving `UiNode` identity, `kState`, `#private` fields, `cx.focused/hovered`, and `hits[].node`
+		const proxied = wrapNode(realNode, kind, role);
+		const block = unwrapBlockHits(orig(proxied, wrapContext(cx)));
 
 		// Surgical tool-chrome post-pass for tool cards (NEVER touches code, diff, JSON, or stdout bodies!)
 		if (block && Array.isArray(block.rows) && block.rows.length > 0 && isToolPostProcess(kind, role)) {
@@ -964,8 +1067,8 @@ function makeWrapper(orig: PainterFn, kind: string, fixedRole?: string): Painter
 }
 
 function maybeWrapLazyRoles(): void {
-	if (!hostPaint) return;
-	const regs = hostPaint.rolePainterRegistrations();
+	const regs = readRoleRegistrations();
+	if (!regs) return;
 	if (sumRoleCounts(regs) === lastRoleTotal) return;
 	installRoleWrappers();
 }
@@ -990,8 +1093,10 @@ function installKindWrappers(): number {
 
 function installRoleWrappers(): number {
 	if (!hostPaint) return 0;
-	const regs = hostPaint.rolePainterRegistrations();
+	const regs = readRoleRegistrations();
+	if (!regs) return 0;
 	let count = 0;
+	let hadFailure = false;
 	for (const [key] of regs) {
 		const pipe = key.indexOf("|");
 		if (pipe < 0) continue;
@@ -1005,14 +1110,17 @@ function installRoleWrappers(): number {
 			const fake: UiNodeLike = { kind, props: () => ({ role: probeRole }), children: () => [] };
 			const orig = hostPaint.painterFor(fake);
 			if (typeof orig !== "function" || wrappedFns.has(orig)) continue;
-			hostPaint.defineRolePainter(kind, role, makeWrapper(orig, kind, role), isPrefix ? { prefix: true } : undefined);
+			hostPaint.defineRolePainter(kind, role, makeWrapper(orig, kind, isPrefix ? undefined : role), isPrefix ? { prefix: true } : undefined);
+			wrappedRoleKeys.add(key);
 			count++;
 		} catch {
-			// Skip safely
+			hadFailure = true;
 		}
 	}
-	lastRoleTotal = sumRoleCounts(hostPaint.rolePainterRegistrations());
-	wrappedRoleCount += count;
+	const afterRegs = readRoleRegistrations();
+	if (afterRegs && !hadFailure) {
+		lastRoleTotal = sumRoleCounts(afterRegs);
+	}
 	return count;
 }
 
@@ -1020,13 +1128,14 @@ function installRoleWrappers(): number {
 export function installPainterHooks(): { kinds: number; roles: number; totalKinds: number; totalRoles: number } {
 	const kinds = installKindWrappers();
 	const roles = installRoleWrappers();
-	return { kinds, roles, totalKinds: wrappedKindCount, totalRoles: wrappedRoleCount };
+	return { kinds, roles, totalKinds: wrappedKindCount, totalRoles: wrappedRoleKeys.size };
 }
 
 export function getHookStats() {
+	const regs = readRoleRegistrations();
 	return {
 		wrappedKinds: wrappedKindCount,
-		wrappedRoles: wrappedRoleCount,
-		registeredRoles: hostPaint ? hostPaint.rolePainterRegistrations().size : 0,
+		wrappedRoles: wrappedRoleKeys.size,
+		registeredRoles: regs ? regs.size : 0,
 	};
 }

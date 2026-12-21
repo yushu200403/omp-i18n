@@ -1,7 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-const repo = "C:/Users/yushu/.gemini/antigravity/brain/d7089dc0-a6a2-43d8-8ccd-c709680fbe98/scratch/oh-my-pi";
+const repo = process.env.OMP_SRC_DIR || process.argv[2] || "";
+if (!repo) {
+	console.error("Usage: OMP_SRC_DIR=/path/to/oh-my-pi bun scripts/audit-slash.ts");
+	process.exit(1);
+}
 const slashDir = path.join(repo, "packages/coding-agent/src/slash-commands");
 const dictDir = path.resolve(import.meta.dir, "..", "dicts/zh-CN");
 

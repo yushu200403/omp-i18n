@@ -1,5 +1,5 @@
 {
-  "Agent": "代理",
+  "Agent": "智能体",
   "appearance": "外观",
   "Appearance": "外观",
   "Approvals": "授权审批",
@@ -62,7 +62,7 @@
   "Startup & Updates": "启动与更新",
   "Status Line": "状态栏",
   "Stream": "流式传输",
-  "Subagents": "子代理",
+  "Subagents": "子智能体",
   "tasks": "任务",
   "Tasks": "任务",
   "Theme": "主题",

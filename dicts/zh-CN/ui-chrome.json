@@ -377,7 +377,7 @@
   "Under pressure": "压力较高",
   "Unknown": "未知",
   "Usage reporting is not configured for this session.": "当前会话未配置用量上报。",
-  "Usage:": "用法：",
+  "Usage:": "用量：",
   "Usage: /memory <view|stats|diagnose|clear|reset|enqueue|rebuild|queue|sync|mm ...>": "用法：/memory <view|stats|diagnose|clear|reset|enqueue|rebuild|queue|sync|mm ...>",
   "Usage: /memory mm <list|show|refresh|history|seed|reload|delete>": "用法：/memory mm <list|show|refresh|history|seed|reload|delete>",
   "Usage: /memory mm delete <id>": "用法：/memory mm delete <id>",

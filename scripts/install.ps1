@@ -46,7 +46,7 @@ function Write-Banner([string]$Msg) {
     Write-Host "================ $Msg ================" -ForegroundColor Green
 }
 
-Write-Info "Oh My Pi public installer starting (omp + companion plugins only; no model config)..."
+Write-Info "Oh My Pi public installer starting (omp + companion plugins; writes keyless DeepSeek example models.yml only if missing)..."
 
 # --------------------------- 0. constants ------------------------------------
 $Repo        = 'can1357/oh-my-pi'

@@ -92,7 +92,8 @@ export default function ompI18nZhCn(pi: PluginAPI): void {
 	pi.registerCommand("zh", {
 		description: "切换或查看中文汉化插件状态 (/zh on|off|status|reload|record|dump)",
 		handler: async (args, ctx) => {
-			const sub = args.trim().split(/\s+/)[0]?.toLowerCase() ?? "status";
+			const argsText = typeof args === "string" ? args : "";
+			const sub = argsText.trim().split(/\s+/)[0]?.toLowerCase() ?? "status";
 			const notify = (msg: string, level: "info" | "warning" = "info") => {
 				if (ctx?.ui?.notify) ctx.ui.notify(msg, level);
 			};
@@ -117,7 +118,7 @@ export default function ompI18nZhCn(pi: PluginAPI): void {
 				return;
 			}
 			if (sub === "record") {
-				const next = args.trim().split(/\s+/)[1]?.toLowerCase() !== "off";
+				const next = argsText.trim().split(/\s+/)[1]?.toLowerCase() !== "off";
 				setRecordUntranslated(next);
 				writeConfig({ ...readConfig(), recordUntranslated: next });
 				notify(next ? "已开启未翻译文案采集（使用 /zh dump 导出）" : "已关闭未翻译文案采集");
@@ -125,11 +126,15 @@ export default function ompI18nZhCn(pi: PluginAPI): void {
 			}
 			if (sub === "dump") {
 				const dumpPath = path.join(os.homedir(), ".omp", "i18n", "untranslated.json");
-				fs.mkdirSync(path.dirname(dumpPath), { recursive: true });
-				const items = Object.fromEntries(getTopUntranslated(300));
-				fs.writeFileSync(dumpPath, JSON.stringify(items, null, 2) + "\n", "utf8");
-				clearUntranslated();
-				notify(`已导出 ${Object.keys(items).length} 条未翻译文案到 ${dumpPath}`);
+				try {
+					fs.mkdirSync(path.dirname(dumpPath), { recursive: true });
+					const items = Object.fromEntries(getTopUntranslated(300));
+					fs.writeFileSync(dumpPath, JSON.stringify(items, null, 2) + "\n", "utf8");
+					clearUntranslated();
+					notify(`已导出 ${Object.keys(items).length} 条未翻译文案到 ${dumpPath}`);
+				} catch (err) {
+					notify(`导出未翻译文案失败：${err instanceof Error ? err.message : String(err)}`, "warning");
+				}
 				return;
 			}
 

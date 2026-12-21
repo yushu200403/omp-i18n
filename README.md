@@ -4,9 +4,9 @@
 
 **面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-[![Version](https://img.shields.io/badge/version-v0.5.0-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.1-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
 [![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
-[![Dict](https://img.shields.io/badge/词条-4%2C116%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
+[![Dict](https://img.shields.io/badge/词条-4%2C627%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
 [![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-64748b?style=for-the-badge)](#-快速开始)
 
@@ -241,8 +241,8 @@ omp-i18n/
 │  └─ zh-CN/                   # 18 个模块化简体中文词典（4,627 条唯一词条，0 重复 / 0 冲突）
 ├─ extracted/                  # 从上游源码提取的原始英文词条
 └─ scripts/
-   ├─ install.ps1              # Windows 一键安装脚本（不含密钥与模型配置）
-   ├─ install.sh               # Linux / macOS 一键安装脚本（不含密钥与模型配置）
+   ├─ install.ps1              # Windows 一键安装脚本（无密钥；缺失时写入 DeepSeek 示例 models.yml）
+   ├─ install.sh               # Linux / macOS 一键安装脚本（无密钥；缺失时写入 DeepSeek 示例 models.yml）
    └─ extract-strings.ts       # 零依赖上游词条提取脚本
 ```
 

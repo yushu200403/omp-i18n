@@ -30,7 +30,7 @@ export function setWidthApi(api: WidthApi): void {
 
 export interface TemplateRule {
 	readonly re: RegExp;
-	readonly replace: string | ((...args: string[]) => string);
+	readonly replace: string | ((...args: any[]) => string);
 }
 
 const ANSI_RE = /(\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])/g;
@@ -74,7 +74,10 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	// Toggle / mode hints — only rewrite when the target actually translates (prevents Chinglish like "打开in an editor")
 	{ re: /^(Toggle|Enable|Disable|Open|Show|Hide)\s+(.+)$/, replace: (m, verb: string, rest: string) => {
 		const vMap: Record<string, string> = { Toggle: "切换", Enable: "启用", Disable: "禁用", Open: "打开", Show: "显示", Hide: "隐藏" };
-		const zhRest = exactMap.get(rest) ?? NOUN_MAP[rest] ?? NOUN_MAP[rest.toLowerCase()];
+		const zhRest =
+			exactMap.get(rest) ??
+			(Object.hasOwn(NOUN_MAP, rest) ? NOUN_MAP[rest] : undefined) ??
+			(Object.hasOwn(NOUN_MAP, rest.toLowerCase()) ? NOUN_MAP[rest.toLowerCase()] : undefined);
 		if (!zhRest || zhRest === rest) return m;
 		return `${vMap[verb] ?? verb}${zhRest}`;
 	} },
@@ -197,11 +200,11 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Usage:\s*(\/\S+)(.*)$/, replace: "用法：$1$2" },
 	{ re: /^mm (list|show|history|refresh|seed|reload|delete) failed:\s*(.+)$/, replace: "mm $1 失败：$2" },
 	// Broad command error / failure / validation templates from full 64-file scan
-	{ re: /^Unknown \/([a-z0-9:_-]+) (subcommand|verb)(?::\s*|\s+)"?([^"\n]+?)"?(?:\.\s*(.+))?$/s, replace: (_m, cmd, kind, val, tail) => {
+	{ re: /^Unknown \/([a-z0-9:_-]+) (subcommand|verb)(?::\s*|\s+)"?([^"\n]+?)"?(?:\.\s*(.+))?$/s, replace: (_m, cmd: string, kind: string, val: string, tail?: string) => {
 		const tailZh = tail ? (exactMap.get(tail) ?? (tail.startsWith("Use ") ? translateGlobal(tail) : tail)) : "";
 		return `未知的 /${cmd} ${kind === "verb" ? "操作" : "子命令"}：${val}${tailZh ? `。${tailZh}` : ""}`;
 	} },
-	{ re: /^Unknown model:\s*(.+?)(?:\.\s*(.+))?$/, replace: (_m, sel, tail) => `未知模型：${sel}${tail ? `。${tail}` : ""}` },
+	{ re: /^Unknown model:\s*(.+?)(?:\.\s*(.+))?$/, replace: (_m, sel: string, tail?: string) => `未知模型：${sel}${tail ? `。${tail}` : ""}` },
 	{ re: /^Unknown debug tool\s+"([^"]+)";\s*\/debug lists them$/, replace: '未知调试工具 "$1"；输入 /debug 查看列表' },
 	{ re: /^Unknown OAuth provider:\s*(.+)$/, replace: "未知 OAuth 提供商：$1" },
 	{ re: /^Unknown (disposition|export format|export option|security cloud option|security operation|security plan option|security scan):\s*(.+)$/, replace: (_m, k, v) => {
@@ -334,9 +337,9 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Failed to persist\s+(.+?)\s+session$/, replace: "保存 $1 会话失败" },
 	{ re: /^Selected\s+(.+?)\s+session is no longer available$/, replace: "所选的 $1 会话已不可用" },
 	{ re: /^Session directory\s+(.+?)\s+is missing or cannot be entered;\s*continuing in\s+(.+)$/, replace: "会话目录 $1 不存在或无法进入；将在 $2 中继续" },
-	{ re: /^Agent\s+(\S+)\s+is homed on another thread and can only be viewed from the main thread\.?$/, replace: "子代理 $1 归属于其他线程，仅可在主线程中查看。" },
-	{ re: /^Agent\s+(\S+)\s+runs outside this session:\s*open its transcript in the Agent Hub\.?$/, replace: "子代理 $1 运行于当前会话之外：请在子代理中心打开其记录。" },
-	{ re: /^A :(\S+) suffix sets the main session's service tier;\s*unfocus the subagent first\.?$/, replace: ":$1 后缀用于设置主会话的服务层级；请先取消聚焦子代理。" },
+	{ re: /^Agent\s+(\S+)\s+is homed on another thread and can only be viewed from the main thread\.?$/, replace: "子智能体 $1 归属于其他线程，仅可在主线程中查看。" },
+	{ re: /^Agent\s+(\S+)\s+runs outside this session:\s*open its transcript in the Agent Hub\.?$/, replace: "子智能体 $1 运行于当前会话之外：请在子智能体中心打开其记录。" },
+	{ re: /^A :(\S+) suffix sets the main session's service tier;\s*unfocus the subagent first\.?$/, replace: ":$1 后缀用于设置主会话的服务层级；请先取消聚焦子智能体。" },
 	{ re: /^(\/\S+|\S+)\s+is host-only during a collab session\.?$/, replace: "协作会话期间 $1 仅限房主使用。" },
 	{ re: /^Security scan\s+(\S+)\s+has no SARIF result$/, replace: "安全扫描 $1 没有 SARIF 结果" },
 	{ re: /^Security scan\s+(\S+)\s+has no report$/, replace: "安全扫描 $1 没有报告" },
@@ -348,7 +351,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^\/mcp\s+(\S+)\s+requires OAuth or browser flows only available in the TUI client\.?$/, replace: "/mcp $1 需要 OAuth 或浏览器流程，仅限 TUI 客户端使用。" },
 	{ re: /^\/todo\s+(\S+)\s+controls the interactive HUD and is unavailable in this mode\.?$/, replace: "/todo $1 用于控制交互式 HUD，当前模式下不可用。" },
 	{ re: /^OAuth login already in progress for\s+(.+?)\.\s*Complete or cancel it before starting MCP OAuth\.?$/, replace: "$1 的 OAuth 登录正在进行中，请先完成或取消后再启动 MCP OAuth。" },
-	{ re: /^Authentication required for\s+"([^"]+)",\s*but OAuth endpoints could not be discovered\.?(?:\s+Use \/mcp add (\S+) \(wizard\) or configure auth manually\.?)?$/, replace: (_m, n: string, wizard: string) => `"${n}" 需要认证，但无法自动发现 OAuth 端点。${wizard ? `请使用 /mcp add ${wizard}（向导）或手动配置认证。` : ""}` },
+	{ re: /^Authentication required for\s+"([^"]+)",\s*but OAuth endpoints could not be discovered\.?(?:\s+Use \/mcp add (\S+) \(wizard\) or configure auth manually\.?)?$/, replace: (_m, n: string, wizard?: string) => `"${n}" 需要认证，但无法自动发现 OAuth 端点。${wizard ? `请使用 /mcp add ${wizard}（向导）或手动配置认证。` : ""}` },
 	{ re: /^Use \/mcp help for available subcommands\.?$/, replace: "使用 /mcp help 查看可用子命令。" },
 	{ re: /^Use \/ssh help for available subcommands\.?$/, replace: "使用 /ssh help 查看可用子命令。" },
 	{ re: /^Moved to\s+(.+?)\.?$/, replace: "已切换至 $1。" },
@@ -411,8 +414,10 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Left out\s+(\d+)\s+blank placeholder images?$/, replace: "已忽略 $1 张空白占位图片" },
 	{ re: /^Kept\s+(\d+)\s+of\s+(\d+)\s+from\s+(.+?)\.(.*)$/, replace: "已从 $3 保留 $1 / $2$4" },
 	{ re: /^Agent\s+(\S+)\s+is\s+(\S+);\s*returned to\s+(.+)$/, replace: "智能体 $1 状态：$2；已返回 $3" },
+	{ re: /^Copy failed:\s*(.+)$/, replace: "复制失败：$1" },
+	{ re: /^Load older failed:\s*(.+)$/, replace: "加载更早日志失败：$1" },
 	// Fallback for short `<Label> failed: <error>` notices (kept AFTER all specific `failed:` rules)
-	{ re: /^([A-Za-z0-9][A-Za-z0-9 _/:.-]{0,38})\s+failed:\s*(.+)$/, replace: (_m, lbl, err) => `${lbl} 失败：${err}` },
+	{ re: /^([A-Za-z0-9][A-Za-z0-9 _/:.-]{0,38})\s+failed:\s*(.+)$/, replace: (_m, lbl: string, err: string) => `${lbl} 失败：${err}` },
 
 	// Dynamic slash-command autocomplete descriptions (`getTuiAutocompleteDescription`)
 	// Format: "<命令功能说明>。当前状态：<动态值>" — explains what the command DOES, not just its current option.
@@ -440,7 +445,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Clear:\s*unavailable while streaming$/, replace: "清空上下文并保留会话。当前输出流进行中不可用" },
 	{ re: /^Fresh:\s*ready$/, replace: "请求全新上下文窗口。当前状态：就绪" },
 	{ re: /^Fresh:\s*unavailable while streaming$/, replace: "请求全新上下文窗口。当前输出流进行中不可用" },
-	{ re: /^Reload:\s*changes held to fold;\s*\/reload applies them now$/, replace: "重载配置与扩展。当前有待折叠变更，立即生效" },
+	{ re: /^Reload:\s*changes held to fold;\s*\/reload applies them now$/, replace: "重载配置与扩展。当前有待折叠变更，运行 /reload 立即生效" },
 	{ re: /^Reload:\s*nothing held to fold;\s*picks up disk edits$/, replace: "重载配置与扩展。当前无待折叠变更，将读取磁盘修改" },
 	{ re: /^Extended context:\s*(on|off)$/, replace: (_m, s) => `切换扩展上下文窗口。当前状态：${s === "on" ? "开" : "关"}` },
 	{ re: /^Skill listing:\s*(on|off)$/, replace: (_m, s) => `切换提示词中的技能列表。当前状态：${s === "on" ? "开" : "关"}` },
@@ -475,7 +480,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Thinking:\s*model default$/, replace: "设置推理强度。当前思考强度：模型默认" },
 	{ re: /^Thinking:\s*(.+)$/, replace: (_m, lvl) => `设置推理强度。当前思考强度：${translateThinkingLabel(lvl)}` },
 	// Live working / retry / compaction / error-banner messages
-	{ re: /^Retrying\s*\((\d+)\/(\d+)\)\s+in\s+([^\s·…]+)(…)?(?:\s*\(([^)]+?)\s+to cancel\))?\.?$/, replace: (_m, a: string, b: string, d: string, ell: string, cancelKey: string) => `正在重试（${a}/${b}），${d}后重试${ell ?? ""}${cancelKey ? `（按 ${cancelKey} 取消）` : ""}` },
+	{ re: /^Retrying\s*\((\d+)\/(\d+)\)\s+in\s+([^\s·)…]+)(…)?(?:\s*\(([^)]+?)\s+to cancel\))?\.?$/, replace: (_m, a: string, b: string, d: string, ell?: string, cancelKey?: string) => `正在重试（${a}/${b}），${d}后重试${ell ?? ""}${cancelKey ? `（按 ${cancelKey} 取消）` : ""}` },
 	{ re: /^Compacting context in the background\s*\((.+?)\s+to cancel\)$/, replace: "正在后台压缩上下文（按 $1 取消）" },
 	{ re: /^Thinking for\s+(.+)$/, replace: "思考耗时 $1" },
 	{ re: /^Thought for\s+(.+)$/, replace: "思考了 $1" },
@@ -528,7 +533,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Connecting to\s+(.+?)…$/, replace: "正在连接 $1…" },
 	// Marketplace / plugin / setup / modes / controllers / slash-commands templates (v0.5.0 sweep)
 	{ re: /^No mental models opted into auto-refresh;\s*(\d+)\s+curated model\(s\) left untouched\.\s*Pass an explicit id to refresh one of them\.?$/, replace: "没有启用自动刷新的心智模型；已保留 $1 个精选模型未改动。如需刷新请显式传入 id。" },
-	{ re: /^Refresh queued for\s+(\d+)\/(\d+)\s+auto-refresh model\(s\)(?:;\s*skipped\s+(\d+)\s+curated model\(s\))?\.?$/, replace: (_m, q: string, t: string, s: string) => `已将 ${q}/${t} 个自动刷新模型加入刷新队列${s ? `；跳过 ${s} 个精选模型` : ""}。` },
+	{ re: /^Refresh queued for\s+(\d+)\/(\d+)\s+auto-refresh model\(s\)(?:;\s*skipped\s+(\d+)\s+curated model\(s\))?\.?$/, replace: (_m, q: string, t: string, s?: string) => `已将 ${q}/${t} 个自动刷新模型加入刷新队列${s ? `；跳过 ${s} 个精选模型` : ""}。` },
 	{ re: /^No built-in seeds apply to scoping=(\S+)\.?$/, replace: "没有适用于 scoping=$1 的内置种子。" },
 	{ re: /^Opened a fork in\s+([^,]+),\s*but\s+(.+?)\s+This session continues here\.?$/, replace: "已在 $1 中打开分支，但 $2 当前会话将在此继续。" },
 	{ re: /^Opened a fork in\s+([^(]+)\s*\(([^)]+)\);\s*this session continues here\.?$/, replace: "已在 $1（$2）中打开分支；当前会话将在此继续。" },
@@ -550,12 +555,12 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Protected as ephemeral\s+(\S+)\s*\(this session only\)$/, replace: "已作为临时密钥 $1 保护（仅限当前会话）" },
 	{ re: /^WATCHDOG\.yml:\s*(.+)$/, replace: "WATCHDOG.yml：$1" },
 	{ re: /^Task subagent model\s*\(session-only\):\s*(\S+)\.\s*Use \/agents to persist\.?$/, replace: "子智能体模型（仅当前会话）：$1。使用 /agents 持久化。" },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(\S+)\s*\(this session\)$/, replace: (_m, sc: string, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${MODEL_HUB_TAG_MAP[r] ?? r}模型：${model}（当前会话）` },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(.+)$/, replace: (_m, sc: string, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${MODEL_HUB_TAG_MAP[r] ?? r}模型：${model}` },
-	{ re: /^(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*\(this session\)$/, replace: (_m, r: string) => `已清除 ${MODEL_HUB_TAG_MAP[r] ?? r} 角色（当前会话）` },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*—\s*auto-selection applies$/, replace: (_m, sc: string, r: string) => `已清除 ${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${MODEL_HUB_TAG_MAP[r] ?? r} 角色 — 将自动选择` },
-	{ re: /^([a-z0-9_-]+)\s+fallbacks:\s*(.+)$/, replace: (_m, r: string, ch: string) => `${MODEL_HUB_TAG_MAP[r] ?? r}回退链：${ch}` },
-	{ re: /^([a-z0-9_-]+)\s+fallbacks cleared$/, replace: (_m, r: string) => `已清除 ${MODEL_HUB_TAG_MAP[r] ?? r} 回退链` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(\S+)\s*\(this session\)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r}模型：${model}（当前会话）` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(.+)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r}模型：${model}` },
+	{ re: /^(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*\(this session\)$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r} 角色（当前会话）` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*—\s*auto-selection applies$/, replace: (_m, sc: string | undefined, r: string) => `已清除 ${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r} 角色 — 将自动选择` },
+	{ re: /^([a-z0-9_-]+)\s+fallbacks:\s*(.+)$/, replace: (_m, r: string, ch: string) => `${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r}回退链：${ch}` },
+	{ re: /^([a-z0-9_-]+)\s+fallbacks cleared$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r} 回退链` },
 	{ re: /^Quick-switch cycle:\s*(.+)$/, replace: "快捷切换轮换：$1" },
 	{ re: /^Quick-switch cycle cleared$/, replace: "已清除快捷切换轮换" },
 	{ re: /^(\S+)\s+icon (reset|saved)$/, replace: (_m, name: string, act: string) => `已${act === "reset" ? "重置" : "保存"} ${name} 图标` },
@@ -573,14 +578,14 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Marked phase\s+(.+?)\s+(completed|pending|in_progress|cancelled)\.?$/, replace: (_m, ph: string, st: string) => `已将阶段 ${ph} 标记为${st === "completed" ? "已完成" : st === "in_progress" ? "进行中" : st === "cancelled" ? "已取消" : "待办"}。` },
 	{ re: /^Marked\s+(completed|pending|in_progress|cancelled):\s*(.+)$/, replace: (_m, st: string, body: string) => `已标记为${st === "completed" ? "已完成" : st === "in_progress" ? "进行中" : st === "cancelled" ? "已取消" : "待办"}：${body}` },
 	{ re: /^Collab:\s*(.+?)\s*—\s*(https?:\/\/\S+|\S+)$/, replace: "协作：$1 — $2" },
-	{ re: /^In a collab session as a\s+(read-only )?guest\s*\(\/leave to exit\)$/, replace: (_m, ro: string) => `当前作为${ro ? "只读" : ""}访客在协作会话中（输入 /leave 退出）` },
+	{ re: /^In a collab session as a\s+(read-only )?guest\s*\(\/leave to exit\)$/, replace: (_m, ro?: string) => `当前作为${ro ? "只读" : ""}访客在协作会话中（输入 /leave 退出）` },
 	{ re: /^Browser mode set to\s+(headless|visible),\s*but applying it failed:\s*(.+)$/, replace: (_m, mode: string, err: string) => `浏览器模式已设为${mode === "headless" ? "无头模式" : "可见模式"}，但应用失败：${err}` },
 	{ re: /^Opening\s+(https?:\/\/\S+)$/, replace: "正在打开 $1" },
 	{ re: /^Resumed after\s+(\S+)\s*—\s*agents are running again\.?$/, replace: "暂停 $1 后已恢复 — 智能体继续运行。" },
 	{ re: /^(.+?)\s+queued for when the agent yields$/, replace: "$1已排队，将在智能体本轮结束后执行" },
 	{ re: /^Prewalk on:\s*switching to\s+(\S+)\s+at the next edit\/write\s*\(todo-gated\)\.?$/, replace: "已开启 Prewalk：将在下次 edit/write 时切换至 $1（受待办门控）。" },
 	{ re: /^(\S+)\s+expects\s+(.+?),\s*or default\.?$/, replace: "$1 需要参数 $2 或 default。" },
-	{ re: /^OAuth login already in progress(?:\s+for\s+([^.]+))?\.\s*Paste the redirect URL with \/login <url>\.?$/, replace: (_m, p: string) => `${p ? `${p} ` : ""}OAuth 登录正在进行中。请使用 /login <url> 粘贴回调 URL。` },
+	{ re: /^OAuth login already in progress(?:\s+for\s+([^.]+))?\.\s*Paste the redirect URL with \/login <url>\.?$/, replace: (_m, p?: string) => `${p ? `${p} ` : ""}OAuth 登录正在进行中。请使用 /login <url> 粘贴回调 URL。` },
 	{ re: /^Installing\s+([^…]+)…$/, replace: "正在安装 $1…" },
 	{ re: /^Added marketplace:\s*(.+)$/, replace: "已添加插件市场：$1" },
 	{ re: /^Removed marketplace:\s*(.+)$/, replace: "已移除插件市场：$1" },
@@ -589,7 +594,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Upgraded\s+(\S+)\s+to\s+(\S+)$/, replace: "已将 $1 升级至 $2" },
 	{ re: /^Upgraded\s+(\d+)\s+plugin\(s\):$/, replace: "已升级 $1 个插件：" },
 	{ re: /^Added MCP server\s+"([^"]+)"\s*\(([^)]+)\)\.?$/, replace: '已添加 MCP 服务器 "$1"（$2）。' },
-	{ re: /^Server\s+"([^"]+)"\s+(enabled|disabled)(?:\s*\(([^)]+)\s+config\))?\.?$/, replace: (_m, n: string, st: string, sc: string) => `服务器 "${n}" 已${st === "enabled" ? "启用" : "禁用"}${sc ? `（${sc} 配置）` : ""}。` },
+	{ re: /^Server\s+"([^"]+)"\s+(enabled|disabled)(?:\s*\(([^)]+)\s+config\))?\.?$/, replace: (_m, n: string, st: string, sc?: string) => `服务器 "${n}" 已${st === "enabled" ? "启用" : "禁用"}${sc ? `（${sc} 配置）` : ""}。` },
 	{ re: /^Added SSH host\s+"([^"]+)"\s*\(([^)]+)\)\.?$/, replace: '已添加 SSH 主机 "$1"（$2）。' },
 	{ re: /^Exported security scan\s+(\S+)\s+to\s+(.+?)\.?$/, replace: "已将安全扫描 $1 导出至 $2。" },
 	{ re: /^Codex Security cloud scan\s+(\S+)\s+started for\s+([^.]+)\.\s*This consumes cloud scan allowance\.?$/, replace: "已为 $2 启动 Codex Security 云扫描 $1。此操作将消耗云扫描额度。" },
@@ -629,13 +634,13 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Asking the side question\s*·\s*back to the chat\s{2}(.+)$/, replace: "正在旁路提问 · 返回对话  $1" },
 	{ re: /^Messaging tangent\s+(\S+)\s*·\s*back to Main\s{2}(.+)$/, replace: "正在给支线 $1 发消息 · 返回主会话  $2" },
 	{ re: /^(Runs in your shell|Runs in Python|Asks a \/btw side question)\s*·\s*not sent to the model$/, replace: (_m, p: string) => `${p === "Runs in your shell" ? "在 Shell 中运行" : p === "Runs in Python" ? "在 Python 中运行" : "发起 /btw 旁路提问"} · 不会发送给模型` },
-	{ re: /^Viewing subagent\s+(\S+):\s*what you send goes to it$/, replace: "正在查看子代理 $1：发送的消息将发给它" },
+	{ re: /^Viewing subagent\s+(\S+):\s*what you send goes to it$/, replace: "正在查看子智能体 $1：发送的消息将发给它" },
 	{ re: /^View\s+(\S+)$/, replace: "查看 $1" },
 	{ re: /^Back to the main session\s{2}(.+)$/, replace: "返回主会话  $1" },
 	{ re: /^Sending to\s+(\S+)\s+without leaving this view\s+·\s+(.+?)\s+clears it$/, replace: "在不离开当前视图的情况下发给 $1 · 按 $2 清除" },
 	{ re: /^Back to the main session:\s*clear the address\s{2}(.+)$/, replace: "返回主会话：清除收件对象  $1" },
-	{ re: /^No agents running\s*·\s*(\d+)\s+in this session(?:\s{2}(.+))?$/, replace: (_m, n: string, k: string) => `暂无运行中智能体 · 当前会话 ${n} 个${k ? `  ${k}` : ""}` },
-	{ re: /^(\d+)\s+(agent|job)s?\s+running(?:\s{2}(.+))?$/, replace: (_m, n: string, tp: string, k: string) => `${n} 个运行中的${tp === "agent" ? "智能体" : "任务"}${k ? `  ${k}` : ""}` },
+	{ re: /^No agents running\s*·\s*(\d+)\s+in this session(?:\s{2}(.+))?$/, replace: (_m, n: string, k?: string) => `暂无运行中智能体 · 当前会话 ${n} 个${k ? `  ${k}` : ""}` },
+	{ re: /^(\d+)\s+(agent|job)s?\s+running(?:\s{2}(.+))?$/, replace: (_m, n: string, tp: string, k?: string) => `${n} 个运行中的${tp === "agent" ? "智能体" : "任务"}${k ? `  ${k}` : ""}` },
 	{ re: /^(.+),\s*console$/, replace: "$1，控制台" },
 	{ re: /^\+(\d+)\s+more jobs?\s*·\s*\/jobs$/, replace: "+$1 个任务 · /jobs" },
 	{ re: /^…\s*(\d+)\s+more stages?$/, replace: "… 还有 $1 个阶段" },
@@ -650,11 +655,11 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^(\d+)\s+command outputs?\s*—\s*(?:shown in full|repeated) in the transcript when the agent pauses\s*·\s*(.+?)\s+to hide$/, replace: "$1 条命令输出 — 智能体暂停时将在对话中完整显示 · $2 隐藏" },
 	{ re: /^Message\s+(\S+)$/, replace: "给 $1 发消息" },
 	{ re: /^You\s*→\s*(\S+):$/, replace: "你 → $1：" },
-	{ re: /^([▲○●✓■])\s+(\S+)\s+(finished|failed|stopped)(?:\s*·\s*(.+))?$/, replace: (_m, g: string, n: string, st: string, tail: string) => `${g} ${n} ${st === "finished" ? "已完成" : st === "failed" ? "失败" : "已停止"}${tail ? ` · ${tail}` : ""}` },
+	{ re: /^([▲○●✓■])\s+(\S+)\s+(finished|failed|stopped)(?:\s*·\s*(.+))?$/, replace: (_m, g: string, n: string, st: string, tail?: string) => `${g} ${n} ${st === "finished" ? "已完成" : st === "failed" ? "失败" : "已停止"}${tail ? ` · ${tail}` : ""}` },
 	{ re: /^(\d+(?:\.\d+)?)%\s+used$/, replace: "已用 $1%" },
 	{ re: /^(\d+)\s+ahead$/, replace: "领先 $1" },
 	{ re: /^Session tree:\s*(.+)\nOpen \/tree to move between branches$/, replace: "会话树：$1\n打开 /tree 切换分支" },
-	{ re: /^collab(\s+guest)?:(\d+)$/, replace: (_m, g: string, n: string) => `协作${g ? "(访客)" : ""}：${n}` },
+	{ re: /^collab(\s+guest)?:(\d+)$/, replace: (_m, g: string | undefined, n: string) => `协作${g ? "(访客)" : ""}：${n}` },
 	{ re: /^LIVE\s+(\d+)$/, replace: "直播 $1" },
 	{ re: /^Goal\s+(\S+(?:\/\S+)?)$/, replace: "目标 $1" },
 	{ re: /^(\d+h(?:\d+m)?|\d+m(?:\d+s)?|\d+s)\s+left$/, replace: "剩余 $1" },
@@ -799,12 +804,12 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["--models scope", "--models 范围"],
 	// Agent Hub / Copy / Link Browser / Jobs / Extensions / Usage / PTY / Pause / Tree
 	["Read-only · 0 LoC", "只读 · 0 行改动"],
-	["No agents in this session. Finished, parked and killed subagents stay with the session that created them.", "当前会话暂无子代理。已完成、已挂起和已终止的子代理仍归属于创建它们的会话。"],
-	["Finished, parked, and killed subagents remain with the session that created them.", "已完成、已挂起和已终止的子代理仍归属于创建它们的会话。"],
+	["No agents in this session. Finished, parked and killed subagents stay with the session that created them.", "当前会话暂无子智能体。已完成、已挂起和已终止的子智能体仍归属于创建它们的会话。"],
+	["Finished, parked, and killed subagents remain with the session that created them.", "已完成、已挂起和已终止的子智能体仍归属于创建它们的会话。"],
 	["Resume that session with omp-dev --continue, or spawn a task here.", "可使用 omp --continue 恢复该会话，或在此处派发新任务。"],
-	["No agents in this session", "当前会话暂无子代理"],
-	["Loading saved agents…", "正在加载已保存的子代理…"],
-	["1 Agents", "1 子代理"],
+	["No agents in this session", "当前会话暂无子智能体"],
+	["Loading saved agents…", "正在加载已保存的子智能体…"],
+	["1 Agents", "1 子智能体"],
 	["2 Activity", "2 活动"],
 	["By parent", "按父级"],
 	["Recent activity", "最近活动"],
@@ -822,7 +827,7 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["input forwarded to PTY", "输入已转发至 PTY"],
 	["Background jobs", "后台任务"],
 	["Extension links", "扩展链接"],
-	["Agent Hub", "子代理中心"],
+	["Agent Hub", "子智能体中心"],
 	["Usage · Details", "用量 · 详情"],
 	["no limits", "无限制"],
 	["syncing…", "同步中…"],
@@ -1015,13 +1020,23 @@ const FOOTER_ACTION_MAP: Readonly<Record<string, string>> = {
 };
 
 const FOOTER_ACTION_KEYS = Object.keys(FOOTER_ACTION_MAP).sort((a, b) => b.length - a.length);
+// Disjoint key-atom tokens (`[^\\s/]+` excludes `/`, preventing exponential backtracking).
+const FOOTER_KEY_ATOM = `(?:[⌃⌥⌘⇧]+[A-Za-z0-9]|[⌃⌥⌘⇧⎋↵⏎⇥←→↑↓]+|(?:ctrl|alt|shift|meta|cmd)\\+(?:(?:ctrl|alt|shift|meta|cmd)\\+)*[^\\s/]+|esc(?:ape)?|enter|return|tab|space|pgup|pgdn|pageup|pagedown|home|end|up|down|left|right|backspace|del(?:ete)?|click|type|wheel|f\\d{1,2}|[a-z0-9\\[\\]+?;-])`;
 const FOOTER_SEGMENT_RE = new RegExp(
-	`^(\\s*(?:[^\\s]+(?:\\s*\\/\\s*[^\\s]+)*)\\s+)(${FOOTER_ACTION_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(\\s*)$`,
+	`^(\\s*${FOOTER_KEY_ATOM}(?:\\s*\\/\\s*${FOOTER_KEY_ATOM})*\\s+)(${FOOTER_ACTION_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(\\s*)$`,
 	"i",
 );
 
+const KEY_HINT_VERB_MAP: Readonly<Record<string, string>> = {
+	hide: "隐藏", navigate: "浏览", change: "更改", select: "选择", toggle: "切换",
+	confirm: "确认", cancel: "取消", expand: "展开", collapse: "折叠", close: "关闭",
+	save: "保存", reset: "重置", delete: "删除", copy: "复制", filter: "筛选",
+	open: "打开", preview: "预览", refresh: "刷新", retry: "重试", quit: "退出",
+	exit: "退出", edit: "编辑",
+};
+
 /** Regex post-pass rules for dynamic hardcoded painter strings (run BEFORE exact phrases so counts reorder naturally). */
-const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
+const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string | ((...args: string[]) => string)]> = [
 	[/\bSession deleted:\s*([^.]+)\.\s*New session:\s*([^\s(]+)\s*\(([^)]+)\)\.?/g, "会话已删除：$1。新会话：$2（$3）。"],
 	[/\bSet\s+([A-Z0-9_ ,]+)\s+in your environment,\s*or add a key in config\.?/g, "请在环境变量中设置 $1，或在配置中添加密钥。"],
 	[/\bshared by (\d+) sessions\b/g, "$1 个会话共享"],
@@ -1044,19 +1059,22 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\bno active subscriptions\b/g, "无活跃订阅"],
 	[/\bsubscribed \((\d+) URIs?\)/g, "已订阅（$1 个 URI）"],
 	[/\bnot supported\b/g, "不支持"],
-	[/\b\(mcp\.notifications setting\)/g, "（mcp.notifications 设置）"],
-	[/\b\(discovered servers\):/g, "（自动发现的服务器）："],
-	[/\b\(o2ctl mcp mount, not saved\):/g, "（o2ctl mcp mount，未保存）："],
-	[/\b\(\/mcp enable <name> connects one anyway\):/g, "（可通过 /mcp enable <name> 强制连接）："],
+	[/\(mcp\.notifications setting\)/g, "（mcp.notifications 设置）"],
+	[/\(discovered servers\):/g, "（自动发现的服务器）："],
+	[/\(o2ctl mcp mount, not saved\):/g, "（o2ctl mcp mount，未保存）："],
+	[/\(\/mcp enable <name> connects one anyway\):/g, "（可通过 /mcp enable <name> 强制连接）："],
 	[/\b(\d+)\s+models in catalog:/g, "目录中有 $1 个模型："],
 	[/\b(\d+)\s+matching settings?\b/g, "$1 项匹配设置"],
 	[/\b(\d+)\s+matches\b/g, "$1 处匹配"],
 	[/\b(\d+)\s+models\b/g, "$1 个模型"],
+	[/\bto see (\d+) running agents?\b/g, "查看 $1 个运行中的智能体"],
+	[/\b(\d+)\s+running agents?\b/g, "$1 个运行中的智能体"],
 	[/\b(\d+)\s+running\b/g, "$1 个运行中"],
 	[/(…\s*)\+?(\d+)\s+more lines\b/g, "$1还有 $2 行"],
-	[/\b(\d+)\s+more lines\b/g, "还有 $1 行"],
+	[/(?<!\w)\+?(\d+)\s+more lines\b/g, "还有 $1 行"],
 	[/\b(\d+)\s+more rows\b/g, "还有 $1 行"],
-	[/(?<=…\s*|\+\s*|·\s*|•\s*)(\d+)\s+more(?=\s*(?:·|│|$|\)))/g, "还有 $1 项"],
+	[/(?<=…\s*|·\s*|•\s*)\+?(\d+)\s+more(?=\s*(?:·|│|$|\)))/g, "还有 $1 项"],
+	[/(?:^|(?<=\s))\+(\d+)\s+more(?=\s*(?:·|│|$|\)))/g, "还有 $1 项"],
 	[/\b(\d+)\s+queued outputs?\b/g, "$1 条排队输出"],
 	[/\b(\d+)\s+queued\b/g, "$1 条待处理"],
 	[/\b(Steering|After yield|Queued)(\s*[·•]\s*\d+)/g, (_m, lbl: string, rest: string) => {
@@ -1065,26 +1083,9 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	}],
 	[/\bto edit all queued messages\b/gi, "编辑所有排队消息"],
 	[/\bto restore queued message\b/gi, "恢复排队消息"],
-	[/(?<=(?:Alt\+↑|⌥↑|alt\+up|ctrl\+[a-z]|alt\+[a-z]|Esc|Enter|Tab|Space|PgUp|PgDn|Up|Down|Left|Right|Backspace|Del|Delete|[⌃⌥⌘⇧⎋↵⏎⇥←→↑↓])\s)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => {
-		const m: Record<string, string> = {
-			hide: "隐藏", navigate: "浏览", change: "更改", select: "选择", toggle: "切换",
-			confirm: "确认", cancel: "取消", expand: "展开", collapse: "折叠", close: "关闭",
-			save: "保存", reset: "重置", delete: "删除", copy: "复制", filter: "筛选",
-			open: "打开", preview: "预览", refresh: "刷新", retry: "重试", quit: "退出",
-			exit: "退出", edit: "编辑",
-		};
-		return m[v.toLowerCase()] ?? v;
-	}],
-	[/(?<=(?:^|[·([│]\s*)[a-z0-9]\s)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => {
-		const m: Record<string, string> = {
-			hide: "隐藏", navigate: "浏览", change: "更改", select: "选择", toggle: "切换",
-			confirm: "确认", cancel: "取消", expand: "展开", collapse: "折叠", close: "关闭",
-			save: "保存", reset: "重置", delete: "删除", copy: "复制", filter: "筛选",
-			open: "打开", preview: "预览", refresh: "刷新", retry: "重试", quit: "退出",
-			exit: "退出", edit: "编辑",
-		};
-		return m[v.toLowerCase()] ?? v;
-	}],
+	[/(^|[\s·([│,])Click\s+to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, lead: string, v: string) => `${lead}点击${KEY_HINT_VERB_MAP[v.toLowerCase()] ?? v}`],
+	[/(?<=(?:Alt\+↑|⌥↑|alt\+up|(?:ctrl|alt|shift|meta|cmd)\+(?:(?:ctrl|alt|shift|meta|cmd)\+)*[^\s·]+|Esc|Enter|Tab|Space|PgUp|PgDn|Up|Down|Left|Right|Backspace|Del|Delete|[⌃⌥⌘⇧⎋↵⏎⇥←→↑↓]+)\s+)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => KEY_HINT_VERB_MAP[v.toLowerCase()] ?? v],
+	[/(?<=(?:^\s*|[·([│,/]\s*|\bPress\s+|按\s+)[a-z0-9](?:\/[a-z0-9])?\s+)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => KEY_HINT_VERB_MAP[v.toLowerCase()] ?? v],
 	[/\brepeated in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
 	[/\bshown in full in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
 	[/^\s*Queued\s*$/g, "排队中"],
@@ -1104,7 +1105,7 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/-\s*Removed server\s+"([^"]+)"\s+from\s+(\S+)\s+config/g, '- 已从 $2 配置移除服务器 "$1"'],
 	[/\bUnknown subcommand:\s*(\S+)\.\s*Type\s+(\/\S+\s+help)\s+for usage\.?/g, "未知子命令：$1。输入 $2 查看用法。"],
 	[/\b(\d+)\s+earlier\b/g, "$1 条更早"],
-	[/\bRetrying\s*\((\d+)\/(\d+)\)\s+in\s+([^\s·)]+)/g, "正在重试（$1/$2），$3后重试"],
+	[/\bRetrying\s*\((\d+)\/(\d+)\)\s+in\s+([^\s·)…]+)/g, "正在重试（$1/$2），$3后重试"],
 	[/\bRetrying\s*·\s*attempt\s+(\d+)\s+of\s+(\d+)/g, "正在重试 · 第 $1 / $2 次"],
 	[/\bRetry budget exhausted after\s+(\d+)\s+attempts?/g, "重试次数已耗尽（共 $1 次）"],
 	[/\b(\d+)\s+tool calls?\s+elided\s*—\s*no result on this branch/g, "已省略 $1 次工具调用 — 当前分支无结果"],
@@ -1125,8 +1126,6 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\breminder\s+(\d+\/\d+)\b/g, "提醒 $1"],
 	[/\bDismissed when you send your next message\./g, "发送下一条消息后自动消失。"],
 	[/\bUnknown error\b/g, "未知错误"],
-	[/\b(\d+)\s+running agents?\b/g, "$1 个运行中的智能体"],
-	[/\bto see (\d+) running agents?\b/g, "查看 $1 个运行中的智能体"],
 	[/\bto change thinking effort\b/g, "切换推理强度"],
 	[/\(was\s+([^)]+)\)/g, "（实际 $1）"],
 	[/\[Image:\s*([^\]]+)\]/g, "[图片：$1]"],
@@ -1222,7 +1221,10 @@ const SHORT_VALUES: Readonly<Record<string, string>> = {
 	hidden: "已隐藏",
 	visible: "已显示",
 	min: "最低",
+	xhigh: "超高",
+	XHigh: "超高",
 	ultra: "Ultra",
+	Ultra: "Ultra",
 };
 
 const NOUN_MAP: Readonly<Record<string, string>> = {
@@ -1351,22 +1353,32 @@ function translateRoleName(role: string): string {
 
 function translateThinkingLabel(level: string): string {
 	const t = level.trim().toLowerCase();
-	return THINKING_LABEL_MAP[t] ?? level;
+	return Object.hasOwn(THINKING_LABEL_MAP, t) ? THINKING_LABEL_MAP[t]! : level;
 }
 
 function translateShortValue(s: string): string {
 	const t = s.trim();
-	return SHORT_VALUES[t] ?? exactMap.get(t) ?? s;
+	return (Object.hasOwn(SHORT_VALUES, t) ? SHORT_VALUES[t] : undefined) ?? exactMap.get(t) ?? s;
 }
 
 function translateNoun(s: string): string {
 	const t = s.trim();
-	return NOUN_MAP[t] ?? NOUN_MAP[t.toLowerCase()] ?? exactMap.get(t) ?? t;
+	return (
+		(Object.hasOwn(NOUN_MAP, t) ? NOUN_MAP[t] : undefined) ??
+		(Object.hasOwn(NOUN_MAP, t.toLowerCase()) ? NOUN_MAP[t.toLowerCase()] : undefined) ??
+		exactMap.get(t) ??
+		t
+	);
 }
 
 function translateAction(s: string): string {
 	const t = s.trim();
-	return ACTION_MAP[t] ?? ACTION_MAP[t.toLowerCase()] ?? exactMap.get(t) ?? t;
+	return (
+		(Object.hasOwn(ACTION_MAP, t) ? ACTION_MAP[t] : undefined) ??
+		(Object.hasOwn(ACTION_MAP, t.toLowerCase()) ? ACTION_MAP[t.toLowerCase()] : undefined) ??
+		exactMap.get(t) ??
+		t
+	);
 }
 
 const exactMap = new Map<string, string>();
@@ -1551,7 +1563,16 @@ export function translateGlobal(input: string, allowLowerFallback = false): stri
 	let core = input.slice(leading.length, input.length - trailing.length);
 	if (!core || !/[a-zA-Z]/.test(core)) return input;
 
-	// 0. Preserve optional leading status glyph (`✓ `, `✔ `, `✗ `, `⚠ `, `◌ `, `● `, `○ `)
+	// 0. Exact lookup WITH leading status glyph first (preserves `✓ Health check passed`, `◌ connecting`, `● connected`)
+	const rawExact = exactMap.get(core);
+	if (rawExact !== undefined) return leading + rawExact + trailing;
+	const fleetStatusMatch = core.match(/^([▲○●✓■])\s+(\S+)\s+(finished|failed|stopped)(?:\s*·\s*(.+))?$/);
+	if (fleetStatusMatch) {
+		const [, g, n, st, tail] = fleetStatusMatch;
+		return leading + `${g} ${n} ${st === "finished" ? "已完成" : st === "failed" ? "失败" : "已停止"}${tail ? ` · ${tail}` : ""}` + trailing;
+	}
+
+	// Preserve optional leading status glyph (`✓ `, `✔ `, `✗ `, `⚠ `, `◌ `, `● `, `○ `)
 	let glyphPrefix = "";
 	const gm = core.match(/^([✓✔✗✘⚠◌●○]\s+)/);
 	if (gm) {
@@ -1567,8 +1588,9 @@ export function translateGlobal(input: string, allowLowerFallback = false): stri
 			const res = stripped.replace(/^Server\s+"([^"]+)"\s+not found\.\s+Tip:\s*Run\s+\/mcp list\s+to see available servers\.?$/s, '未找到服务器 "$1"。\n\n提示：运行 /mcp list 查看可用服务器。');
 			return leading + glyphPrefix + res + trailing;
 		}
-		if (postProcessMcpCanvasRow(core) !== core) {
-			return leading + glyphPrefix + postProcessMcpCanvasRow(core) + trailing;
+		const mcpOut = postProcessMcpCanvasRow(core);
+		if (mcpOut !== core) {
+			return leading + glyphPrefix + mcpOut + trailing;
 		}
 	}
 
@@ -1586,7 +1608,7 @@ export function translateGlobal(input: string, allowLowerFallback = false): stri
 
 	// 3. Optional lowercase fallback (used for tabs/values/badges)
 	if (allowLowerFallback) {
-		const lhit = SHORT_VALUES[core] ?? exactLowerMap.get(core.toLowerCase());
+		const lhit = (Object.hasOwn(SHORT_VALUES, core) ? SHORT_VALUES[core] : undefined) ?? exactLowerMap.get(core.toLowerCase());
 		if (lhit !== undefined) return leading + glyphPrefix + lhit + trailing;
 	}
 
@@ -1595,7 +1617,7 @@ export function translateGlobal(input: string, allowLowerFallback = false): stri
 		if (rule.re.test(core)) {
 			const out =
 				typeof rule.replace === "function"
-					? core.replace(rule.re, (...args) => (rule.replace as (...a: string[]) => string)(...args.map(String)))
+					? core.replace(rule.re, rule.replace as (...a: string[]) => string)
 					: core.replace(rule.re, rule.replace);
 			if (out !== core) return leading + glyphPrefix + out + trailing;
 		}
@@ -1615,7 +1637,7 @@ export function translateGlobal(input: string, allowLowerFallback = false): stri
 	}
 
 	// 6. Fallback for short toggle values when explicitly allowed
-	if (core in SHORT_VALUES) {
+	if (allowLowerFallback && Object.hasOwn(SHORT_VALUES, core)) {
 		return leading + glyphPrefix + SHORT_VALUES[core]! + trailing;
 	}
 
@@ -1669,7 +1691,7 @@ function matchTipString(raw: string): string | null {
 			for (let i = 0; i < tp.placeholders.length; i++) {
 				const ph = tp.placeholders[i]!;
 				const captured = m[i + 1] ?? "";
-				out = out.replace(ph, captured);
+				out = out.replace(ph, () => captured);
 			}
 			return out;
 		}
@@ -1724,7 +1746,7 @@ export function translateTipValue(val: unknown): unknown {
 
 /** `omp.hub` (Alt+A / double-tap left) colon-delimited key hints & status labels. */
 const HUB_COLON_HINTS: ReadonlyArray<readonly [RegExp, string]> = [
-	[/:agents\b/g, ":子代理"],
+	[/:agents\b/g, ":子智能体"],
 	[/:activity\b/g, ":活动"],
 	[/:select\b/g, ":选择"],
 	[/:roster\b/g, ":花名册"],
@@ -1825,7 +1847,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 	const isJobsSheet = role === "omp.jobs" || role?.startsWith("omp.jobs.");
 	const isAsyncNotice = role === "omp.status-block" || role === "omp.notice.async" || role?.startsWith("omp.notice.async.");
 	const isCollabQr = role === "omp.collab.qrcode";
-	const isGitApp = role === "omp.app.git" || role?.startsWith("omp.app.git.");
+	const isGitApp = role === "omp.app.git" || role === "omp.app.git-narrow" || role?.startsWith("omp.app.git.");
 	const isLogsApp = role === "omp.app.logs" || role?.startsWith("omp.app.logs.");
 	const isPsApp = role === "omp.app.ps" || role?.startsWith("omp.app.ps.") || role === "omp.ps.processes" || role === "omp.ps.info";
 	const isShellApp = role === "omp.app.shell" || role?.startsWith("omp.app.shell.");
@@ -1983,8 +2005,8 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const hubRules: ReadonlyArray<readonly [RegExp, string]> = [
 					[/\b(\d+)\/(\d+)\s+measured\b/g, "$1/$2 已统计"],
 					[/\b(\d+)\/(\d+)\s+timed\b/g, "$1/$2 已计时"],
-					[/\bagent time\s*—/g, "子代理耗时 —"],
-					[/\bagent time\b/g, "子代理耗时"],
+					[/\bagent time\s*—/g, "子智能体耗时 —"],
+					[/\bagent time\b/g, "子智能体耗时"],
 					[/\b(\d[\d,]*)\s+req\b/g, "$1 请求"],
 					[/\b(\d[\d,]*)\s+tok\b/g, "$1 Token"],
 					[/\busage(?=\s*(?:·|—|$))/g, "用量"],
@@ -1993,7 +2015,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\bpaused\b/g, "已暂停"],
 					[/\b(\d+[smhd])\s+ago\b/g, "$1 前"],
 					[/\bactive\s+(?=\d|—)/g, "活跃 "],
-					[/\b(\d+)\s+children\b/g, "$1 个子代理"],
+					[/\b(\d+)\s+children\b/g, "$1 个子智能体"],
 					[/\bSpawned by\s+/g, "由谁创建："],
 					[/\bRegistered\s+/g, "注册于 "],
 				];
@@ -2100,8 +2122,8 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\bStructural code search via ast-grep\. Use when syntax shape matters more than text \(calls, declarations, language constructs\)\./g, "通过 ast-grep 进行结构化语法树搜索。"],
 					[/\bStructural AST-aware rewrites via ast-grep\. Use for codemods where text replace is unsafe\./g, "通过 ast-grep 进行 AST 结构化安全改写。"],
 					[/\bAsk the user to fill in one HTML form; blocks until they submit or cancel\./g, "向用户弹出 HTML 表单并等待提交或取消。"],
-					[/\bWait only when blocked with nothing else to do\./g, "仅在阻塞且无其他任务时等待后台任务或子代理。"],
-					[/\bSpawn `tasks\[\]` concurrently; IDs return immediately\./g, "并发启动多个子代理任务并立即返回 ID。"],
+					[/\bWait only when blocked with nothing else to do\./g, "仅在阻塞且无其他任务时等待后台任务或子智能体。"],
+					[/\bSpawn `tasks\[\]` concurrently; IDs return immediately\./g, "并发启动多个子智能体任务并立即返回 ID。"],
 					[/\bKnown URLs\/programmatic data → `read`\./g, "网页搜索（已知 URL 或接口数据请改用 `read`）。"],
 					[/\bManage active goal-mode objective\./g, "管理当前目标模式（Goal Mode）的任务目标。"],
 					[/\bDebugger access\. Prefer over bash for program state, breakpoints, stepping, or thread inspection\./g, "调试器访问（断点、单步、线程与状态查看）。"],
@@ -2110,7 +2132,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\bCapture reusable lessons in long-term memory; optionally mint\/enhance a managed skill in the same call\./g, "将可复用经验写入长期记忆，并可同步创建或增强技能。"],
 					[/\bContext checkpoint: before exploratory work; later `rewind`, retaining only concise report\./g, "创建上下文检查点，后续可 `rewind` 仅保留精简报告。"],
 					[/\bEnd the active checkpoint; rewind context to it, replacing intermediate exploration with your report\./g, "结束当前检查点并回退上下文，用报告替代探索过程。"],
-					[/\bSelective commits in a shared worktree: commit only the changes you and your subagents made while other agents and the user keep editing\./g, "共享工作树下的选择性提交（仅提交自身与子代理的改动）。"],
+					[/\bSelective commits in a shared worktree: commit only the changes you and your subagents made while other agents and the user keep editing\./g, "共享工作树下的选择性提交（仅提交自身与子智能体的改动）。"],
 					[/\bGenerate a speech audio file from text and write it to output_path\./g, "将文本合成为语音文件并写入 output_path。"],
 					[/\bAccept newest draft as final output; end run\./g, "接受最新草稿作为最终输出并结束运行。"],
 					[/\bSubmit compressed source draft \+ every drop\./g, "提交压缩后的源草稿及删减项。"],
@@ -2366,7 +2388,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const sCore = cur.slice(sLead.length, cur.length - sTrail.length);
 				if (sCore === "Subagents") {
 					changed = true;
-					return `${sLead}子代理${sTrail}`;
+					return `${sLead}子智能体${sTrail}`;
 				}
 				const runMatch = sCore.match(/^([·•]\s*)(\d+)\s+running$/);
 				if (runMatch) {
@@ -2376,7 +2398,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const headMatch = sCore.match(/^Subagents(\s*[·•]\s*)(\d+)\s+running(?=\s|$)/);
 				if (headMatch) {
 					changed = true;
-					return `${sLead}子代理${headMatch[1]}${headMatch[2]} 个运行中${sCore.slice(headMatch[0].length)}${sTrail}`;
+					return `${sLead}子智能体${headMatch[1]}${headMatch[2]} 个运行中${sCore.slice(headMatch[0].length)}${sTrail}`;
 				}
 				const expMatch = sCore.match(/^…\s*(\d+)\s+more\s*—\s*expand$/);
 				if (expMatch) {
@@ -2529,40 +2551,63 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 			}
 			// 0g8. Surgical early-return guards for apps containing user diffs / raw logs / stdout / shell / SSE frames
 			if (isGitApp) {
+				// Never touch diff code lines (`+`, `-`, `@@`) or arbitrary left-pane source text.
+				const trimmedPlain = plainRow.trimStart();
+				const isDiffBody = /^[+-](?!○-)|^@@\s/.test(trimmedPlain);
+				if (isDiffBody) return cur;
 				if (cur.trim() === "-○- Generating commit message") { changed = true; return cur.replace("-○- Generating commit message", "-○- 正在生成提交信息"); }
 				if (cur.trim() === "-○- Commit staged changes") { changed = true; return cur.replace("-○- Commit staged changes", "-○- 提交已暂存更改"); }
 				if (cur.trim() === "-○- Stage all & commit") { changed = true; return cur.replace("-○- Stage all & commit", "-○- 全部暂存并提交"); }
-				if (cur.includes("esc close") || cur.includes(" · ")) {
-					const seg = translateFooterSegments(cur);
-					if (seg.changed) { changed = true; cur = seg.out; }
-					if (cur.includes("esc close")) { cur = cur.replaceAll("esc close", "esc 关闭"); changed = true; }
-				}
-				const gRules: ReadonlyArray<readonly [RegExp, string]> = [
-					[/^([▸▾]\s+)Unstaged Files \((\d+)\)$/, "$1未暂存文件 ($2)"],
-					[/^([▸▾]\s+)Staged Files \((\d+)\)$/, "$1已暂存文件 ($2)"],
-					[/\bWorking tree clean — showing committed (\S+)/g, "工作区干净 — 正在显示提交 $1"],
-					[/\bUnstaged Files\b/g, "未暂存文件"],
-					[/\bStaged Files\b/g, "已暂存文件"],
-					[/\bdetached\b(?=\s|$)/g, "分离头指针"],
-					[/☐ Amend previous commit/g, "☐ 修订上次提交"],
-				];
-				if (/^(?:[▸▾]\s+)?(?:Unstaged|Staged) Files|Working tree clean|detached|Amend previous commit/.test(plainRow)) {
+				const isSidebarOrHeader =
+					/^(?:[▸▾]\s+)?(?:Unstaged|Staged) Files(?:\s+\(\d+\))?$/.test(cur.trim()) ||
+					/^☐ Amend previous commit$/.test(cur.trim()) ||
+					/^Working tree clean — showing committed \S+/.test(cur.trim()) ||
+					/^detached$/.test(cur.trim());
+				if (isSidebarOrHeader) {
+					const gRules: ReadonlyArray<readonly [RegExp, string]> = [
+						[/^([▸▾]\s+)Unstaged Files \((\d+)\)$/, "$1未暂存文件 ($2)"],
+						[/^([▸▾]\s+)Staged Files \((\d+)\)$/, "$1已暂存文件 ($2)"],
+						[/\bWorking tree clean — showing committed (\S+)/g, "工作区干净 — 正在显示提交 $1"],
+						[/\bUnstaged Files\b/g, "未暂存文件"],
+						[/\bStaged Files\b/g, "已暂存文件"],
+						[/\bdetached\b(?=\s|$)/g, "分离头指针"],
+						[/☐ Amend previous commit/g, "☐ 修订上次提交"],
+					];
 					for (const [re, rep] of gRules) {
 						if (re.test(cur)) { cur = cur.replace(re, rep); changed = true; }
 						re.lastIndex = 0;
 					}
+					return cur;
+				}
+				if (cur.includes("esc close") && !plainRow.includes("│")) {
+					const seg = translateFooterSegments(cur);
+					if (seg.changed) { changed = true; cur = seg.out; }
+					if (cur.includes("esc close")) { cur = cur.replaceAll("esc close", "esc 关闭"); changed = true; }
 				}
 				return cur;
 			}
 			if (isLogsApp) {
-				if (/^### (?:WARNING|MOVE UP)/.test(plainRow) || /\bentries\b|\bpid (?:on|off)\b|loads older|No log entry| · /.test(plainRow)) {
-					const seg = translateFooterSegments(cur);
-					if (seg.changed) { changed = true; cur = seg.out; }
+				const innerPlain = plainRow.replace(/^[│\s]+/, "").replace(/[│\s]+$/, "");
+				// Only match fixed log-viewer chrome headers/status/footers — never mutate raw JSON log payloads!
+				const isLogBanner = /^### (?:WARNING - Logs above are older than current session!|MOVE UP TO LOAD MORE\.\.\.)/.test(innerPlain);
+				const isLogSummary = /^showing\s+\d+\/\d+\s+selected\s+\d+\s+expanded\s+\d+/.test(innerPlain);
+				const isLogFilter = /^filter\s.*?\bpid (?:on|off)\b/.test(innerPlain);
+				const isLogFooter = /\b(?:esc|escape|⎋)\s+close\b/.test(innerPlain) && /\bcopy\b/.test(innerPlain);
+				const isLogHint = /\bloads older when highlighted\b/.test(innerPlain);
+				if (isLogBanner || isLogSummary || isLogFilter || isLogFooter || isLogHint) {
+					if (isLogFooter) {
+						const seg = translateFooterSegments(cur);
+						if (seg.changed) { changed = true; cur = seg.out; }
+					}
 					const lRules: ReadonlyArray<readonly [RegExp, string]> = [
 						[/### WARNING - Logs above are older than current session!/g, "### 警告 - 上方日志早于当前会话！"],
 						[/### MOVE UP TO LOAD MORE\.\.\./g, "### 上移以加载更多…"],
 						[/\bpid on\b/g, "PID 过滤：开"],
 						[/\bpid off\b/g, "PID 过滤：关"],
+						[/\bhistory limit reached\b/g, "已达历史上限"],
+						[/\bloading older…/g, "正在加载更早日志…"],
+						[/\bloads older when highlighted; printable keys update filter\b/g, "高亮时加载更早日志；可打印字符更新筛选"],
+						[/\btype to filter\b/g, "输入以筛选"],
 						[/\bshowing\b/g, "显示"],
 						[/\bselected\b/g, "已选"],
 						[/\bexpanded\b/g, "已展开"],
@@ -2577,7 +2622,17 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				return cur;
 			}
 			if (isPsApp) {
-				if (/view refreshes live|daemon (?:not running|pid)|units? in \d+ scopes?|updated .+ ago| · |^\s*(?:id|scope|command|cwd|uptime|exit|restarts|leases|idle|owner|pty|hold|survive):|\(all\)|loading…|updating…|unit info/.test(plainRow)) {
+				const innerPlain = plainRow.replace(/^[│\s]+/, "").replace(/[│\s]+$/, "");
+				// Only match known ps-top header/info/footer chrome — never mutate `command:` args or raw logs!
+				const isPsChrome =
+					/^daemon (?:not running|pid \d+)/.test(innerPlain) ||
+					/^\d+ units? in \d+ scopes?/.test(innerPlain) ||
+					/^unit info$/.test(innerPlain) ||
+					/^no units$/.test(innerPlain) ||
+					/^(?:loading|updating)…$/.test(innerPlain) ||
+					/\bview refreshes live\b|\bback · q back\b/.test(innerPlain) ||
+					/^updated .+ ago$/.test(innerPlain);
+				if (isPsChrome) {
 					const seg = translateFooterSegments(cur);
 					if (seg.changed) { changed = true; cur = seg.out; }
 					const pRules: ReadonlyArray<readonly [RegExp, string]> = [
@@ -2609,6 +2664,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				return cur;
 			}
 			if (isRawSseApp) {
+				const innerPlain = plainRow.replace(/^[│\s]+/, "").trimStart();
+				// Never mutate raw SSE payloads (`data:`, `event:`, `id:`, `retry:`, `: comment`)!
+				if (/^(?:data:|event:|id:|retry:|:)/.test(innerPlain)) return cur;
 				const rExact: Readonly<Record<string, string>> = {
 					"Raw Provider Stream": "提供商原始数据流",
 					"Raw provider stream": "提供商原始数据流",
@@ -2618,18 +2676,28 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"No raw SSE frames captured yet.": "尚未捕获任何原始 SSE 帧。",
 					"Copy raw": "复制原始流",
 					"esc close · ctrl+c copy raw · end follow tail · wheel scroll · click summary toggles follow": "esc 关闭 · ctrl+c 复制原始流 · end 跟随末尾 · 滚轮 滚动 · 点击摘要切换跟随",
+					"Copied raw SSE stream": "已复制原始 SSE 流",
 				};
 				const rt = cur.trim();
-				if (rt in rExact) { changed = true; return cur.replace(rt, rExact[rt]!); }
-				const sseRules: ReadonlyArray<readonly [RegExp, string]> = [
-					[/\b(\d+)\s+events?\b/g, "$1 个事件"],
-					[/\b(\d+)\s+records?\b/g, "$1 条记录"],
-					[/\b(\d+)\s+dropped\b/g, "$1 条已丢弃"],
-					[/\bCopied raw SSE stream\b/g, "已复制原始 SSE 流"],
-				];
-				for (const [re, rep] of sseRules) {
-					if (re.test(cur)) { cur = cur.replace(re, rep); changed = true; }
-					re.lastIndex = 0;
+				if (Object.hasOwn(rExact, rt)) { changed = true; return cur.replace(rt, rExact[rt]!); }
+				if (/^events\s+\d+\s+records\s+\d+/.test(innerPlain)) {
+					const next = cur
+						.replace(/\bevents(\s+\d+)/g, "事件$1")
+						.replace(/\brecords(\s+\d+)/g, "记录$1")
+						.replace(/\blast(\s+)/g, "最近$1");
+					if (next !== cur) { cur = next; changed = true; }
+				} else if (/\b(?:esc|escape|⎋)\s+close\b/.test(innerPlain) && /\bcopy raw\b/.test(innerPlain)) {
+					const next = cur
+						.replace(/\b(esc|escape|⎋)\s+close\b/gi, "$1 关闭")
+						.replace(/\b(ctrl\+c|⌃C)\s+copy raw\b/gi, "$1 复制原始流")
+						.replace(/\bend\s+follow tail\b/gi, "end 跟随末尾")
+						.replace(/\bwheel\s+scroll\b/gi, "滚轮 滚动")
+						.replace(/\bclick summary toggles follow\b/gi, "点击摘要切换跟随");
+					if (next !== cur) { cur = next; changed = true; }
+				} else if (rt === "events" || rt === "records" || rt === "last") {
+					const lbl = rt === "events" ? "事件" : rt === "records" ? "记录" : "最近";
+					cur = cur.replace(rt, lbl);
+					changed = true;
 				}
 				return cur;
 			}
@@ -2661,7 +2729,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const typeMap: Readonly<Record<string, string>> = {
 					bash: "命令",
 					eval: "执行代码",
-					task: "子代理",
+					task: "子智能体",
 					service: "服务",
 				};
 				const jsRules: ReadonlyArray<readonly [RegExp, string | ((...args: string[]) => string)]> = [
@@ -2747,7 +2815,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 			// 2. Run regex rules first (so dynamic phrases like `12 models in catalog:` reorder naturally)
 			for (const [re, rep] of CHROME_REGEX_REPLACEMENTS) {
 				if (re.test(cur)) {
-					cur = cur.replace(re, rep);
+					cur =
+						typeof rep === "function"
+							? cur.replace(re, rep as (...args: string[]) => string)
+							: cur.replace(re, rep);
 					changed = true;
 				}
 				re.lastIndex = 0;
@@ -2847,6 +2918,8 @@ function trimTrailingSpacesAnsi(segment: string, toTrim: number): { out: string;
 			rem--;
 		}
 		tok.text = tok.text.slice(0, end);
+		// Stop once we hit a non-space character — never eat inner gaps or leading padding!
+		if (end > 0) break;
 	}
 	return { out: tokens.map(t => t.text).join(""), remaining: rem };
 }
@@ -3458,10 +3531,10 @@ function translateToolMetaRun(s: string): { out: string; changed: boolean } {
 		[/\bto collapse\b/g, "折叠"],
 		[/\bNo sources returned\b/g, "未返回来源"],
 		[/\bNo response data\b/g, "无响应数据"],
-		[/\b\(content above\)/g, "（上方还有内容）"],
-		[/\b\(no output\)/g, "（无输出）"],
-		[/\b\(no answer\)/g, "（无回答）"],
-		[/\b\(image\)/g, "（图片）"],
+		[/\(content above\)/g, "（上方还有内容）"],
+		[/\(no output\)/g, "（无输出）"],
+		[/\(no answer\)/g, "（无回答）"],
+		[/\(image\)/g, "（图片）"],
 		[/\b(\d+)\s+tool calls?\s+elided\s*—\s*no result on this branch\b/g, "已省略 $1 次工具调用 — 当前分支无结果"],
 	];
 	for (const [re, rep] of rules) {
@@ -3734,10 +3807,10 @@ export function postProcessAssistantMetaRow(row: string): string {
 		}
 
 		if (isErrorLine) {
-			if (/\bError:\s*/.test(cur)) {
-				const errBody = cur.replace(/^(\s*)Error:\s*/, "");
-				const lead = cur.match(/^(\s*)/)?.[1] ?? "";
-				cur = `${lead}错误：${translateErrorText(errBody)}`;
+			const em = cur.match(/^(\s*(?:[^\w\s]+\s+)?)Error:\s*/);
+			if (em) {
+				const errBody = cur.slice(em[0].length);
+				cur = `${em[1]}错误：${translateErrorText(errBody)}`;
 				changed = true;
 			}
 			if (cur.trim() === "Unknown error") {

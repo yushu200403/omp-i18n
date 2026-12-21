@@ -2,10 +2,11 @@
 # ============================================================================
 #  Oh My Pi (omp) public one-shot install + plugins script (Linux / macOS)
 #  Route: Node.js -> npm install Bun -> `bun install -g @oh-my-pi/pi-coding-agent`
-#  No private CDN, no API keys, and NO model configuration (models.yml /
-#  config.yml / .env are never downloaded or modified). Configure your own
-#  provider/model manually after installation (e.g. run `omp` then `/login`,
-#  or create ~/.omp/agent/models.yml).
+#  No private CDN and NO API keys. If ~/.omp/agent/models.yml does not exist
+#  yet, a DeepSeek official API example is written WITHOUT a key (existing
+#  models.yml / config.yml / .env are never modified). Open
+#  ~/.omp/agent/models.yml to fill in your own API key or switch models
+#  (or run `/login` inside omp).
 #  Plugins: downloaded from GitHub tarballs via mirror failover (no git required),
 #    extracted to ~/.omp/local-plugins/<repo>, and mounted via `omp plugin link`:
 #    - yushu200403/omp-i18n               (简体中文 TUI 汉化)
@@ -66,6 +67,8 @@ if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
 fi
 
 AGENT_DIR="${HOME}/.omp/agent"
+MODELS_YML="${AGENT_DIR}/models.yml"
+MODELS_YAML="${AGENT_DIR}/models.yaml"
 PLUGIN_BASE="${HOME}/.omp/local-plugins"
 PLUGIN_LINKS="${HOME}/.omp/plugins/node_modules"
 
@@ -259,7 +262,63 @@ ensure_bun_for_omp() {
 }
 ensure_bun_for_omp || warn "Bun 版本校验/升级未完成（不阻塞后续步骤；omp 若提示 Bun 过旧请手动升级）"
 
-# --------------------------- 2. install companion plugins --------------------
+# --------------------------- 2. example models.yml (if missing) --------------
+if [ -f "$MODELS_YML" ] || [ -f "$MODELS_YAML" ]; then
+  ok "检测到已有 models.yml/models.yaml，保持不动"
+else
+  mkdir -p "$AGENT_DIR"
+  cat > "$MODELS_YML" << 'EOF'
+# Oh My Pi model configuration example (DeepSeek Official API)
+# NO API key is included. Before using it, either:
+#   1) Set the DEEPSEEK_API_KEY environment variable, OR
+#   2) Replace DEEPSEEK_API_KEY below with your real sk-... API key, OR
+#   3) Run /login inside omp.
+# Get a key at: https://platform.deepseek.com/api_keys
+
+providers:
+  deepseek:
+    baseUrl: https://api.deepseek.com
+    api: openai-completions
+    apiKey: DEEPSEEK_API_KEY
+    compat:
+      supportsDeveloperRole: false
+      supportsReasoningEffort: true
+      maxTokensField: max_tokens
+      supportsToolChoice: false
+      extraBody:
+        thinking:
+          type: enabled
+      reasoningContentField: reasoning_content
+      requiresReasoningContentForToolCalls: true
+      requiresAssistantContentForToolCalls: true
+    models:
+      - id: deepseek-flash
+        name: DeepSeek-V4.1-Flash (Official)
+        reasoning: true
+        input: [text, image]
+        contextWindow: 1000000
+        maxTokens: 384000
+        cost:
+          input: 0.30
+          output: 1.20
+          cacheRead: 0.006
+          cacheWrite: 0
+      - id: deepseek-v4-pro
+        name: DeepSeek-V4-Pro (Official)
+        reasoning: true
+        input: [text]
+        contextWindow: 1000000
+        maxTokens: 384000
+        cost:
+          input: 1.32
+          output: 3.96
+          cacheRead: 0.044
+          cacheWrite: 0
+EOF
+  ok "已写入 DeepSeek 官方 API 示例配置（不含密钥）: ${MODELS_YML}"
+fi
+
+# --------------------------- 3. install companion plugins --------------------
 install_omp_plugin() {
   local pkg="$1" owner_repo="$2" branch="$3" desc="$4"
   local repo_name="${owner_repo##*/}"
@@ -383,7 +442,7 @@ if [ "$SKIP_PLUGINS" -eq 0 ]; then
   ok "插件目录: ${PLUGIN_BASE}（omp-i18n-zh-cn / omp-hide-update-notice / omp-zh-title）"
   ok "插件指令: /zh | /hide-update | /zh-title（可通过 omp plugin list 查看状态）"
 fi
-warn "下一步:   请手动配置你自己的模型与 API Key（本脚本未写入任何模型配置或密钥）"
-info "          运行 'omp' 后输入 '/login'，或自行编辑 ${AGENT_DIR}/models.yml 与 config.yml"
+warn "下一步:   请自行打开 ${MODELS_YML} 填入你的 API Key（或设置环境变量 DEEPSEEK_API_KEY / 在 omp 内运行 /login）"
+info "          （示例配置不含任何密钥，且不会覆盖你已有的 models.yml / config.yml / .env）"
 echo "提示: 若当前终端提示找不到 omp，执行 'source ~/.bashrc'（zsh 为 'source ~/.zshrc'）或重开终端即可。"
 info "全部完成。祝使用顺利。"

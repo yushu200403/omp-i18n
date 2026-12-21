@@ -4,7 +4,7 @@
 
 **面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-[![Version](https://img.shields.io/badge/version-v0.4.11-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.12-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
 [![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
 [![Dict](https://img.shields.io/badge/词条-4%2C116%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
 [![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)
@@ -96,7 +96,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/yushu200403/omp-i18n/master/
 ```
 
 > [!IMPORTANT]
-> 该脚本直接托管在本仓库（GitHub Raw），**不包含任何密钥、私人 CDN 或模型配置**（不会创建或修改 `models.yml` / `config.yml` / `.env`）。安装完成后请启动 `omp` 并执行 `/login`，或自行编辑 `~/.omp/agent/models.yml` 配置模型。
+> 该脚本托管在本仓库（GitHub Raw），**不包含任何真实密钥或私人 CDN**，且绝不会覆盖你已有的 `models.yml` / `config.yml` / `.env`。
+>
+> 当 `~/.omp/agent/models.yml` 不存在时，脚本会自动生成一份 **DeepSeek 官方 API 示例配置**（已配好 `baseUrl`、`compat`、上下文窗口、最大输出与价格参数，仅留空密钥占位 `DEEPSEEK_API_KEY`）。安装完成后请**自行打开 `~/.omp/agent/models.yml` 修改**——填入你自己的 API Key（或设置同名环境变量 `DEEPSEEK_API_KEY` / 更换其他提供商与模型），也可直接在 `omp` 中运行 `/login`。
 >
 > 脚本会通过镜像源故障转移安装最新版 `omp`（若未安装）以及 `omp-i18n-zh-cn`、`omp-hide-update-notice`、`omp-zh-title` 至 `~/.omp/local-plugins/` 并自动挂载；重复运行即可更新插件。如需指定下载镜像，可先设置环境变量 `OMP_GH_MIRROR`。
 

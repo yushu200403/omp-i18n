@@ -3,10 +3,11 @@
 ============================================================================
  Oh My Pi (omp) public one-shot install + plugins script (Windows PowerShell)
  Route: single-file runtime from GitHub Releases (omp-windows-x64.exe)
- No private CDN, no API keys, and NO model configuration (models.yml /
- config.yml / .env are never downloaded or modified). Configure your own
- provider/model manually after installation (e.g. run `omp` then `/login`,
- or create %USERPROFILE%\.omp\agent\models.yml).
+ No private CDN and NO API keys. If %USERPROFILE%\.omp\agent\models.yml does
+ not exist yet, a DeepSeek official API example is written WITHOUT a key
+ (existing models.yml / config.yml / .env are never modified). Open
+ %USERPROFILE%\.omp\agent\models.yml to fill in your own API key or switch
+ models (or run `/login` inside omp).
  Plugins: installed from GitHub archive via mirror failover (no git required),
     extracted to %USERPROFILE%\.omp\local-plugins\<repo>, and mounted via
     `omp plugin link`:
@@ -55,9 +56,12 @@ $Mirror      = $env:OMP_GH_MIRROR
 $OmpDir      = Join-Path $env:LOCALAPPDATA 'Programs\omp'
 $OmpExe      = Join-Path $OmpDir 'omp.exe'
 $AgentDir    = Join-Path $env:USERPROFILE '.omp\agent'
+$ModelsYml   = Join-Path $AgentDir 'models.yml'
+$ModelsYaml  = Join-Path $AgentDir 'models.yaml'
 $PluginBase  = Join-Path $env:USERPROFILE '.omp\local-plugins'
 $PluginLinks = Join-Path $env:USERPROFILE '.omp\plugins\node_modules'
 $Stamp       = Get-Date -Format 'yyyyMMdd-HHmmss'
+$Utf8NoBom   = New-Object System.Text.UTF8Encoding($false)
 $MirrorList  = @(
     'https://gh-proxy.com',
     'https://gh-proxy.org',
@@ -82,7 +86,7 @@ if ($ompProcs) {
 
 Write-Info "Binary target : $OmpExe"
 Write-Info "Plugin target : $PluginBase"
-Write-Info "Model config  : untouched (configure manually after install)"
+Write-Info "Model config  : write DeepSeek example only if missing (no API key)"
 
 # --------------------------- 1. install omp ----------------------------------
 if ($SkipInstall) {
@@ -338,7 +342,70 @@ else {
 $ompCmd = Get-Command omp -ErrorAction SilentlyContinue
 $ompBin = if ($ompCmd) { $ompCmd.Source } elseif (Test-Path $OmpExe) { $OmpExe } else { $null }
 
-# --------------------------- 2. install companion plugins --------------------
+# --------------------------- 2. example models.yml (if missing) --------------
+if ((Test-Path $ModelsYml) -or (Test-Path $ModelsYaml)) {
+    Write-Ok "Existing models.yml/models.yaml found - left untouched"
+}
+else {
+    try {
+        New-Item -ItemType Directory -Force -Path $AgentDir | Out-Null
+        $exampleModels = @'
+# Oh My Pi model configuration example (DeepSeek Official API)
+# NO API key is included. Before using it, either:
+#   1) Set the DEEPSEEK_API_KEY environment variable, OR
+#   2) Replace DEEPSEEK_API_KEY below with your real sk-... API key, OR
+#   3) Run /login inside omp.
+# Get a key at: https://platform.deepseek.com/api_keys
+
+providers:
+  deepseek:
+    baseUrl: https://api.deepseek.com
+    api: openai-completions
+    apiKey: DEEPSEEK_API_KEY
+    compat:
+      supportsDeveloperRole: false
+      supportsReasoningEffort: true
+      maxTokensField: max_tokens
+      supportsToolChoice: false
+      extraBody:
+        thinking:
+          type: enabled
+      reasoningContentField: reasoning_content
+      requiresReasoningContentForToolCalls: true
+      requiresAssistantContentForToolCalls: true
+    models:
+      - id: deepseek-flash
+        name: DeepSeek-V4.1-Flash (Official)
+        reasoning: true
+        input: [text, image]
+        contextWindow: 1000000
+        maxTokens: 384000
+        cost:
+          input: 0.30
+          output: 1.20
+          cacheRead: 0.006
+          cacheWrite: 0
+      - id: deepseek-v4-pro
+        name: DeepSeek-V4-Pro (Official)
+        reasoning: true
+        input: [text]
+        contextWindow: 1000000
+        maxTokens: 384000
+        cost:
+          input: 1.32
+          output: 3.96
+          cacheRead: 0.044
+          cacheWrite: 0
+'@
+        [System.IO.File]::WriteAllText($ModelsYml, $exampleModels, $Utf8NoBom)
+        Write-Ok "Wrote example models.yml (DeepSeek official API, no key): $ModelsYml"
+    }
+    catch {
+        Write-Warn2 "Could not write example models.yml ($($_.Exception.Message))"
+    }
+}
+
+# --------------------------- 3. install companion plugins --------------------
 function Get-PluginZipCandidates([string]$OwnerRepo, [string]$Branch) {
     $direct = "https://github.com/$OwnerRepo/archive/refs/heads/$Branch.zip"
     $urls = @()
@@ -476,6 +543,6 @@ if (-not $SkipPlugins) {
     Write-Ok "Plugins:     $PluginBase (omp-i18n-zh-cn / omp-hide-update-notice / omp-zh-title)"
     Write-Ok "Plugin cmds: /zh | /hide-update | /zh-title   (check with: omp plugin list)"
 }
-Write-Warn2 "Next step:   Configure your own model/API key manually!"
-Write-Info "             Start 'omp' and run '/login', or edit $AgentDir\models.yml and config.yml."
+Write-Warn2 "Next step:   Open $ModelsYml and fill in your API key (or set DEEPSEEK_API_KEY / run '/login' in omp)."
+Write-Info "             (No real API key is included; existing configs are never overwritten.)"
 Write-Info "All done. Happy hacking."

@@ -83,7 +83,7 @@ function scanFileForUiStrings(file: string, target: Map<string, string>, tplTarg
 		const value = literal.value?.trim();
 		if (value === undefined) {
 			const template = literal.raw.trim();
-			if (template.includes("${") && /\b(?:to |match|model|role|provider|selected|shown|hidden|page|filter|search|sort|tier|effort|cost|price|tok|ctx|press |click |esc|enter|tab|space|saved|loaded|found|available|running|pending|failed|done|open|closed|active|enabled|disabled|pinned|assigned|account|count|total|limit|quota|reset|remaining|used|free|fast|slow)\b/i.test(template) && !template.includes("\\x1b") && !template.includes("theme.")) tplTarget.add(`${rel}: ${template}`);
+			if (template.includes("${") && /\b(?:to |match|model|role|provider|selected|shown|hidden|page|filter|search|sort|tier|effort|cost|price|tok|ctx|press |click |esc|enter|tab|space|saved|loaded|found|available|running|pending|failed|done|open|closed|active|enabled|disabled|pinned|assigned|account|count|total|limit|quota|reset|remaining|used|free|fast|slow)\b/i.test(template) && !template.includes("\\x1b") && !template.includes("\x1b") && !template.includes("theme.")) tplTarget.add(`${rel}: ${template}`);
 			continue;
 		}
 		if (!looksLikeUiText(value) || existing.has(value) || target.has(value)) continue;

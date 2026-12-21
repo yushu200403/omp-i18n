@@ -144,7 +144,21 @@ function isProtectedRole(role: string | undefined): boolean {
 	return false;
 }
 
-const renderScopes: boolean[] = [];
+type RenderScope = "none" | "content" | "strict";
+const CONTENT_ROLE_PREFIXES = ["omp.assistant", "omp.user", "omp.recap"];
+const CONTENT_CONTROL_KINDS: Readonly<Record<string, true>> = {
+	button: true, buttons: true, tabs: true, badge: true, toast: true, editor: true, input: true,
+};
+
+function isContentRole(role: string | undefined): boolean {
+	if (!role) return false;
+	for (const prefix of CONTENT_ROLE_PREFIXES) {
+		if (role === prefix || role.startsWith(`${prefix}.`)) return true;
+	}
+	return false;
+}
+
+const renderScopes: RenderScope[] = [];
 const proxyToReal = new WeakMap<UiNodeLike, UiNodeLike>();
 const nodeProxyCache = new WeakMap<UiNodeLike, { kind: string; role: string | undefined; proxy: UiNodeLike }>();
 const placeholderProxyCache = new WeakMap<UiNodeLike, UiNodeLike>();
@@ -155,8 +169,8 @@ const assistantRootProxyCache = new WeakMap<UiNodeLike, UiNodeLike>();
 
 /** request-line.tsx 的状态槽：只改生成的状态标签，不翻提供商、请求 ID 或重试原因。 */
 function translateRequestHead(text: string): string {
-	const retry = text.match(/^(.* · )retry (\d+(?:\/\d+)?) in (\S+)$/);
-	if (retry) return `${retry[1]}重试 ${retry[2]}，剩余 ${retry[3]}`;
+	const retry = text.match(/^(.* · )?retry (\d+(?:\/\d+)?) in (\S+)$/);
+	if (retry) return `${retry[1] ?? ""}重试 ${retry[2]}，剩余 ${retry[3]}`;
 	const ended = text.match(/^ended (\S+) ago$/);
 	if (ended) return `已于 ${ended[1]} 前结束`;
 	if (text === "aborting to retry…") return "正在中止以重试…";
@@ -168,14 +182,21 @@ function translateRequestHead(text: string): string {
 	if (receiving) return `接收中 · ${receiving[1]} 个事件`;
 	const silent = text.match(/^no data (\S+)(?: · ping (\S+) ago)?$/);
 	if (silent) return `无数据 ${silent[1]}${silent[2] ? ` · 距上次心跳 ${silent[2]} 前` : ""}`;
+	const providerRetry = text.match(/^(\d+) provider retr(?:y|ies)$/);
+	if (providerRetry) return `${providerRetry[1]} 次提供商重试`;
+	if (text.startsWith("sent at ")) return `发送于 ${text.slice(8)}`;
+	if (text.startsWith("first token after ")) return `首 Token 耗时 ${text.slice(18)}`;
+	if (text.startsWith("stream silent ")) return `流静默 ${text.slice(14)}`;
+	if (text === "restarting") return "重启中";
+	if (text === "response headers") return "响应头";
 	return text;
 }
 
 function translateRequestDetail(text: string, row: number, span: number): string {
+	if (text === "events/s " || text === "events/s") return text === "events/s " ? "事件/秒 " : "事件/秒";
 	if (span !== 0) return text;
 	if (row === 0) return text.replace(/ · attempt (\d+)$/, " · 第 $1 次尝试");
-	if (row === 1 && text.startsWith("request ")) return `请求 ${text.slice(8)}`;
-	if (text === "events/s ") return "事件/秒 ";
+	if (text.startsWith("request ")) return `请求 ${text.slice(8)}`;
 	if (/^(?:sent \S+ ago|took \S+)(?: · (?:headers \+\S+ \(\d+\)|first event \+\S+|last event \S+ ago))*$/.test(text)) {
 		return text.replace(/^sent (\S+) ago/, "发送于 $1 前").replace(/^took (\S+)/, "耗时 $1")
 			.replace(/ · headers \+([^ ]+)/g, " · 响应头 +$1")
@@ -185,6 +206,10 @@ function translateRequestDetail(text: string, row: number, span: number): string
 	if (/^retry \d+(?:\/\d+)? · /.test(text)) {
 		return text.replace(/^retry (\d+(?:\/\d+)?)/, "重试 $1").replace(/ · waited (\S+)$/, " · 已等待 $1");
 	}
+	if (/^sent at \d{4}-/.test(text)) return `发送于 ${text.slice(8)}`;
+	if (/^\d+ provider retr(?:y|ies)$/.test(text)) return text.replace(/^(\d+) provider retr(?:y|ies)$/, "$1 次提供商重试");
+	if (text.startsWith("first token after ")) return `首 Token 耗时 ${text.slice(18)}`;
+	if (text.startsWith("stream silent ")) return `流静默 ${text.slice(14)}`;
 	return text;
 }
 
@@ -194,7 +219,7 @@ function translateRequestRow(value: unknown, row: number, head: boolean): unknow
 	for (let index = 0; index < value.length; index++) {
 		const span = value[index];
 		if (!span || typeof span !== "object" || typeof span.t !== "string") continue;
-		const text = head ? (index === 0 ? translateRequestHead(span.t) : span.t) : translateRequestDetail(span.t, row, index);
+		const text = head ? translateRequestHead(span.t) : translateRequestDetail(span.t, row, index);
 		if (text !== span.t) (next ??= value.slice())[index] = { ...span, t: text };
 	}
 	return next ?? value;
@@ -202,13 +227,36 @@ function translateRequestRow(value: unknown, row: number, head: boolean): unknow
 
 function translateRequestRows(value: unknown, head: boolean): unknown {
 	if (!Array.isArray(value)) return value;
-	if (head) return value.length === 1 ? translateRequestRow(value, 0, true) : value;
 	let next: unknown[] | undefined;
+	if (head) {
+		const first = value[0];
+		if (first && typeof first === "object" && !Array.isArray(first)) return translateRequestRow(value, 0, true);
+	}
 	for (let index = 0; index < value.length; index++) {
-		const row = translateRequestRow(value[index], index, false);
+		const row = translateRequestRow(value[index], index, head);
 		if (row !== value[index]) (next ??= value.slice())[index] = row;
 	}
 	return next ?? value;
+}
+
+const TURN_USAGE_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+	[/\bCopy answer\b/g, "复制回答"],
+	[/\bthis turn\b/g, "本轮"],
+	[/\btoks\/s\b/g, "Token/s"],
+	[/\btok\/s\b/g, "Token/s"],
+	[/\btokens\b/g, "Token"],
+	[/\btok\b/g, "Token"],
+	[/\breads\b/g, "读取"],
+	[/\bwrites\b/g, "写入"],
+];
+
+function translateTurnUsageText(input: string): string {
+	let text = input;
+	for (const [re, rep] of TURN_USAGE_RULES) {
+		text = text.replace(re, rep);
+		re.lastIndex = 0;
+	}
+	return text;
 }
 
 /** paintAssistant 直接读取这些精确角色的 props，不经过子 painter。 */
@@ -228,12 +276,12 @@ function wrapAssistantMetadata(node: UiNodeLike, usageText = false): UiNodeLike 
 			if (!isEnabled() || !original || typeof original !== "object") return original;
 			const current = original as Record<string, unknown>;
 			if (role === "omp.turn.usage.text" && typeof current.text === "string") {
-				const text = current.text.replace(/\btok\b/g, "Token").replace(/ this turn$/, " 本轮");
+				const text = translateTurnUsageText(current.text);
 				return text === current.text ? original : { ...current, text };
 			}
+			if (role !== "omp.assistant.request") return original;
 			if (!current.term || typeof current.term !== "object") return original;
 			const term = current.term as Record<string, unknown>;
-			if (role !== "omp.assistant.request") return original;
 			const head = translateRequestRows(term.head, true);
 			const details = translateRequestRows(term.details, false);
 			return head === term.head && details === term.details ? original : { ...current, term: { ...term, head, details } };
@@ -296,6 +344,7 @@ function createNodeProxy(
 }
 
 function wrapContext(cx: PaintContextLike): PaintContextLike {
+	if (!cx || typeof cx !== "object") return cx;
 	return new Proxy(cx, {
 		get(target, prop) {
 			const value = Reflect.get(target, prop, target);
@@ -353,7 +402,6 @@ function translateField(
 ): unknown {
 	if (value === null || value === undefined) return value;
 	if (key === "tip" && (role === "omp.welcome" || role?.startsWith("omp.welcome."))) return translateTipValue(value);
-	if (key === "label" && (role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) return translateActionLabel(value);
 	if (typeof value === "string") return translateGlobal(value, Object.hasOwn(SHORT_VALUE_KEYS, key) || kind === "prefs" || kind === "tabs" || kind === "badge");
 	if (Array.isArray(value)) {
 		if (value.length > 0 && value.every(item => typeof item === "string" || (item && typeof item === "object" && "t" in item))) {
@@ -419,7 +467,7 @@ function translateObject(
 			next = translateGlobal(original, false);
 		} else if (key === "meta" && typeof original === "string") {
 			next = translateGlobal(original, false);
-		} else if (key === "text" && (kind === "text" || kind === "button" || kind === "badge" || kind === "toast" || kind === "status" || kind === "menu" || kind === "section" || kind === "card" || role === "omp.welcome" || role === "omp.welcome.tip-text")) {
+		} else if (key === "text" && (kind === "text" || kind === "button" || kind === "badge" || kind === "tabs" || kind === "toast" || kind === "status" || kind === "menu" || kind === "section" || kind === "card" || role === "omp.welcome" || role === "omp.welcome.tip-text")) {
 			next = role === "omp.welcome.tip-text" ? translateTipValue(original) : translateDisplay(original, kind === "tabs" || kind === "badge");
 		} else if (Object.hasOwn(TEXT_KEYS, key)) {
 			next = translateField(key, original, role, kind, depth, seen);
@@ -596,7 +644,8 @@ function wrapPlaceholderOnly(node: UiNodeLike): UiNodeLike {
 
 function wrapAutocompleteSubtree(node: UiNodeLike): UiNodeLike {
 	const real = unwrapNode(node);
-	const role = hostPaint?.roleOf(real);
+	let role: string | undefined;
+	try { role = hostPaint?.roleOf(real); } catch { return real; }
 	if (Object.hasOwn(SKIP_KINDS, real.kind) || isProtectedRole(role)) return real;
 	if (real.kind === "item") return wrapNode(real, "item", "omp.autocomplete.item");
 	const cached = autocompleteProxyCache.get(real);
@@ -639,14 +688,26 @@ function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiN
 				return original;
 			}
 			if (role === "omp.context" && term?.model && typeof term.model === "object") {
-				return { ...rec, term: { ...term, model: wrapDisplayModel(term.model, role) } };
+				const model = wrapDisplayModel(term.model, role);
+				const restInput = { ...rec, term: { ...term, model: undefined } };
+				const rest = translateObject(restInput, role, kind, 0) as Record<string, unknown>;
+				if (model === term.model && rest === restInput) return original;
+				return { ...rest, term: { ...(rest.term as Record<string, unknown> | undefined), model } };
 			}
 			if (role === "omp.model-hub" && term?.hub && typeof term.hub === "object") {
-				return { ...rec, term: { ...term, hub: wrapDisplayModel(term.hub, role) } };
+				const hub = wrapDisplayModel(term.hub, role);
+				const restInput = { ...rec, term: { ...term, hub: undefined } };
+				const rest = translateObject(restInput, role, kind, 0) as Record<string, unknown>;
+				if (hub === term.hub && rest === restInput) return original;
+				return { ...rest, term: { ...(rest.term as Record<string, unknown> | undefined), hub } };
 			}
 			if (role === "omp.errorBanner" && typeof term?.message === "string") {
 				const message = translateErrorText(term.message);
-				if (message !== term.message) return { ...rec, term: { ...term, message } };
+				const restInput = { ...rec, term: { ...term, message: undefined } };
+				const rest = translateObject(restInput, role, kind, 0) as Record<string, unknown>;
+				if (message === term.message && rest === restInput) return original;
+				const nextTerm = { ...(rest.term as Record<string, unknown> | undefined), message };
+				return { ...rest, term: nextTerm };
 			}
 			if (isToolPostProcess(kind, role)) return original;
 			const translated = translateObject(rec, role, kind, 0);
@@ -681,7 +742,7 @@ function makeWrapper(original: PainterFn, kind: string, fixedRole?: string): Pai
 		if (!isEnabled() || !hostPaint) return original(node, cx);
 		maybeWrapLazyRoles();
 		const real = unwrapNode(node);
-		const inherited = renderScopes[renderScopes.length - 1] ?? false;
+		const inherited: RenderScope = renderScopes[renderScopes.length - 1] ?? "none";
 		let role: string | undefined;
 		let roleUnavailable = false;
 		try {
@@ -693,22 +754,56 @@ function makeWrapper(original: PainterFn, kind: string, fixedRole?: string): Pai
 		const assistant = role === "omp.assistant" || role?.startsWith("omp.assistant.");
 		const assistantRoot = kind === "col" && (role === "omp.assistant" || role === "omp.assistant.rewound");
 		const recap = role === "omp.recap" || role?.startsWith("omp.recap.");
-		const protectedTree = inherited || roleUnavailable || Object.hasOwn(SKIP_KINDS, kind) || isProtectedRole(role) || !!recap;
-		renderScopes.push(protectedTree);
+		const isContentContainer = isContentRole(role);
+		const isStrictNode = roleUnavailable || Object.hasOwn(SKIP_KINDS, kind) || (isProtectedRole(role) && !isContentContainer);
+		const nextScope: RenderScope = inherited === "strict" || isStrictNode
+			? "strict"
+			: inherited === "content" || isContentContainer
+				? "content"
+				: "none";
+		renderScopes.push(nextScope);
 		try {
-			// 已处于保护作用域时，不得被输入框或元数据分支重新放行。
-			if (inherited || roleUnavailable || Object.hasOwn(SKIP_KINDS, kind)) return unwrapBlockHits(original(real, wrapContext(cx)));
+			// strict 保护作用域（代码/差异/JSON/密钥/日志等）始终冻结全部后代。
+			if (inherited === "strict" || isStrictNode) return unwrapBlockHits(original(real, cx));
+			// content 作用域（助手/用户/回顾）保护正文与文本节点，但放行明确的界面控件。
+			if (inherited === "content" && !Object.hasOwn(CONTENT_CONTROL_KINDS, kind)) {
+				return unwrapBlockHits(original(real, cx));
+			}
 			if (assistant) {
-				const structuredRequest = assistantRoot && !real.children().some(child => {
-					const props = child.props();
-					return !!props && typeof props === "object" && "role" in props && props.role === "omp.marker.request";
-				});
-				const options = assistantRoot ? { structuredRequest, structuredUsage: true } : undefined;
-				const block = unwrapBlockHits(original(assistantRoot ? wrapAssistantRoot(real) : real, wrapContext(cx)));
+				let hasRequestChild = false;
+				let hasRequestMarker = false;
+				let hasUsageTextSlot = false;
+				if (assistantRoot) {
+					try {
+						for (const child of real.children()) {
+							let cprops: unknown;
+							try { cprops = child.props(); } catch { continue; }
+							if (!cprops || typeof cprops !== "object") continue;
+							const crole = "role" in cprops ? (cprops as { role?: unknown }).role : undefined;
+							if (crole === "omp.marker.request") hasRequestMarker = true;
+							else if (crole === "omp.assistant.request") hasRequestChild = true;
+							else if (crole === "omp.turn.usage") {
+								try {
+									if (child.children().some(slot => slot.kind === "text" && slot.key?.() === "text")) {
+										hasUsageTextSlot = true;
+									}
+								} catch { /* ignore */ }
+							}
+						}
+					} catch { /* ignore */ }
+				}
+				const options = assistantRoot
+					? { structuredRequest: hasRequestChild && !hasRequestMarker, structuredUsage: hasUsageTextSlot }
+					: undefined;
+				const block = unwrapBlockHits(assistantRoot
+					? original(wrapAssistantRoot(real), wrapContext(cx))
+					: original(real, cx));
 				return mapRows(block, row => postProcessAssistantMetaRow(row, options));
 			}
-			if (recap) return mapRows(unwrapBlockHits(original(real, wrapContext(cx))), row => postProcessRecapRow(row));
-			if (protectedTree) return unwrapBlockHits(original(real, wrapContext(cx)));
+			if (recap) return mapRows(unwrapBlockHits(original(real, cx)), row => postProcessRecapRow(row));
+			if (isContentContainer && !Object.hasOwn(CONTENT_CONTROL_KINDS, kind)) {
+				return unwrapBlockHits(original(real, cx));
+			}
 			const displayNode = kind === "editor" || kind === "input" ? wrapPlaceholderOnly(real) : wrapNode(real, kind, role);
 			const block = unwrapBlockHits(original(displayNode, wrapContext(cx)));
 			if (kind === "editor" || kind === "input") return block;

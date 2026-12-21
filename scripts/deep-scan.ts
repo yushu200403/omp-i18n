@@ -184,7 +184,7 @@ function scanFile(file: string, out: Set<string>, isUiStyle: boolean) {
 		if (/(?:\bfrom|\bimport|\brequire|logger\.\w+|\bconsole\.\w+|new\s+Error|new\s+TypeError|new\s+RegExp|case\s+|===|!==|==|!=|\.includes|\.startsWith|\.endsWith|\.get\(|\.set\(|\.has\(|\.on\(|defineRolePainter|definePainter|definePickerLook|defineRoleWidget)\s*\(?$/.test(context.trim())) continue;
 		if (literal.value === null) {
 			const template = literal.raw.trim();
-			if (template.includes("${") && /[a-zA-Z]{3,}/.test(template) && !template.includes("\\x1b") && !template.includes("theme.") && !template.startsWith("omp.")) dynamicTemplates.add(`${path.relative(repo, file).replace(/\\/g, "/")}: ${template}`);
+			if (template.includes("${") && /[a-zA-Z]{3,}/.test(template) && !template.includes("\\x1b") && !template.includes("\x1b") && !template.includes("theme.") && !template.startsWith("omp.")) dynamicTemplates.add(`${path.relative(repo, file).replace(/\\/g, "/")}: ${template}`);
 			continue;
 		}
 		const value = literal.value.trim();

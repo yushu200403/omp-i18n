@@ -338,10 +338,16 @@ install_omp_plugin() {
   local repo_name="${owner_repo##*/}" dest_dir link_path target expected
   dest_dir="${PLUGIN_BASE}/${repo_name}"; link_path="${PLUGIN_LINKS}/${pkg}"
   if [ -L "$link_path" ]; then
-    target="$(cd "$(dirname "$link_path")" && cd "$(readlink "$link_path")" && pwd -P)" || { err "无法解析插件链接：$link_path"; return 1; }
-    if [ -e "$target/.git" ]; then ok "插件 ${pkg} 链接到开发仓库，保持不动"; return 0; fi
-    expected="$(cd "$dest_dir" 2>/dev/null && pwd -P)" || { err "无法解析插件安装目录：$dest_dir"; return 1; }
-    if [ "$target" != "$expected" ]; then err "插件链接指向未知目录，保持不动：$target"; return 1; fi
+    local raw_target
+    raw_target="$(readlink "$link_path")" || { err "无法读取插件链接：$link_path"; return 1; }
+    if [ -d "$link_path" ]; then
+      target="$(cd "$(dirname "$link_path")" && cd "$raw_target" && pwd -P)" || { err "无法解析插件链接：$link_path"; return 1; }
+      if [ -e "$target/.git" ]; then ok "插件 ${pkg} 链接到开发仓库，保持不动"; return 0; fi
+      expected="$(cd "$dest_dir" 2>/dev/null && pwd -P)" || { err "无法解析插件安装目录：$dest_dir"; return 1; }
+      if [ "$target" != "$expected" ]; then err "插件链接指向未知目录，保持不动：$target"; return 1; fi
+    else
+      warn "检测到悬空插件链接，将在安装后重建：$link_path -> $raw_target"
+    fi
   elif [ -e "$link_path" ]; then
     err "插件挂载位置不是符号链接，保持不动：$link_path"; return 1
   fi
@@ -394,8 +400,13 @@ install_omp_plugin() {
   if [ "$had_old" -eq 1 ]; then
     if ! mv "$work/previous" "$dest_dir"; then err "无法恢复插件，备份保留于 $work/previous"; return 1; fi
     omp plugin link "$dest_dir" || err "旧插件目录已恢复，但重新挂载失败：$dest_dir"
-  elif [ -L "$link_path" ] && [ "$(readlink "$link_path")" = "$dest_dir" ]; then
-    rm "$link_path" || { err "无法清理失败挂载：$link_path"; return 1; }
+  elif [ -L "$link_path" ]; then
+    local failed_target failed_expected
+    failed_target="$(readlink "$link_path" 2>/dev/null || true)"
+    failed_expected="$(cd "$dest_dir" 2>/dev/null && pwd -P || printf '%s' "$dest_dir")"
+    if [ "$failed_target" = "$dest_dir" ] || [ "$failed_target" = "$failed_expected" ]; then
+      rm "$link_path" || { err "无法清理失败挂载：$link_path"; return 1; }
+    fi
   fi
   rm -rf "$work" || return 1
   return 1

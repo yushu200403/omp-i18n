@@ -6,6 +6,7 @@ import {
 	getStats,
 	getTopUntranslated,
 	isEnabled,
+	isRecordUntranslated,
 	loadDictionaries,
 	setEnabled,
 	setRecordUntranslated,
@@ -63,13 +64,13 @@ function readConfig(filePath: string): { config: UserConfig; errors: string[] } 
 function writeJsonAtomic(filePath: string, value: unknown): void {
 	const parent = path.dirname(filePath);
 	fs.mkdirSync(parent, { recursive: true });
-	const temporaryDir = fs.mkdtempSync(path.join(parent, ".omp-i18n-"));
+	const temporaryFile = path.join(parent, `.omp-i18n-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`);
 	try {
-		const temporaryFile = path.join(temporaryDir, "data.json");
-		fs.writeFileSync(temporaryFile, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
+		fs.writeFileSync(temporaryFile, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
 		fs.renameSync(temporaryFile, filePath);
-	} finally {
-		fs.rmSync(temporaryDir, { recursive: true, force: true });
+	} catch (error) {
+		try { fs.rmSync(temporaryFile, { force: true }); } catch { /* ignore cleanup errors */ }
+		throw error;
 	}
 }
 
@@ -139,7 +140,8 @@ export function initializeRuntime(pi: PluginAPI, paths: RuntimePaths): void {
 				const entries = getTopUntranslated();
 				const dropped = getStats().untranslatedDropped;
 				if (entries.length === 0 && dropped === 0) {
-					notify("当前没有待导出的未翻译文案，已有导出文件保持不变");
+					const hint = isRecordUntranslated() ? "" : "（采集当前已关闭，可先运行 /zh record on）";
+					notify(`当前没有待导出的未翻译文案，已有导出文件保持不变${hint}`);
 					return;
 				}
 				try {
@@ -162,9 +164,9 @@ export function initializeRuntime(pi: PluginAPI, paths: RuntimePaths): void {
 			const errors = [...readConfig(paths.configPath).errors, ...ds.loadErrors, ...hs.errors];
 			notify([
 				`汉化状态：${isEnabled() ? "已开启" : "已关闭"}`,
-				`词典：${ds.loadedFiles.length} 个文件 / ${ds.entries} 条`,
+				`词典：${ds.loadedFiles.length} 个文件 / ${ds.entries} 条${ds.loadErrors.length > 0 && ds.entries > 0 ? "（当前仍使用先前加载的有效词典）" : ""}`,
 				`渲染拦截：kind=${hs.wrappedKinds} / role=${hs.wrappedRoles}（当前已注册 ${hs.registeredRoles}）`,
-				`未翻译缓存：${ds.untranslatedCount} 条；因容量上限未收录 ${ds.untranslatedDropped} 次`,
+				`未翻译采集：${isRecordUntranslated() ? "已开启" : "已关闭"}；缓存 ${ds.untranslatedCount} 条${ds.untranslatedDropped > 0 ? `；因容量上限未收录 ${ds.untranslatedDropped} 次` : ""}`,
 				`用户覆盖文件：${paths.overridePath}`,
 				...(errors.length > 0 ? [`诊断：\n${[...new Set(errors)].join("\n")}`] : []),
 				"用法：/zh on | off | status | reload | record [on|off] | dump",

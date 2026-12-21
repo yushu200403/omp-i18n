@@ -53,7 +53,11 @@ export function parseDictionaryText(raw: string, file = "词典"): ParsedDiction
 		const start = offset++;
 		while (offset < raw.length) {
 			const character = raw[offset++]!;
-			if (character === "\\") { offset++; continue; }
+			if (character === "\\") {
+				if (offset >= raw.length) fail("字符串未结束");
+				offset++;
+				continue;
+			}
 			if (character === '"') return JSON.parse(raw.slice(start, offset)) as string;
 		}
 		return fail("字符串未结束");
@@ -119,7 +123,7 @@ function protectedTokens(text: string): Map<string, number> {
 	const add = (token: string) => tokens.set(token, (tokens.get(token) ?? 0) + 1);
 	for (const match of text.matchAll(/\{(?:[a-zA-Z_]\w*|(?:key|keys|tap|action):[^{}\r\n]+)\}|\$\d+|\$[A-Z_][A-Z0-9_]*/g)) add(match[0]);
 	for (const match of text.matchAll(/(?<!`)`([^`\r\n]+)`(?!`)/g)) add(`代码：${match[1]}`);
-	for (const match of text.matchAll(/[a-z][a-z0-9+.-]*:\/\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%{}+-]*/gi)) {
+	for (const match of text.matchAll(/[a-z][a-z0-9+.-]*:\/\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%+-]*/gi)) {
 		let url = match[0].replace(/[.,;!?]+$/, "");
 		while (url.endsWith(")") && (url.match(/\)/g)?.length ?? 0) > (url.match(/\(/g)?.length ?? 0)) url = url.slice(0, -1);
 		add(`链接：${url}`);

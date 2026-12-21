@@ -393,18 +393,19 @@ describe("原有汉化覆盖与结构值", () => {
 });
 
 describe("明确原始子树的同步保护", () => {
-	test("代码差异数据及用户子树保护后节点仍可在界面复用", () => {
+	test("代码差异数据严格保护，用户与助手容器保护正文但放行控件", () => {
 		const { cx } = harness();
 		installPainterHooks();
 		const button = ui("button", { text: "Save" });
 		const editor = ui("editor", { placeholder: "Type a message", value: "Save" });
-		const roots = [
-			ui("col", { role: "omp.user" }, [button, editor]),
+		const prose = ui("text", { text: "Save" });
+		const strictRoots = [
 			ui("col", { role: "omp.secret-paste.value" }, [button, editor]),
 			ui("col", { role: "omp.tool.code" }, [button, editor]),
 			...(["code", "diff", "json", "md"] as const).map(kind => ui(kind, {}, [button, editor])),
 		];
-		for (const root of roots) expect(cx.paint(root).rows).toEqual(["Save", "Type a message"]);
+		for (const root of strictRoots) expect(cx.paint(root).rows).toEqual(["Save", "Type a message"]);
+		expect(cx.paint(ui("col", { role: "omp.user" }, [prose, button, editor])).rows).toEqual(["Save", "保存", "输入消息"]);
 		expect(cx.paint(button).rows).toEqual(["保存"]);
 		expect(cx.paint(editor).rows).toEqual(["输入消息"]);
 	});
@@ -419,11 +420,55 @@ describe("明确原始子树的同步保护", () => {
 		expect(cx.paint(ui("code", {}, [nested])).rows).toEqual(["Error: Save", "Type a message"]);
 	});
 
-	test("助手根直接保留元数据覆盖但子绘制不改正文属性", () => {
+	test("助手根保留正文保护同时允许内部控件和占位提示汉化", () => {
 		const { cx } = harness();
 		installPainterHooks();
-		const children = [ui("button", { text: "Save" }), ui("editor", { placeholder: "Type a message" })];
-		expect(cx.paint(ui("col", { role: "omp.assistant" }, children)).rows).toEqual(["Save", "Type a message"]);
+		const children = [ui("text", { text: "Save" }), ui("button", { text: "Save" }), ui("editor", { placeholder: "Type a message" })];
+		expect(cx.paint(ui("col", { role: "omp.assistant" }, children)).rows).toEqual(["Save", "保存", "输入消息"]);
+	});
+
+	test("助手统计完整支持读取写入速率和复制回答且同文正文保持原样", () => {
+		const { registry, cx } = harness();
+		const usageText = { ...ui("text", { text: "Copy answer · 20 tok this turn · 45 toks/s · 3 reads · 2 writes" }), key: () => "text" };
+		const usage = ui("row", { role: "omp.turn.usage" }, [usageText]);
+		const body = ui("md", { text: "20 tok this turn" });
+		registry.defineRolePainter("col", "omp.assistant", node => {
+			const children = node.children();
+			const shown = children[1]!.children().find(child => child.key?.() === "text")!.props() as { text: string };
+			return { rows: [(children[0]!.props() as { text: string }).text, shown.text] };
+		});
+		installPainterHooks();
+		expect(cx.paint(ui("col", { role: "omp.assistant" }, [body, usage])).rows).toEqual([
+			"20 tok this turn",
+			"复制回答 · 20 Token 本轮 · 45 Token/s · 3 读取 · 2 写入",
+		]);
+	});
+
+	test("错误横幅同时翻译标题与消息", () => {
+		const { registry, cx } = harness();
+		registry.definePainter("section", node => {
+			const props = node.props() as { title?: string; term?: { message?: string } };
+			return { rows: [props.title ?? "", props.term?.message ?? ""] };
+		});
+		installPainterHooks();
+		const banner = ui("section", { role: "omp.errorBanner", title: "Save", term: { message: "API error: 429" } });
+		expect(cx.paint(banner).rows[0]).toBe("保存");
+		expect(cx.paint(banner).rows[1]).toContain("触发速率限制");
+	});
+
+	test("无前缀重试状态和请求多段头部仍可前移翻译", () => {
+		const { registry, cx } = harness();
+		const head = [{ t: "retry 2/4 in 5s" }, { t: "2 provider retries" }];
+		const request = ui("section", { role: "omp.assistant.request", term: { head } });
+		registry.defineRolePainter("col", "omp.assistant", node => {
+			const shown = node.children()[0]!.props() as { term: { head: { t: string }[] } };
+			return { rows: shown.term.head.map(span => span.t) };
+		});
+		installPainterHooks();
+		expect(cx.paint(ui("col", { role: "omp.assistant" }, [request])).rows).toEqual([
+			"重试 2/4，剩余 5s",
+			"2 次提供商重试",
+		]);
 	});
 
 	test("受保护工具代码树内酷似工具提示的命令输出仍原样", () => {

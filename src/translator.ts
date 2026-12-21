@@ -555,12 +555,12 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Protected as ephemeral\s+(\S+)\s*\(this session only\)$/, replace: "已作为临时密钥 $1 保护（仅限当前会话）" },
 	{ re: /^WATCHDOG\.yml:\s*(.+)$/, replace: "WATCHDOG.yml：$1" },
 	{ re: /^Task subagent model\s*\(session-only\):\s*(\S+)\.\s*Use \/agents to persist\.?$/, replace: "子智能体模型（仅当前会话）：$1。使用 /agents 持久化。" },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(\S+)\s*\(this session\)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r}模型：${model}（当前会话）` },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(.+)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r}模型：${model}` },
-	{ re: /^(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*\(this session\)$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r} 角色（当前会话）` },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*—\s*auto-selection applies$/, replace: (_m, sc: string | undefined, r: string) => `已清除 ${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r} 角色 — 将自动选择` },
-	{ re: /^([a-z0-9_-]+)\s+fallbacks:\s*(.+)$/, replace: (_m, r: string, ch: string) => `${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r}回退链：${ch}` },
-	{ re: /^([a-z0-9_-]+)\s+fallbacks cleared$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r} 回退链` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(\S+)\s*\(this session\)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${ownValue(MODEL_HUB_TAG_MAP, r) ?? r}模型：${model}（当前会话）` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(.+)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${ownValue(MODEL_HUB_TAG_MAP, r) ?? r}模型：${model}` },
+	{ re: /^(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*\(this session\)$/, replace: (_m, r: string) => `已清除 ${ownValue(MODEL_HUB_TAG_MAP, r) ?? r} 角色（当前会话）` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*—\s*auto-selection applies$/, replace: (_m, sc: string | undefined, r: string) => `已清除 ${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${ownValue(MODEL_HUB_TAG_MAP, r) ?? r} 角色 — 将自动选择` },
+	{ re: /^([a-z0-9_-]+)\s+fallbacks:\s*(.+)$/, replace: (_m, r: string, ch: string) => `${ownValue(MODEL_HUB_TAG_MAP, r) ?? r}回退链：${ch}` },
+	{ re: /^([a-z0-9_-]+)\s+fallbacks cleared$/, replace: (_m, r: string) => `已清除 ${ownValue(MODEL_HUB_TAG_MAP, r) ?? r} 回退链` },
 	{ re: /^Quick-switch cycle:\s*(.+)$/, replace: "快捷切换轮换：$1" },
 	{ re: /^Quick-switch cycle cleared$/, replace: "已清除快捷切换轮换" },
 	{ re: /^(\S+)\s+icon (reset|saved)$/, replace: (_m, name: string, act: string) => `已${act === "reset" ? "重置" : "保存"} ${name} 图标` },
@@ -1358,7 +1358,7 @@ function translateRoleName(role: string): string {
 
 function translateThinkingLabel(level: string): string {
 	const t = level.trim().toLowerCase();
-	return Object.hasOwn(THINKING_LABEL_MAP, t) ? ownValue(THINKING_LABEL_MAP, t)! : level;
+	return ownValue(THINKING_LABEL_MAP, t) ?? level;
 }
 
 function translateShortValue(s: string): string {
@@ -1454,14 +1454,47 @@ export function loadDictionaries(dir?: string, overridePath?: string | null): { 
 			files.push(path.basename(file));
 		} catch (error) { errors.push("读取词典 " + file + " 失败：" + (error instanceof Error ? error.message : String(error))); }
 	};
+	const overrideErrors: string[] = [];
+	const hasOverride = !!(nextOverride && fs.existsSync(nextOverride));
+	const baseErrors: string[] = [];
 	try {
 		const names = fs.readdirSync(nextDir).filter(name => name.endsWith(".json")).sort((a, b) => (priorities.get(a) ?? 0) - (priorities.get(b) ?? 0) || a.localeCompare(b));
-		if (!names.length) errors.push("词典目录中没有 JSON 文件：" + nextDir);
-		for (const name of names) merge(path.join(nextDir, name));
-	} catch (error) { errors.push("读取词典目录失败：" + (error instanceof Error ? error.message : String(error))); }
-	if (nextOverride && fs.existsSync(nextOverride)) merge(nextOverride);
+		if (!names.length) baseErrors.push("词典目录中没有 JSON 文件：" + nextDir);
+		for (const name of names) {
+			const before = errors.length;
+			merge(path.join(nextDir, name));
+			if (errors.length > before) baseErrors.push(...errors.slice(before));
+		}
+	} catch (error) {
+		const message = "读取词典目录失败：" + (error instanceof Error ? error.message : String(error));
+		errors.push(message);
+		baseErrors.push(message);
+	}
+	if (baseErrors.length) {
+		loadErrors = errors;
+		return { files: loadedFiles.length, entries: exactMap.size, errors: [...errors], retained: exactMap.size > 0 };
+	}
+	if (hasOverride) {
+		const before = errors.length;
+		merge(nextOverride!);
+		if (errors.length > before) overrideErrors.push(...errors.slice(before));
+	}
 	loadErrors = errors;
-	if (errors.length) return { files: loadedFiles.length, entries: exactMap.size, errors: [...errors], retained: exactMap.size > 0 };
+	// 重载时覆盖出错仍保留旧词典；冷启动时先提交有效内置词典，避免单个覆盖错误导致全界面回退英文。
+	if (overrideErrors.length && exactMap.size > 0) {
+		return { files: loadedFiles.length, entries: exactMap.size, errors: [...errors], retained: true };
+	}
+	if (overrideErrors.length && exactMap.size === 0) {
+		// 丢弃可能已部分合入的覆盖词条，仅提交已完整校验的内置词典。
+		entries.clear();
+		files.length = 0;
+		const names = fs.readdirSync(nextDir).filter(name => name.endsWith(".json")).sort((a, b) => (priorities.get(a) ?? 0) - (priorities.get(b) ?? 0) || a.localeCompare(b));
+		const savedErrors = [...errors];
+		errors.length = 0;
+		for (const name of names) merge(path.join(nextDir, name));
+		loadErrors = savedErrors;
+		if (errors.length) return { files: 0, entries: 0, errors: savedErrors, retained: false };
+	}
 
 	// 先完成覆盖合并，再从最终键构建去标记键和动态提示模板。
 	const normalized = new Map<string, string>();
@@ -1488,7 +1521,7 @@ export function loadDictionaries(dir?: string, overridePath?: string | null): { 
 	loadedFiles = files;
 	dictDir = nextDir;
 	userOverridePath = nextOverride;
-	return { files: files.length, entries: exactMap.size, errors: [], retained: false };
+	return { files: files.length, entries: exactMap.size, errors: [...loadErrors], retained: false };
 }
 
 export function isEnabled(): boolean {
@@ -1497,6 +1530,10 @@ export function isEnabled(): boolean {
 
 export function setEnabled(value: boolean): void {
 	enabled = value;
+}
+
+export function isRecordUntranslated(): boolean {
+	return recordUntranslated;
 }
 
 export function setRecordUntranslated(value: boolean): void {
@@ -1697,7 +1734,7 @@ export function translateTipValue(val: unknown): unknown {
 	const out: Span[] = [];
 	const used = new Set<Span>();
 	const base = originals.find(span => !span.href && !/\b(?:code|mono|key|kbd)\b/.test(span.s ?? ""));
-	const anchors = originals.filter(span => !span.href && span.t && span.s);
+	const anchors = originals.filter(span => !span.href && span.t.trim().length > 0 && /\b(?:code|mono|key|kbd)\b/.test(span.s ?? ""));
 	const append = (text: string) => {
 		while (text) {
 			let selected: Span | undefined;
@@ -1733,7 +1770,7 @@ export function translateTipValue(val: unknown): unknown {
 		last = selected.end;
 	}
 	append(translated.slice(last));
-	if (originals.some(span => (span.href || /\b(?:code|mono|key|kbd)\b/.test(span.s ?? "")) && !used.has(span))) return val;
+	if (originals.some(span => (span.href || /\b(?:key|kbd)\b/.test(span.s ?? "")) && !used.has(span))) return val;
 	return out;
 }
 
@@ -1943,17 +1980,18 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 			if (isHubScreen) {
 				// Recent-activity tool row (`21:59:20 ✓ bash Checking repo states`)
 				const hubConciseMatch = plainRow.match(/^(\s*[│┃\s]*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
-				if (hubConciseMatch && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, hubConciseMatch[2]!)) {
+				const hubConciseTool = hubConciseMatch ? ownValue(BUILTIN_TOOL_LABEL_MAP, hubConciseMatch[2]!) : undefined;
+				if (hubConciseMatch && hubConciseTool !== undefined) {
 					const tName = hubConciseMatch[2]!;
-					const zhTool = ownValue(BUILTIN_TOOL_LABEL_MAP, tName)!;
 					if (cur.trim() === tName && !plainRow.includes(` ${tName} ${tName}`)) {
 						changed = true;
-						return cur.replace(tName, zhTool);
+						return cur.replace(tName, hubConciseTool);
 					}
 					const inlineM = cur.match(/^(\s*[│┃\s]*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
-					if (inlineM && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, inlineM[2]!)) {
+					const inlineTool = inlineM ? ownValue(BUILTIN_TOOL_LABEL_MAP, inlineM[2]!) : undefined;
+					if (inlineM && inlineTool !== undefined) {
 						changed = true;
-						return `${inlineM[1]}${ownValue(BUILTIN_TOOL_LABEL_MAP, inlineM[2]!)}${cur.slice(inlineM[0].length)}`;
+						return `${inlineM[1]}${inlineTool}${cur.slice(inlineM[0].length)}`;
 					}
 				}
 				for (const [re, rep] of HUB_COLON_HINTS) {
@@ -1978,9 +2016,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const hubLead = cur.match(/^(\s*)/)?.[1] ?? "";
 				const hubTrail = cur.match(/(\s*)$/)?.[1] ?? "";
 				const hubCore = cur.slice(hubLead.length, cur.length - hubTrail.length);
-				if (Object.hasOwn(HUB_EXACT_MAP, hubCore)) {
+				const hubZh = ownValue(HUB_EXACT_MAP, hubCore);
+				if (hubZh !== undefined) {
 					changed = true;
-					return hubLead + ownValue(HUB_EXACT_MAP, hubCore)! + hubTrail;
+					return hubLead + hubZh + hubTrail;
 				}
 				if (/\b(\d+)\s+(running|idle|parked|aborted)\b/.test(cur)) {
 					cur = cur.replace(
@@ -2072,9 +2111,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const rLead = cur.match(/^(\s*)/)?.[1] ?? "";
 				const rTrail = cur.match(/(\s*)$/)?.[1] ?? "";
 				const rCore = cur.slice(rLead.length, cur.length - rTrail.length);
-				if (Object.hasOwn(reportExact, rCore)) {
+				const reportZh = ownValue(reportExact, rCore);
+				if (reportZh !== undefined) {
 					changed = true;
-					return rLead + ownValue(reportExact, rCore)! + rTrail;
+					return rLead + reportZh + rTrail;
 				}
 				const rRules: ReadonlyArray<readonly [RegExp, string]> = [
 					[/^Configured model "([^"]+)" is unavailable\.?$/, '已配置的模型 "$1" 不可用。'],
@@ -2173,9 +2213,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const arLead = cur.match(/^(\s*(?:\|\s*)?)/)?.[1] ?? "";
 				const arTrail = cur.match(/(\s*)$/)?.[1] ?? "";
 				const arCore = cur.slice(arLead.length, cur.length - arTrail.length);
-				if (Object.hasOwn(arExact, arCore)) {
+				const arZh = ownValue(arExact, arCore);
+				if (arZh !== undefined) {
 					changed = true;
-					const zh = ownValue(arExact, arCore)!;
+					const zh = arZh;
 					// Preserve table cell width for fixed-column headers & status cells (`commit`/`status`/`description`/`keep`/etc.)
 					if (arCore === "commit" || arCore === "status" || arCore === "description" || arCore === "keep" || arCore === "discard" || arCore === "crash" || arCore === "checks_failed") {
 						const delta = hostWidth.visibleWidth(arCore) - hostWidth.visibleWidth(zh);
@@ -2250,9 +2291,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const ctxLead = cur.match(/^([│┃\s]*)/)?.[1] ?? "";
 				const ctxTrail = cur.match(/([\s│]*)$/)?.[1] ?? "";
 				const ctxCore = cur.slice(ctxLead.length, cur.length - ctxTrail.length);
-				if (Object.hasOwn(ctxLabels, ctxCore)) {
+				const ctxZh = ownValue(ctxLabels, ctxCore);
+				if (ctxZh !== undefined) {
 					changed = true;
-					const zh = ownValue(ctxLabels, ctxCore)!;
+					const zh = ctxZh;
 					// Keep trailing padding adjusted for CJK width so legend token/share columns stay aligned
 					const delta = hostWidth.visibleWidth(ctxCore) - hostWidth.visibleWidth(zh);
 					if (ctxTrail.length > 0 && delta !== 0 && !ctxTrail.includes("│")) {
@@ -2402,17 +2444,19 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					return `${sLead}… 收起${sTrail}`;
 				}
 				// Live-preview tool call row (`└ grep: pattern`, `└ ✔ bash: npm test`, incl. Nerd Font `tree.hook`)
-				if (/^[│┃\s]*(?:[└╰├]|[^\x00-\x7f])/.test(plainRow) && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, sCore)) {
+				const toolLabelZh = ownValue(BUILTIN_TOOL_LABEL_MAP, sCore);
+				if (/^[│┃\s]*(?:[└╰├]|[^\x00-\x7f])/.test(plainRow) && toolLabelZh !== undefined) {
 					// Avoid rewriting arbitrary text after `: ` by checking `cur` precedes `: ` or end
 					if (!plainRow.includes(`: ${sCore}`)) {
 						changed = true;
-						return `${sLead}${ownValue(BUILTIN_TOOL_LABEL_MAP, sCore)!}${sTrail}`;
+						return `${sLead}${toolLabelZh}${sTrail}`;
 					}
 				}
 				const callMatch = sCore.match(/^((?:[└╰├][─\s]*|[^\x00-\x7f]\s+)(?:[✔✓✘✗⚠]\s*)?)([a-z][a-z0-9_-]*)(?=$|:|\s)/);
-				if (callMatch && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, callMatch[2]!)) {
+				const callToolZh = callMatch ? ownValue(BUILTIN_TOOL_LABEL_MAP, callMatch[2]!) : undefined;
+				if (callMatch && callToolZh !== undefined) {
 					changed = true;
-					return `${sLead}${callMatch[1]}${ownValue(BUILTIN_TOOL_LABEL_MAP, callMatch[2]!)}${sCore.slice(callMatch[0].length)}${sTrail}`;
+					return `${sLead}${callMatch[1]}${callToolZh}${sCore.slice(callMatch[0].length)}${sTrail}`;
 				}
 				return cur;
 			}
@@ -2433,9 +2477,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"updating…": "正在更新…",
 				};
 				const wt = cur.trim();
-				if (Object.hasOwn(wExact, wt)) {
+				const wZh = ownValue(wExact, wt);
+				if (wZh !== undefined) {
 					changed = true;
-					return cur.replace(wt, ownValue(wExact, wt)!);
+					return cur.replace(wt, wZh);
 				}
 			}
 			// 0g3. Todo HUD (`omp.hud.todo`: `TODO`, `done`, `… 3 more stages`)
@@ -2498,9 +2543,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"Loop running": "循环运行中", "Loop paused": "循环已暂停",
 				};
 				const sTrim = cur.trim();
-				if (Object.hasOwn(stMap, sTrim)) {
+				const stZh = ownValue(stMap, sTrim);
+				if (stZh !== undefined) {
 					changed = true;
-					return cur.replace(sTrim, ownValue(stMap, sTrim)!);
+					return cur.replace(sTrim, stZh);
 				}
 				const stRules: ReadonlyArray<readonly [RegExp, string]> = [
 					[/\b(\d+(?:\.\d+)?)%\s+used\b/g, "已用 $1%"],
@@ -2528,9 +2574,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					Log: "日志", Fold: "折叠", "Re-run": "重新运行", "Stop it": "停止", "Back to Main": "返回主会话",
 				};
 				const tt = cur.trim();
-				if (Object.hasOwn(tfMap, tt)) {
+				const tfZh = ownValue(tfMap, tt);
+				if (tfZh !== undefined) {
 					changed = true;
-					return cur.replace(tt, ownValue(tfMap, tt)!);
+					return cur.replace(tt, tfZh);
 				}
 				if (/\b(\d+)\s+tools?\b/.test(cur)) {
 					cur = cur.replace(/\b(\d+)\s+tools?\b/g, "$1 次工具调用");
@@ -2671,7 +2718,8 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"Copied raw SSE stream": "已复制原始 SSE 流",
 				};
 				const rt = cur.trim();
-				if (Object.hasOwn(rExact, rt)) { changed = true; return cur.replace(rt, ownValue(rExact, rt)!); }
+				const rZh = ownValue(rExact, rt);
+				if (rZh !== undefined) { changed = true; return cur.replace(rt, rZh); }
 				if (/^events\s+\d+\s+records\s+\d+/.test(innerPlain)) {
 					const next = cur
 						.replace(/\bevents(\s+\d+)/g, "事件$1")
@@ -2702,7 +2750,8 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					inactive: "未启用", unavailable: "不可用",
 				};
 				const pet = cur.trim();
-				if (Object.hasOwn(peMap, pet)) { changed = true; return cur.replace(pet, ownValue(peMap, pet)!); }
+				const peZh = ownValue(peMap, pet);
+				if (peZh !== undefined) { changed = true; return cur.replace(pet, peZh); }
 			}
 			// 0h. `/jobs` sheet (`omp.jobs.sheet` / `omp.jobs.*`)
 			if (isJobsSheet) {
@@ -3055,17 +3104,15 @@ function countTrailingCharBefore(s: string, end: number, ch: string): number {
 
 /** Common LLM/API/network error explanation patterns (preserves codes, model names, URLs, and retry-after values). */
 const ERROR_EXPLANATION_RULES: ReadonlyArray<readonly [RegExp, string]> = [
-	[/^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/s, "正在重试（$1/$2）：$3"],
-	[/^Retry failed after\s+(\d+)\s+attempts?:\s*(.+)$/s, "重试 $1 次后仍失败：$2"],
-	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)429\b|Too [Mm]any [Rr]equests|Rate limit(?: exceeded| reached)?)\b/i, "触发速率限制（请求过于频繁，429）"],
-	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)529\b|overloaded(?:_error)?|at capacity|capacity exceeded)\b/i, "模型服务当前过载或容量已满"],
-	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)503\b|Service [Uu]navailable)\b/i, "服务暂时不可用（503）"],
-	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)502\b|Bad [Gg]ateway)\b/i, "网关错误（502）"],
-	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)500\b|Internal [Ss]erver [Ee]rror)\b/i, "服务端内部错误（500）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+(?:(?:error|status)\s+)?|(?:api\s+error|request\s+failed|upstream\s+error|error\s+code|status(?:\s+code)?|(?<!\/\/\s)code)\s*[:=]?\s*)429\b|Too [Mm]any [Rr]equests|Rate limit(?: exceeded| reached)?)\b/i, "触发速率限制（请求过于频繁，429）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+(?:(?:error|status)\s+)?|(?:api\s+error|request\s+failed|upstream\s+error|error\s+code|status(?:\s+code)?|(?<!\/\/\s)code)\s*[:=]?\s*)529\b|overloaded(?:_error)?|at capacity|capacity exceeded)\b/i, "模型服务当前过载或容量已满"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+(?:(?:error|status)\s+)?|(?:api\s+error|request\s+failed|upstream\s+error|error\s+code|status(?:\s+code)?|(?<!\/\/\s)code)\s*[:=]?\s*)503\b|Service [Uu]navailable)\b/i, "服务暂时不可用（503）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+(?:(?:error|status)\s+)?|(?:api\s+error|request\s+failed|upstream\s+error|error\s+code|status(?:\s+code)?|(?<!\/\/\s)code)\s*[:=]?\s*)502\b|Bad [Gg]ateway)\b/i, "网关错误（502）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+(?:(?:error|status)\s+)?|(?:api\s+error|request\s+failed|upstream\s+error|error\s+code|status(?:\s+code)?|(?<!\/\/\s)code)\s*[:=]?\s*)500\b|Internal [Ss]erver [Ee]rror)\b/i, "服务端内部错误（500）"],
 	[/\b(?:context[_\s-]*(?:length|window)[_\s-]*exceeded|maximum context length|prompt is too long|exceeds the context window|too many tokens)\b/i, "超出上下文窗口上限"],
 	[/\b(?:invalid[_\s-]*api[_\s-]*key|incorrect api key|authentication failed)\b/i, "API 密钥无效或鉴权失败"],
-	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)401\b|Unauthorized)\b/i, "鉴权失败 / 未授权（401）"],
-	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)403\b|Forbidden)\b/i, "无权访问（403）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+(?:(?:error|status)\s+)?|(?:api\s+error|request\s+failed|upstream\s+error|error\s+code|status(?:\s+code)?|(?<!\/\/\s)code)\s*[:=]?\s*)401\b|Unauthorized)\b/i, "鉴权失败 / 未授权（401）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+(?:(?:error|status)\s+)?|(?:api\s+error|request\s+failed|upstream\s+error|error\s+code|status(?:\s+code)?|(?<!\/\/\s)code)\s*[:=]?\s*)403\b|Forbidden)\b/i, "无权访问（403）"],
 	[/\b(?:insufficient[_\s-]*quota|credit balance is too low|billing[_\s-]*hard[_\s-]*limit|quota exceeded)\b/i, "账户额度不足或触发计费上限"],
 	[/\b(?:ECONNRESET|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|connection error|network error|socket hang up)\b/i, "网络连接异常"],
 	[/\b(?:request timed out|command timed out|operation timed out|timed out)\b/i, "请求/命令超时"],
@@ -3106,7 +3153,7 @@ export function translateErrorText(input: string): string {
 		}
 		// Check high-signal model error patterns — prepend concise Chinese explanation if English sentence
 		let out = line;
-		for (const [re, zh] of ERROR_EXPLANATION_RULES.slice(2, -2)) {
+		for (const [re, zh] of ERROR_EXPLANATION_RULES.slice(0, -2)) {
 			if (re.test(out) && !/[\u4e00-\u9fff]/.test(out)) {
 				out = `${zh} — ${out}`;
 				changed = true;
@@ -3678,8 +3725,9 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 				"No response data": "无响应数据",
 			};
 			const t = cur.trim();
-			if (Object.hasOwn(exactHint, t)) {
-				cur = cur.replace(t, ownValue(exactHint, t)!);
+			const hintZh = ownValue(exactHint, t);
+			if (hintZh !== undefined) {
+				cur = cur.replace(t, hintZh);
 				changed = true;
 			}
 			if (/\bError:\s*/.test(cur)) {
@@ -3886,8 +3934,9 @@ export function postProcessAssistantMetaRow(row: string, options?: { structuredR
 				Canceled: "已取消",
 			};
 			const t = cur.trim();
-			if (Object.hasOwn(map, t)) {
-				cur = cur.replace(t, ownValue(map, t)!);
+			const abortZh = ownValue(map, t);
+			if (abortZh !== undefined) {
+				cur = cur.replace(t, abortZh);
 				changed = true;
 			}
 		}
@@ -4048,8 +4097,9 @@ export function postProcessMcpCanvasRow(row: string, targetWidth?: number): stri
 				changed = true;
 			} else {
 				const trimmed = cur.trim();
-				if (Object.hasOwn(MCP_STATUS_WORD_MAP, trimmed)) {
-					cur = cur.replace(trimmed, ownValue(MCP_STATUS_WORD_MAP, trimmed)!);
+				const mcpStatusZh = ownValue(MCP_STATUS_WORD_MAP, trimmed);
+				if (mcpStatusZh !== undefined) {
+					cur = cur.replace(trimmed, mcpStatusZh);
 					changed = true;
 				}
 			}

@@ -167,7 +167,7 @@ describe("翻译来源与结构保护", () => {
 describe("错误解释与自有属性查表", () => {
 	test("HTTP诊断必须有协议状态上下文或已知错误短语", () => {
 		for (const text of ["500 tokens", "line500", "line 500", "port 503", "localhost:429", "/tmp/401/file", "processed 403 records", "529 tokens"]) expect(translateErrorText(text)).toBe(text);
-		for (const text of ["HTTP 500", "HTTP/1.1 503", "status code: 429", "status=502", "Internal Server Error", "Unauthorized"]) expect(translateErrorText(text)).not.toBe(text);
+		for (const text of ["HTTP 500", "HTTP/1.1 503", "HTTP error 502", "API error: 429", "Request failed 500", "Upstream error 503", "code=401", "status code: 429", "status=502", "Internal Server Error", "Unauthorized"]) expect(translateErrorText(text)).not.toBe(text);
 	});
 
 	test("原型成员名称不作为词典或状态映射命中", () => {
@@ -249,6 +249,28 @@ describe("词典事务与提示结构", () => {
 		expect(loaded.errors).toEqual([]);
 		expect(loaded.retained).toBe(false);
 		expect(translateGlobal("Settings")).toBe("新设置");
+	});
+
+	test("冷启动时用户覆盖损坏不丢弃内置词典", () => {
+		const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "omp-i18n-cold-"));
+		try {
+			const base = path.join(emptyDir, "base.json");
+			const override = path.join(emptyDir, "override.data");
+			fs.writeFileSync(base, '{"Settings":"设置"}');
+			fs.writeFileSync(override, "{损坏");
+			const script = `
+				import { loadDictionaries, translateGlobal } from ${JSON.stringify(path.resolve(import.meta.dir, "../src/translator.ts"))};
+				const res = loadDictionaries(${JSON.stringify(emptyDir)}, ${JSON.stringify(override)});
+				console.log(JSON.stringify({ retained: res.retained, errors: res.errors.length, settings: translateGlobal("Settings") }));
+			`;
+			const result = Bun.spawnSync([process.execPath, "-e", script]);
+			expect(result.exitCode).toBe(0);
+			const parsed = JSON.parse(new TextDecoder().decode(result.stdout).trim());
+			expect(parsed.errors).toBeGreaterThan(0);
+			expect(parsed.settings).toBe("设置");
+		} finally {
+			fs.rmSync(emptyDir, { recursive: true, force: true });
+		}
 	});
 
 	test("最终Tip覆盖同时重建去标记键及动态占位符模板", () => {

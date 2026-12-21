@@ -105,17 +105,15 @@ function Get-OmpVersion([string]$Path) {
 
 function Assert-OmpAsset([string]$Path, [string]$ExpectedHash, [long]$ExpectedSize) {
     $file = Get-Item -LiteralPath $Path -ErrorAction Stop
-    if ($file.Length -ne $ExpectedSize -or $file.Length -lt 10MB) { throw '二进制大小与官方发布记录不符。' }
+    if ($file.Length -ne $ExpectedSize) { throw '二进制大小与官方发布记录不符。' }
     $actualHash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
     if ($actualHash -ne $ExpectedHash) { throw '二进制 SHA-256 与官方发布记录不符。' }
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
     if ($signature.Status -eq 'NotSigned') {
         Write-Warn2 '此资产没有 Authenticode 签名，已使用官方发布记录中的 SHA-256 验证来源与完整性。'
     }
-    elseif ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
-        $signature.SignerCertificate.Subject -notmatch '(?:^|,\s*)CN=[^,\s][^,]*' -or
-        @($signature.SignerCertificate.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | Where-Object { $_.Value -eq '1.3.6.1.5.5.7.3.3' }).Count -eq 0) {
-        throw "Authenticode 签名或代码签名发布者无效：$($signature.Status)"
+    elseif ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
+        throw "Authenticode 签名无效或不可信：$($signature.Status)"
     }
     else {
         Write-Info "Authenticode 发布者：$($signature.SignerCertificate.Subject)（文件摘要已与官方资产核对）"
@@ -136,7 +134,9 @@ function Switch-OmpBinary([string]$Candidate, [string]$Destination, [string]$Exp
         }
         catch {
             $failure = $_
-            if ($switched) { Remove-Item -LiteralPath $Destination -Force -ErrorAction Stop }
+            if ($switched) {
+                try { Remove-Item -LiteralPath $Destination -Force -ErrorAction Stop } catch { }
+            }
             if ($hadOld) { Move-Item -LiteralPath $backup -Destination $Destination -ErrorAction Stop }
             throw $failure
         }
@@ -584,7 +584,8 @@ function Install-OmpPlugin([string]$PkgName, [string]$OwnerRepo, [string]$Branch
             }
             else {
                 $failedLink = Get-Item -LiteralPath $linkPath -Force -ErrorAction SilentlyContinue
-                if ($failedLink -and $failedLink.Target -and ([string]@($failedLink.Target)[0] -ieq $destDir)) {
+                $failedTarget = if ($failedLink -and $failedLink.Target) { [string]@($failedLink.Target)[0] } else { $null }
+                if ($failedTarget -and ([IO.Path]::GetFullPath($failedTarget).TrimEnd('\', '/') -ieq [IO.Path]::GetFullPath($destDir).TrimEnd('\', '/'))) {
                     [IO.Directory]::Delete($linkPath)
                 }
             }

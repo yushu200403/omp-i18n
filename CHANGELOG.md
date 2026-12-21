@@ -2,6 +2,14 @@
 
 本文件从 `v0.6.0` 开始记录版本变更。更早版本请参见仓库标签和提交历史。
 
+## [0.6.4] - 2026-12-21
+
+兼容性基准：oh-my-pi `v19.8.4`。本插件不修改宿主二进制。
+
+### 修复
+
+- 修复 `Snapcompacted` 等无连字符/空格变体压缩横线提示未汉化的问题：补充 `Snapcompacted` / `Smolscanned` 精确词条，并将横线匹配放宽为单侧 `─+` 及 `snap[\s-]?compacted`、`remote[\s-]?compacted`、`soft[\s-]?compacted`、`auto[\s-]?compacted`、`handed[\s-]?off`、`smol[\s-]?scanned`。
+
 ## [0.6.3] - 2026-12-21
 
 兼容性基准：oh-my-pi `v19.8.4`。本插件不修改宿主二进制。
@@ -93,6 +101,7 @@
 - 保留现有混排汉化覆盖，不将尚未获得独立显示接口的路径静默退回英文。彻底消除剩余歧义需要宿主提供标签格式化、语言表或结构化来源信息；需要绝对原文显示时可执行 `/zh off`。
 - Windows 真实 TUI 已验证状态命令、开关与设置页；请求状态由定向回归验证，未发送真实模型请求。离线安装测试不代表真实网络安装或 macOS 实机验证。
 
+[0.6.4]: https://github.com/yushu200403/omp-i18n/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/yushu200403/omp-i18n/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/yushu200403/omp-i18n/compare/v0.6.0...v0.6.2
 [0.6.1]: https://github.com/yushu200403/omp-i18n/compare/v0.6.0...v0.6.1

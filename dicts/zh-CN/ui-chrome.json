@@ -480,8 +480,10 @@
   "Compaction summary": "压缩摘要",
   "remote-compacted": "远程压缩",
   "snap-compacted": "快照压缩",
+  "Snapcompacted": "快照压缩",
   "soft-compacted": "软压缩",
   "handed-off": "已交接",
   "shaken": "已精简",
+  "Smolscanned": "小模型压缩",
   "Handoff": "交接"
 }

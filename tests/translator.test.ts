@@ -219,6 +219,13 @@ describe("词典事务与提示结构", () => {
 		expect(plainCompactedOut).toContain("已压缩");
 		expect(width(plainCompactedOut)).toBe(width(plainCompacted));
 		expect(postProcessChromeRow("─── Compacted from 120,000 to 45,000 tokens ───", 80, "omp.divider")).toContain("已压缩：120,000 → 45,000 Token");
+		expect(translateGlobal("Snapcompacted")).toBe("快照压缩");
+		const snapRow = "─── Snapcompacted · ctrl+o ───";
+		const snapOut = postProcessChromeRow(snapRow, 80);
+		expect(snapOut).toContain("快照压缩");
+		expect(snapOut).not.toContain("Snapcompacted");
+		expect(width(snapOut)).toBe(width(snapRow));
+		expect(postProcessChromeRow("─ snapcompacted · 120K→45K ─", 80, "omp.compaction")).toContain("快照压缩");
 	});
 
 	test("覆盖词典缺失动态键位占位符时保留旧状态", () => {

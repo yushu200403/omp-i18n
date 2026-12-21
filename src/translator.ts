@@ -1897,7 +1897,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		role === "omp.fleet" || role?.startsWith("omp.fleet.");
 	const plainRow = row.replace(ANSI_RE, "");
 	const isCompactionDividerLine =
-		/^\s*─{2,}.*\b(?:remote-compacted|snap-compacted|soft-compacted|auto-compacted|compacted|handed-off|shaken|compaction summary|branch summary|context compacted|context was compacted)\b.*─{2,}\s*$/i.test(plainRow);
+		/^\s*─+.*\b(?:remote[\s-]?compacted|snap[\s-]?compacted|soft[\s-]?compacted|auto[\s-]?compacted|compacted|handed[\s-]?off|smol[\s-]?scanned|shaken|compaction summary|branch summary|context compacted|context was compacted)\b.*─+\s*$/i.test(plainRow);
 	const isCompactionDivider = isCompactionDividerRole || isCompactionDividerLine;
 	const isModelKindRow =
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
@@ -2561,11 +2561,12 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\bCompaction summary ready\b/gi, "压缩摘要已就绪"],
 					[/\bCompaction summary\b/gi, "压缩摘要"],
 					[/\bBranch summary\b/gi, "分支摘要"],
-					[/\bremote-compacted\b/gi, "远程压缩"],
-					[/\bsnap-compacted\b/gi, "快照压缩"],
-					[/\bsoft-compacted\b/gi, "软压缩"],
-					[/\bauto-compacted\b/gi, "自动压缩"],
-					[/\bhanded-off\b/gi, "已交接"],
+					[/\bremote[\s-]?compacted\b/gi, "远程压缩"],
+					[/\bsnap[\s-]?compacted\b/gi, "快照压缩"],
+					[/\bsoft[\s-]?compacted\b/gi, "软压缩"],
+					[/\bauto[\s-]?compacted\b/gi, "自动压缩"],
+					[/\bhanded[\s-]?off\b/gi, "已交接"],
+					[/\bsmol[\s-]?scanned\b/gi, "小模型压缩"],
 					[/\bCompacted once\b/gi, "已压缩 1 次"],
 					[/\bCompacted\s+(\d+)\s+times\b/gi, "已压缩 $1 次"],
 					[/\bcompacted\b/gi, "已压缩"],

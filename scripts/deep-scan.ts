@@ -12,28 +12,27 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { formatDictionaryIssue, getDictionaryNoiseReason, hasTranslation, readDictionaries } from "./dictionary-validation";
+import { requireDirectory, requireFiles, saveDynamicTemplates, sourceLiterals, writeScanMetadata } from "./scan-support";
 
 const repo = process.env.OMP_SRC_DIR || process.argv[2] || "";
 if (!repo) {
-	console.error("Usage: OMP_SRC_DIR=/path/to/oh-my-pi bun scripts/deep-scan.ts");
+	console.error("用法：OMP_SRC_DIR=<上游源码目录> bun scripts/deep-scan.ts");
 	process.exit(1);
 }
 const caSrc = path.join(repo, "packages/coding-agent/src");
 const tuiSrc = path.join(repo, "packages/tui/src");
+requireDirectory(caSrc);
+requireDirectory(tuiSrc);
 const dictDir = path.resolve(import.meta.dir, "..", "dicts/zh-CN");
 const outDir = path.resolve(import.meta.dir, "..", "extracted");
 
-// Load ALL existing keys across dicts/zh-CN/*.json
-const existing = new Set<string>();
-for (const f of fs.readdirSync(dictDir)) {
-	if (!f.endsWith(".json")) continue;
-	const obj = JSON.parse(fs.readFileSync(path.join(dictDir, f), "utf8")) as Record<string, string>;
-	for (const k of Object.keys(obj)) existing.add(k.trim());
-}
-
-// Also load keys already matched by src/translator.ts CHROME_REPLACEMENTS / SHORT_VALUES / TEMPLATE_RULES
-const trSrc = fs.readFileSync(path.resolve(import.meta.dir, "..", "src/translator.ts"), "utf8");
-for (const m of trSrc.matchAll(/\["([^"]+)",\s*"[^"]+"\]/g)) existing.add(m[1]!.trim());
+// 只把有合法译值的精确键视为已覆盖，不推测运行时替换规则。
+const dictionary = readDictionaries(dictDir);
+for (const issue of dictionary.errors) console.error(`词典错误：${formatDictionaryIssue(issue)}`);
+if (dictionary.errors.length) process.exitCode = 1;
+const existing = new Set([...dictionary.entries.keys()].filter(key => hasTranslation(dictionary.entries, key)));
+fs.mkdirSync(outDir, { recursive: true });
 
 function walk(dir: string, exts: string[], out: string[] = []): string[] {
 	if (!fs.existsSync(dir)) return out;
@@ -47,46 +46,6 @@ function walk(dir: string, exts: string[], out: string[] = []): string[] {
 		}
 	}
 	return out;
-}
-
-function skipString(src: string, start: number): { value: string | null; end: number; isTemplate: boolean } {
-	const q = src[start]!;
-	let i = start + 1;
-	let out = "";
-	let dynamic = false;
-	while (i < src.length) {
-		const ch = src[i]!;
-		if (ch === "\\") {
-			const n = src[i + 1];
-			if (n === undefined) return { value: null, end: src.length, isTemplate: q === "`" };
-			if (n === "n") out += "\n";
-			else if (n === "t") out += "\t";
-			else if (n === "r") out += "\r";
-			else out += n;
-			i += 2;
-			continue;
-		}
-		if (q === "`" && ch === "$" && src[i + 1] === "{") {
-			dynamic = true;
-			i += 2;
-			let d = 1;
-			while (i < src.length && d > 0) {
-				const c = src[i]!;
-				if (c === '"' || c === "'" || c === "`") {
-					i = skipString(src, i).end;
-					continue;
-				}
-				if (c === "{") d++;
-				else if (c === "}") d--;
-				i++;
-			}
-			continue;
-		}
-		if (ch === q) return { value: dynamic ? null : out, end: i + 1, isTemplate: q === "`" };
-		out += ch;
-		i++;
-	}
-	return { value: null, end: i, isTemplate: q === "`" };
 }
 
 const SKIP_EXACT = new Set([
@@ -114,6 +73,7 @@ const SKIP_EXACT = new Set([
 
 function isUiPhrase(raw: string): boolean {
 	const s = raw.trim();
+	if (getDictionaryNoiseReason(s)) return false;
 	if (s.length < 3 || s.length > 180) return false;
 	if (!/[a-zA-Z]{2,}/.test(s)) return false;
 	if (existing.has(s) || SKIP_EXACT.has(s)) return false;
@@ -213,63 +173,27 @@ const buckets: Bucket[] = [
 ];
 
 // High-precision scan: extract strings from UI-facing contexts AND standalone human sentences inside UI style/painter files
+for (const bucket of buckets) requireFiles(bucket.files, bucket.name);
 const seenGlobal = new Set<string>(existing);
 const dynamicTemplates = new Set<string>();
 
 function scanFile(file: string, out: Set<string>, isUiStyle: boolean) {
 	const src = fs.readFileSync(file, "utf8");
-	// Strip comments properly while preserving string positions
-	let i = 0;
-	let prevToken = "";
-	while (i < src.length) {
-		const ch = src[i]!;
-		if (ch === "/" && src[i + 1] === "/") {
-			const nl = src.indexOf("\n", i + 2);
-			i = nl === -1 ? src.length : nl + 1;
+	for (const literal of sourceLiterals(src)) {
+		const context = src.slice(Math.max(0, literal.start - 100), literal.start);
+		if (/(?:\bfrom|\bimport|\brequire|logger\.\w+|\bconsole\.\w+|new\s+Error|new\s+TypeError|new\s+RegExp|case\s+|===|!==|==|!=|\.includes|\.startsWith|\.endsWith|\.get\(|\.set\(|\.has\(|\.on\(|defineRolePainter|definePainter|definePickerLook|defineRoleWidget)\s*\(?$/.test(context.trim())) continue;
+		if (literal.value === null) {
+			const template = literal.raw.trim();
+			if (template.includes("${") && /[a-zA-Z]{3,}/.test(template) && !template.includes("\\x1b") && !template.includes("theme.") && !template.startsWith("omp.")) dynamicTemplates.add(`${path.relative(repo, file).replace(/\\/g, "/")}: ${template}`);
 			continue;
 		}
-		if (ch === "/" && src[i + 1] === "*") {
-			const end = src.indexOf("*/", i + 2);
-			i = end === -1 ? src.length : end + 2;
-			continue;
+		const value = literal.value.trim();
+		if (!isUiPhrase(value) || seenGlobal.has(value)) continue;
+		const isUiProperty = /(?:label|title|head|header|desc|description|detail|hint|footer|empty|placeholder|subtitle|caption|tooltip|confirmLabel|cancelLabel|okLabel|summary|warning|note|message|status|badge|text|prompt|body|reason|heading|section|tab|button|showStatus|showWarning|showError|notify|confirm|select|input|report|output|warn|return|\?\?|\?|:)\s*[:(]?\s*$/.test(context);
+		if (isUiStyle ? isUiProperty || /\s/.test(value) || /^[A-Z][a-z]{3,}$/.test(value) : isUiProperty) {
+			out.add(value); seenGlobal.add(value);
 		}
-		if (ch === '"' || ch === "'" || ch === "`") {
-			const res = skipString(src, i);
-			// Ignore import/from/require/throw/logger/debug strings
-			const lookback = src.slice(Math.max(0, i - 60), i);
-			const isSkipCtx =
-				/(?:\bfrom|\bimport|\brequire|logger\.\w+|\bconsole\.\w+|new\s+Error|new\s+TypeError|new\s+RegExp|case\s+|===|!==|==|!=|\.includes|\.startsWith|\.endsWith|\.get\(|\.set\(|\.has\(|\.on\(|defineRolePainter|definePainter|definePickerLook|defineRoleWidget)\s*\(?$/.test(lookback.trim());
-
-			if (!isSkipCtx && res.value !== null) {
-				const v = res.value.trim();
-				if (isUiPhrase(v) && !seenGlobal.has(v)) {
-					// In UI style/painter/setup/forms files accept all human phrases; in view-models/controllers require UI property or call context
-					const isUiProp = /(?:label|title|head|header|desc|description|detail|hint|footer|empty|placeholder|subtitle|caption|tooltip|confirmLabel|cancelLabel|okLabel|summary|warning|note|message|status|badge|text|prompt|body|reason|heading|section|tab|button|showStatus|showWarning|showError|notify|confirm|select|input|report|output|warn|return|\?\?|\?|:)\s*[:(]?\s*$/.test(lookback);
-					const isMultiWord = /\s/.test(v);
-					if (isUiStyle ? (isUiProp || isMultiWord || /^[A-Z][a-z]{3,}$/.test(v)) : isUiProp) {
-						out.add(v);
-						seenGlobal.add(v);
-					}
-				}
-			} else if (!isSkipCtx && res.isTemplate && res.value === null) {
-				const rawTpl = src.slice(i + 1, res.end - 1).trim();
-				if (rawTpl.length >= 6 && rawTpl.length <= 130 && !rawTpl.includes("\n") && !rawTpl.includes("\\x1b") && !rawTpl.includes("theme.") && /[a-zA-Z]{3,}/.test(rawTpl) && !rawTpl.startsWith("omp.")) {
-					dynamicTemplates.add(`${path.basename(file)}: ${rawTpl}`);
-				}
-			}
-			i = res.end;
-			continue;
-		}
-		if (/[a-zA-Z_]/.test(ch)) {
-			let j = i + 1;
-			while (j < src.length && /[a-zA-Z0-9_]/.test(src[j]!)) j++;
-			prevToken = src.slice(i, j);
-			i = j;
-			continue;
-		}
-		i++;
 	}
-	void prevToken;
 }
 
 for (const b of buckets) {
@@ -280,10 +204,12 @@ for (const b of buckets) {
 	}
 	const arr = [...b.strings].sort((a, b2) => a.localeCompare(b2));
 	fs.writeFileSync(path.join(outDir, `${b.name}.json`), JSON.stringify(arr, null, 2) + "\n", "utf8");
-	console.log(`${b.name.padEnd(28)}: ${arr.length} new strings (from ${b.files.length} files)`);
+	console.log(`${b.name.padEnd(28)}: ${arr.length} 条新字符串（扫描 ${b.files.length} 个文件）`);
 }
 
-// Save filtered dynamic templates
-const tplArr = [...dynamicTemplates].sort().slice(0, 600);
-fs.writeFileSync(path.join(outDir, "deep-dynamic-templates.txt"), tplArr.join("\n") + "\n", "utf8");
-console.log(`${"deep-dynamic-templates".padEnd(28)}: ${dynamicTemplates.size} total (saved top ${tplArr.length})`);
+// 全量保存动态模板，人工审查清单不截断。
+const saved = saveDynamicTemplates(path.join(outDir, "deep-dynamic-templates.txt"), dynamicTemplates);
+writeScanMetadata(outDir, "deep-scan", repo, buckets.flatMap(bucket => bucket.files), {
+	...Object.fromEntries(buckets.map(bucket => [bucket.name, bucket.strings.size])), 动态模板: saved,
+});
+console.log(`动态模板：发现 ${dynamicTemplates.size} 条，已保存全部 ${saved} 条。`);

@@ -1,24 +1,26 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { formatDictionaryIssue, getDictionaryNoiseReason, hasTranslation, readDictionaries } from "./dictionary-validation";
+import { requireDirectory, requireFiles, sourceLiterals, writeScanMetadata } from "./scan-support";
 
 const repo = process.env.OMP_SRC_DIR || process.argv[2] || "";
 if (!repo) {
-	console.error("Usage: OMP_SRC_DIR=/path/to/oh-my-pi bun scripts/deep-scan-clean.ts");
+	console.error("用法：OMP_SRC_DIR=<上游源码目录> bun scripts/deep-scan-clean.ts");
 	process.exit(1);
 }
 const caSrc = path.join(repo, "packages/coding-agent/src");
+requireDirectory(caSrc);
 const dictDir = path.resolve(import.meta.dir, "..", "dicts/zh-CN");
 const outDir = path.resolve(import.meta.dir, "..", "extracted");
 
-const existing = new Set<string>();
-for (const f of fs.readdirSync(dictDir)) {
-	if (!f.endsWith(".json")) continue;
-	const obj = JSON.parse(fs.readFileSync(path.join(dictDir, f), "utf8")) as Record<string, string>;
-	for (const k of Object.keys(obj)) existing.add(k.trim());
-}
+const dictionary = readDictionaries(dictDir);
+for (const issue of dictionary.errors) console.error(`词典错误：${formatDictionaryIssue(issue)}`);
+if (dictionary.errors.length) process.exitCode = 1;
+const existing = new Set([...dictionary.entries.keys()].filter(key => hasTranslation(dictionary.entries, key)));
 
 function isCleanPhrase(s: string): boolean {
 	const t = s.trim();
+	if (getDictionaryNoiseReason(t)) return false;
 	if (t.length < 2 || t.length > 160) return false;
 	if (!/[a-zA-Z]{2,}/.test(t)) return false;
 	if (existing.has(t)) return false;
@@ -37,8 +39,11 @@ function isCleanPhrase(s: string): boolean {
 }
 
 function cleanFile(name: string): string[] {
-	const arr = JSON.parse(fs.readFileSync(path.join(outDir, name), "utf8")) as string[];
-	return [...new Set(arr.filter(isCleanPhrase))];
+	const file = path.join(outDir, name);
+	requireFiles([file], "深度扫描产物");
+	const arr: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+	if (!Array.isArray(arr) || !arr.every(item => typeof item === "string")) throw new Error(`扫描产物必须是字符串数组：${file}`);
+	return [...new Set((arr as string[]).filter(isCleanPhrase))];
 }
 
 // 1. Clean existing deep scan outputs
@@ -69,36 +74,31 @@ const interactiveFiles = [
 	...walk(path.join(caSrc, "modes/interactive"), [".ts", ".tsx"]),
 	...walk(path.join(caSrc, "modes/controllers"), [".ts", ".tsx"]),
 	...walk(path.join(caSrc, "cli/git-tui"), [".ts", ".tsx"]),
-].filter(f => fs.existsSync(f));
+];
+requireFiles(interactiveFiles, "交互界面源码");
 
 for (const f of interactiveFiles) {
 	const src = fs.readFileSync(f, "utf8");
-	// showStatus / showWarning / showError / notify / confirm / select / input / title / placeholder / label
-	for (const m of src.matchAll(/\b(?:showStatus|showWarning|showError|notify|confirm|setStatus|setTitle)\(\s*(["'])((?:\\.|(?!\1).){3,150})\1/g)) {
-		const v = m[2]!.trim();
-		if (isCleanPhrase(v) && !seen.has(v)) {
-			extra.add(v);
-			seen.add(v);
-		}
-	}
-	for (const m of src.matchAll(/\b(?:title|label|empty|placeholder|hint|footer|confirmLabel|cancelLabel|description|detail|summary|message|heading)\s*:\s*(["'])((?:\\.|(?!\1).){3,150})\1/g)) {
-		const v = m[2]!.trim();
-		if (isCleanPhrase(v) && !seen.has(v)) {
-			extra.add(v);
-			seen.add(v);
-		}
+	for (const literal of sourceLiterals(src)) {
+		if (literal.value === null) continue;
+		const context = src.slice(Math.max(0, literal.start - 100), literal.start);
+		if (!/\b(?:(?:showStatus|showWarning|showError|notify|confirm|setStatus|setTitle)\(\s*|(?:title|label|empty|placeholder|hint|footer|confirmLabel|cancelLabel|description|detail|summary|message|heading)\s*:\s*)$/.test(context)) continue;
+		const value = literal.value.trim();
+		if (isCleanPhrase(value) && !seen.has(value)) { extra.add(value); seen.add(value); }
 	}
 }
 
 // High-signal UI labels in ui/styles/tools/* (headers, status badges, empty labels)
 const toolFiles = walk(path.join(caSrc, "ui/styles/tools"), [".ts", ".tsx"]);
+requireFiles(toolFiles, "工具界面源码");
 for (const f of toolFiles) {
 	const src = fs.readFileSync(f, "utf8");
-	for (const m of src.matchAll(/\b(?:title|label|empty|hint|summary|status|badge|placeholder|heading)\s*:\s*(["'])((?:\\.|(?!\1).){3,80})\1/g)) {
-		const v = m[2]!.trim();
-		if (isCleanPhrase(v) && !seen.has(v) && /^[A-Z(]/.test(v)) {
-			extra.add(v);
-			seen.add(v);
+	for (const literal of sourceLiterals(src)) {
+		if (literal.value === null) continue;
+		const context = src.slice(Math.max(0, literal.start - 100), literal.start);
+		const value = literal.value.trim();
+		if (/\b(?:title|label|empty|hint|summary|status|badge|placeholder|heading)\s*:\s*$/.test(context) && isCleanPhrase(value) && !seen.has(value) && /^[A-Z(]/.test(value)) {
+			extra.add(value); seen.add(value);
 		}
 	}
 }
@@ -110,9 +110,12 @@ fs.writeFileSync(path.join(outDir, "v2-setup-forms-apps.json"), JSON.stringify(s
 fs.writeFileSync(path.join(outDir, "v2-tools-viewmodels.json"), JSON.stringify(toolsVm, null, 2) + "\n", "utf8");
 fs.writeFileSync(path.join(outDir, "v2-interactive-git-tools.json"), JSON.stringify(extraArr, null, 2) + "\n", "utf8");
 
-console.log("=== Clean v2 Extraction Summary ===");
+writeScanMetadata(outDir, "deep-scan-clean", repo, [...interactiveFiles, ...toolFiles], {
+	选择面板: pickers.length, 设置表单应用: setupApps.length, 工具视图: toolsVm.length, 交互界面: extraArr.length,
+});
+console.log("=== 清理提取统计 ===");
 console.log(`  v2-pickers-panels.json        : ${pickers.length}`);
 console.log(`  v2-setup-forms-apps.json      : ${setupApps.length}`);
 console.log(`  v2-tools-viewmodels.json      : ${toolsVm.length}`);
 console.log(`  v2-interactive-git-tools.json : ${extraArr.length}`);
-console.log(`  TOTAL brand-new clean strings : ${pickers.length + setupApps.length + toolsVm.length + extraArr.length}`);
+console.log(`  新增有效字符串总数             : ${pickers.length + setupApps.length + toolsVm.length + extraArr.length}`);

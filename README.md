@@ -4,13 +4,13 @@
 
 **面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-[![Version](https://img.shields.io/badge/version-v0.5.1-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
+[![Version](https://img.shields.io/badge/version-v0.6.0-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases/tag/v0.6.0)
 [![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
-[![Dict](https://img.shields.io/badge/词条-4%2C627%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
+[![Dict](https://img.shields.io/badge/词条-4%2C604%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
 [![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-64748b?style=for-the-badge)](#-快速开始)
 
-[**效果预览**](#-效果预览) · [**快速开始**](#-快速开始) · [**运行指令**](#-运行时控制-zh) · [**配套插件**](#-配套插件生态) · [**技术细节**](#-技术细节) · [**常见问题**](#-常见问题)
+[**效果预览**](#-效果预览) · [**快速开始**](#-快速开始) · [**运行指令**](#-运行时控制-zh) · [**配套插件**](#-配套插件生态) · [**技术细节**](#-技术细节) · [**更新记录**](CHANGELOG.md) · [**常见问题**](#-常见问题)
 
 </div>
 
@@ -57,14 +57,14 @@
       <p>在 Painter 计算宽度与换行<b>之前</b>完成翻译，复用宿主机原生 <code>visibleWidth()</code>，并对硬编码壳层做 ANSI 安全逐格重对齐。</p>
     </td>
     <td width="33%" valign="top">
-      <h3>🔒 安全边界严密</h3>
-      <p>命令名、参数、快捷键、代码、diff、JSON、用户输入与 AI 回复正文原样保留，只翻译面向用户的 UI 壳层文案。</p>
+      <h3>🔒 结构化内容保护</h3>
+      <p>命令标识与原始输入不参与翻译；明确标记的代码、diff、JSON 与正文子树直接透传。混排字符串仍保留现有汉化覆盖，具体保真限制见下方说明。</p>
     </td>
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <h3>⚡ 4,627 条精译词典</h3>
-      <p>拆分 18 个模块化词典（0 重复键 / 0 冲突键）叠加动态模板与角色级安全后处理引擎，覆盖弹层、面板、工作态控件、报错与通知。</p>
+      <h3>⚡ 4,604 条源词条</h3>
+      <p>拆分 18 个模块化词典，叠加动态模板与角色级后处理，覆盖弹层、面板、工作态控件、报错与通知。源词条数包含品牌、单位和命令等保留原文项，不等于有效中文译文数或运行期覆盖率。</p>
     </td>
     <td width="33%" valign="top">
       <h3>🎛️ 运行时秒级切换</h3>
@@ -72,7 +72,7 @@
     </td>
     <td width="33%" valign="top">
       <h3>🔄 fail-open 兼容</h3>
-      <p>遇到官方未来版本新增或改动的界面文案，自动安全回退为英文原版显示，绝不阻断 <code>omp</code> 主流程执行。</p>
+      <p>未匹配文案保留原文；词典重载失败时保留旧词典并报告原因，宿主渲染接口不可用时在 <code>/zh status</code> 中显示诊断。上游接口变化仍需兼容性验证。</p>
     </td>
   </tr>
 </table>
@@ -143,16 +143,18 @@ omp plugin uninstall omp-i18n-zh-cn
 
 | 指令 | 功能说明 |
 | :--- | :--- |
-| `/zh` 或 `/zh status` | 查看汉化开关状态、词典条数、已拦截 `kind`/`role` 数量 |
+| `/zh` 或 `/zh status` | 查看汉化开关、词典与拦截数量、加载错误及采集容量诊断 |
 | `/zh on` | 开启简体中文汉化（持久化到 `~/.omp/i18n.json`） |
 | `/zh off` | 关闭汉化、恢复英文原版界面（持久化） |
-| `/zh reload` | 热重载 `dicts/zh-CN/*.json` 与用户自定义覆盖词典 |
-| `/zh record` / `/zh record off` | 开启或关闭运行期未翻译文案采集 |
-| `/zh dump` | 将采集到的未翻译文案导出至 `~/.omp/i18n/untranslated.json` |
+| `/zh reload` | 事务式重载词典与用户覆盖；加载失败保留旧词典并提示原因 |
+| `/zh record` / `/zh record off` | 开启或关闭运行期未翻译文案采集，最多保留 5,000 条不同文案 |
+| `/zh dump` | 原子导出全部已采集文案到 `~/.omp/i18n/untranslated.json`；写入失败保留缓存，无新记录时不覆盖旧文件 |
+
+配置持久化采用同目录临时文件替换。保存失败时会明确提示“仅当前会话生效”，不会静默覆盖损坏的配置。采集容量耗尽时，状态和导出提示会报告未收录次数；采集文件不代表完整运行覆盖率。
 
 ### ✍️ 自定义翻译覆盖
 
-创建 `~/.omp/i18n/zh-CN.override.json` 并写入任意键值即可覆盖默认译文，保存后执行 `/zh reload` 立即生效：
+创建 `~/.omp/i18n/zh-CN.override.json` 并写入非空字符串键值即可覆盖默认译文，保存后执行 `/zh reload` 生效。含 `{key:...}` / `{tap:...}` 等占位符的 Tip 也按覆盖词典重新编译，请保留原占位符、链接和命令标识：
 
 ```json
 {
@@ -202,9 +204,17 @@ flowchart LR
     F --> G["终端输出"]
 ```
 
-- 通过 `Object.create(node)` 轻量代理 `props()` / `children()`，不破坏焦点、悬停、点击命中测试与响应式订阅。
-- 严格区分**指令本体**（保持英文，如 `/model`、`/copy`、`/undo`）与**说明/操作文案**（汉化），确保功能与补全体验完全一致。
-- 仅在 `~/.omp/` 下写入自身配置文件（`i18n.json`），不触碰 `config.yml`、会话数据、工具执行或更新逻辑。
+- 通过 `Proxy` 代理 `props()` / `children()`，节点方法绑定真实对象，并还原焦点、悬停和点击命中的节点身份。
+- **指令本体**（如 `/model`、`/copy`、`/undo`）与说明分别处理；控件原始值不替换为中文，显示值单独提供。
+- 插件运行时只写入 `~/.omp/i18n.json` 和自身采集导出文件，不修改 `config.yml`、原始消息、工具执行或更新逻辑。安装器另会安装文件并配置 PATH。
+
+### 混排内容的保真限制
+
+优先在拼接前翻译可确认来源的显示字段：助手本轮用量，以及请求状态的状态头、时间线和重试标签。提供商、模型、主机、请求 ID 和重试原因不送入通用词典；原始节点与数据保持不变。普通助手根不再对已迁移的请求与用量类别进行混排行猜测替换；含已结算请求标记的助手根仍保留原请求后处理，避免丢失该标记的汉化覆盖。
+
+工具标题、内部思考/错误提示、已结算请求标记及部分界面仍依赖后处理。宿主已将标签与助手正文、stdout、会话标题等动态数据直接拼成同一字符串时，插件缺少可靠的来源标记；正文恰好类似 `Error:`、`Cancelled` 等状态文案时仍可能被误译。前置代理与结构化节点保护缩小了风险范围，但没有完全消除父级混排后处理的歧义。
+
+彻底消除剩余歧义且不降低覆盖，需要宿主提供内部标签的格式化接口或语言表、分离的标题/状态/正文节点，或带来源类型和范围的渲染片段（如 `界面标签`、`命令输出`、`助手正文`）。在这些接口可用前，不将混排正文保真宣称为已解决；需要绝对原文显示时可用 `/zh off`。
 
 ### 覆盖范围
 
@@ -225,24 +235,28 @@ flowchart LR
 - 非 TUI 的纯 CLI 输出（如 `omp --help`、`omp config`、进程启动早期报错）
 - **Tern 原生桌面窗口中不经 `term/paint` 绘制的少量纯 TSP 原生组件**（例如部分原生胶囊徽章）
 - `recap` 的 AI 生成正文（按需保持官方原样，仅汉化界面上的 `※ recap:` 标签）
-- 代码块、diff、JSON、Markdown 正文、命令输出与 LLM 回复内容（刻意保留原样）
+- 代码块、diff、JSON、Markdown 正文、命令输出与 LLM 回复内容不属于翻译目标；混排渲染结果仍存在上文说明的误判风险
 
 ### 目录结构
 
 ```text
 omp-i18n/
 ├─ package.json                # OMP 插件清单（omp.extensions -> ./src/index.ts）
+├─ AGENTS.md                   # 项目协作约定与验证、发布要求
+├─ CHANGELOG.md                # 面向用户的版本变更记录
 ├─ img/                        # README 预览截图（example1~3.png）
 ├─ src/
-│  ├─ index.ts                 # 插件入口与 /zh 运行时控制指令
+│  ├─ index.ts                 # 插件入口与宿主单例模块注入
+│  ├─ runtime.ts               # /zh 指令、诊断、原子配置与完整采集导出
 │  ├─ hook.ts                  # @oh-my-pi/pi-tui/term/paint 拦截器与安全白/黑名单
 │  └─ translator.ts            # 词典引擎、动态模板、裸 AnsiText 后处理与边框重对齐
 ├─ dicts/
-│  └─ zh-CN/                   # 18 个模块化简体中文词典（4,627 条唯一词条，0 重复 / 0 冲突）
+│  └─ zh-CN/                   # 18 个词典模块（4,604 个源键，含合法保留原文项）
 ├─ extracted/                  # 从上游源码提取的原始英文词条
 └─ scripts/
    ├─ install.ps1              # Windows 一键安装脚本（无密钥；缺失时写入 DeepSeek 示例 models.yml）
    ├─ install.sh               # Linux / macOS 一键安装脚本（无密钥；缺失时写入 DeepSeek 示例 models.yml）
+   ├─ check-dictionaries.ts    # 词典结构、重复键、占位符与字面量保真门禁
    └─ extract-strings.ts       # 零依赖上游词条提取脚本
 ```
 
@@ -255,9 +269,14 @@ git clone --depth 1 --branch v19.9.0 https://github.com/can1357/oh-my-pi.git oh-
 # 2. 重新提取英文词条
 bun scripts/extract-strings.ts ./oh-my-pi-src ./extracted
 
-# 3. 补译新增词条到 dicts/zh-CN/*.json 后校验 JSON 格式
+# 3. 补译新增词条后校验结构、重复键、占位符与字面量
 bun run check
+
+# 4. 运行翻译、渲染边界、运行控制、安装失败恢复与门禁的定向回归测试
+bun run test
 ```
+
+静态扫描的词典命中率只描述已抽取字符串，不是实际界面覆盖率。动态模板输出不截断；缺少必需上游路径或发现真实缺失时，审计脚本应以非零状态退出。恒等映射和大小写语义歧义分别报告，不把合法品牌、单位或命令当成漏译。
 
 ---
 

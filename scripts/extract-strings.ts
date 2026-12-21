@@ -1,23 +1,29 @@
 /**
- * Extracts user-facing English UI strings from a local oh-my-pi source tree (v19.8.4).
- * Properly handles template literals with nested `${...}`, comments, and concatenated strings.
+ * 从本地 oh-my-pi 源码提取面向用户的界面字符串（目标版本 v19.8.4）。
+ * 处理嵌套模板、注释和字符串拼接。
  *
- * Usage:
- *   bun tools/extract-strings.ts <oh-my-pi-repo-path> [output-dir]
+ * 用法：
+ *   bun scripts/extract-strings.ts <上游源码目录> [输出目录]
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { getDictionaryNoiseReason } from "./dictionary-validation";
+import { requireDirectory, requireFiles, sourceLiterals, writeScanMetadata } from "./scan-support";
 
 const repoRoot = process.argv[2];
 const outDir = process.argv[3] ?? path.resolve(import.meta.dir, "..", "extracted");
 
-if (!repoRoot || !fs.existsSync(repoRoot)) {
-	console.error("Usage: bun tools/extract-strings.ts <oh-my-pi-repo-path> [output-dir]");
+if (!repoRoot) {
+	console.error("用法：bun scripts/extract-strings.ts <上游源码目录> [输出目录]");
 	process.exit(1);
 }
 
+requireDirectory(repoRoot);
 const caSrc = path.join(repoRoot, "packages", "coding-agent", "src");
 const tuiSrc = path.join(repoRoot, "packages", "tui", "src");
+requireDirectory(caSrc);
+requireDirectory(tuiSrc);
+const scannedFiles = new Set<string>();
 fs.mkdirSync(outDir, { recursive: true });
 
 // ---------------------------------------------------------------------------
@@ -191,6 +197,7 @@ function extractObjectStringProps(src: string, propNames: Set<string>): Map<stri
 
 function isHumanText(s: string): boolean {
 	const t = s.trim();
+	if (getDictionaryNoiseReason(t)) return false;
 	if (t.length < 2) return false;
 	if (!/[a-zA-Z]/.test(t)) return false;
 	if (/^https?:\/\//.test(t)) return false;
@@ -231,6 +238,7 @@ function walkFiles(dir: string, exts: string[], out: string[] = []): string[] {
 			walkFiles(full, exts, out);
 		} else if (exts.some(e => entry.name.endsWith(e))) {
 			out.push(full);
+			scannedFiles.add(full);
 		}
 	}
 	return out;
@@ -246,17 +254,17 @@ function addUnique(set: Set<string>, s: string) {
 // ---------------------------------------------------------------------------
 const slashSet = new Set<string>();
 const slashDir = path.join(caSrc, "slash-commands");
-for (const file of walkFiles(slashDir, [".ts"])) {
+requireDirectory(slashDir);
+const slashFiles = walkFiles(slashDir, [".ts"]);
+requireFiles(slashFiles, "斜杠命令源码");
+for (const file of slashFiles) {
 	const src = fs.readFileSync(file, "utf8");
 	const found = extractObjectStringProps(src, new Set(["description", "acpDescription", "inlineHint", "usage", "title", "placeholder", "empty", "label"]));
 	for (const list of found.values()) for (const s of list) addUnique(slashSet, s);
-	// speedToggle("fast", "Toggle ...")
-	for (const m of src.matchAll(/speedToggle\(\s*"[^"]+"\s*,\s*(["'])((?:\\.|(?!\1).)+)\1/g)) {
-		addUnique(slashSet, m[2]!);
-	}
-	// output/warn/report/notify/showStatus/showWarning/showError
-	for (const m of src.matchAll(/\b(?:output|warn|report|notify|showStatus|showWarning|showError)\(\s*(["'])((?:\\.|(?!\1).)+)\1/g)) {
-		addUnique(slashSet, m[2]!);
+	for (const literal of sourceLiterals(src)) {
+		if (literal.value === null) continue;
+		const context = src.slice(Math.max(0, literal.start - 240), literal.start);
+		if (/\bspeedToggle\(\s*"[^"]+"\s*,\s*$/.test(context) || /\b(?:output|warn|report|notify|showStatus|showWarning|showError)\(\s*$/.test(context)) addUnique(slashSet, literal.value);
 	}
 }
 
@@ -264,7 +272,7 @@ for (const file of walkFiles(slashDir, [".ts"])) {
 const liveRpcPath = path.join(outDir, "live-builtin-commands.json");
 if (fs.existsSync(liveRpcPath)) {
 	try {
-		const cmds = JSON.parse(fs.readFileSync(liveRpcPath, "utf8")) as Array<{
+		const cmds = JSON.parse(fs.readFileSync(liveRpcPath, "utf8").replace(/^\uFEFF/, "")) as Array<{
 			description?: string;
 			input?: { hint?: string };
 			subcommands?: Array<{ description?: string; usage?: string }>;
@@ -277,7 +285,9 @@ if (fs.existsSync(liveRpcPath)) {
 				if (sub.usage) addUnique(slashSet, sub.usage);
 			}
 		}
-	} catch {}
+	} catch (error) {
+		throw new Error(`无法读取命令快照 ${liveRpcPath}：${error instanceof Error ? error.message : String(error)}`);
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -290,6 +300,10 @@ const settingsWarnings = new Set<string>();
 const settingsExtras = new Set<string>();
 
 const defsPath = path.join(caSrc, "config", "settings-defs.ts");
+const allSettingsPath = path.join(caSrc, "config", "all-settings.ts");
+const tipsPath = path.join(caSrc, "ui", "welcome", "tips.txt");
+requireFiles([defsPath, allSettingsPath, tipsPath], "设置与欢迎提示源码");
+for (const file of [defsPath, allSettingsPath, tipsPath]) scannedFiles.add(file);
 const defsSrc = fs.readFileSync(defsPath, "utf8");
 const tabGroupsMatch = defsSrc.match(/export const TAB_GROUPS[\s\S]*?\n\};/);
 if (tabGroupsMatch) {
@@ -304,7 +318,7 @@ if (settingTabsMatch) {
 	}
 }
 
-const allSettingsSrc = fs.readFileSync(path.join(caSrc, "config", "all-settings.ts"), "utf8");
+const allSettingsSrc = fs.readFileSync(allSettingsPath, "utf8");
 const settingsFiles = new Set<string>();
 for (const m of allSettingsSrc.matchAll(/from\s+"([^"]+)"/g)) {
 	const rel = m[1]!;
@@ -340,10 +354,10 @@ for (const file of [
 // 3. Tips & Welcome
 // ---------------------------------------------------------------------------
 const tipsLines = fs
-	.readFileSync(path.join(caSrc, "ui", "welcome", "tips.txt"), "utf8")
+	.readFileSync(tipsPath, "utf8")
 	.split("\n")
 	.map(l => l.trim())
-	.filter(l => l.length > 0);
+	.filter(l => l.length > 0 && !getDictionaryNoiseReason(l));
 const welcomeExtras = [
 	"Please use nerdfont 😭.",
 	"Tip: ",
@@ -388,15 +402,12 @@ for (const dir of chromeDirs) {
 		for (const list of found.values()) for (const s of list) addUnique(chromeSet, s);
 		// Common inline UI labels inside painters & styles
 		if (dir.includes("painters") || dir.includes("styles") || dir.includes("view-model") || dir.includes("controllers")) {
-			for (const m of src.matchAll(/\?\?\s*(["'])((?:\\.|(?!\1).)+)\1/g)) {
-				const v = m[2]!.trim();
-				if (isHumanText(v) && v.length <= 120 && !/[{}<>]/.test(v) && /^[A-Z]/.test(v)) addUnique(chromeSet, v);
-			}
-			for (const m of src.matchAll(/\b(?:showStatus|showWarning|showError|notify)\(\s*(["'])((?:\\.|(?!\1).)+)\1/g)) {
-				addUnique(chromeSet, m[2]!);
-			}
-			for (const m of src.matchAll(/\bconst\s+[A-Z0-9_]*(?:TITLE|LABEL|HINT|EMPTY|FOOTER|HEAD|HEADER|MSG|PROMPT|TEXT|TAB|TAG|PLACEHOLDER)[A-Z0-9_]*\s*=\s*(["'])((?:\\.|(?!\1).)+)\1/g)) {
-				addUnique(chromeSet, m[2]!);
+			for (const literal of sourceLiterals(src)) {
+				if (literal.value === null) continue;
+				const context = src.slice(Math.max(0, literal.start - 240), literal.start);
+				const value = literal.value.trim();
+				if (/\?\?\s*$/.test(context) && value.length <= 120 && !/[{}<>]/.test(value) && /^[A-Z]/.test(value)) addUnique(chromeSet, value);
+				if (/\b(?:showStatus|showWarning|showError|notify)\(\s*$/.test(context) || /\bconst\s+[A-Z0-9_]*(?:TITLE|LABEL|HINT|EMPTY|FOOTER|HEAD|HEADER|MSG|PROMPT|TEXT|TAB|TAG|PLACEHOLDER)[A-Z0-9_]*\s*=\s*$/.test(context)) addUnique(chromeSet, value);
 			}
 		}
 	}
@@ -429,7 +440,13 @@ writeJson("settings-extras.json", extrasArr);
 writeJson("tips.json", [...tipsLines, ...welcomeExtras]);
 writeJson("ui-chrome.json", chromeArr);
 
-console.log("=== Extraction Summary (v19.8.4) ===");
+requireFiles([...scannedFiles], "界面字符串提取");
+writeScanMetadata(outDir, "extract-strings", repoRoot, [...scannedFiles], {
+	斜杠命令: slashArr.length, 设置分组: groupsArr.length, 设置标签: labelsArr.length,
+	设置说明: descsArr.length, 设置警告: warningsArr.length, 设置补充: extrasArr.length,
+	提示: tipsLines.length + welcomeExtras.length, 界面标签: chromeArr.length,
+});
+console.log("=== 界面字符串提取统计 ===");
 console.log(`  slash-commands.json       : ${slashArr.length}`);
 console.log(`  settings-groups.json      : ${groupsArr.length}`);
 console.log(`  settings-labels.json      : ${labelsArr.length}`);
@@ -439,5 +456,5 @@ console.log(`  settings-extras.json      : ${extrasArr.length}`);
 console.log(`  tips.json                 : ${tipsLines.length + welcomeExtras.length}`);
 console.log(`  ui-chrome.json            : ${chromeArr.length}`);
 console.log(
-	`  TOTAL unique strings      : ${slashArr.length + groupsArr.length + labelsArr.length + descsArr.length + warningsArr.length + extrasArr.length + tipsLines.length + welcomeExtras.length + chromeArr.length}`,
+	`  唯一字符串总数            : ${slashArr.length + groupsArr.length + labelsArr.length + descsArr.length + warningsArr.length + extrasArr.length + tipsLines.length + welcomeExtras.length + chromeArr.length}`,
 );

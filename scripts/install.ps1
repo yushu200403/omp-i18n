@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 ============================================================================
  Oh My Pi (omp) public one-shot install + plugins script (Windows PowerShell)
@@ -21,8 +21,7 @@
    -SpeedTestSec  duration of the post-failure mirror speed race (default: 5)
  Env (optional):
    OMP_GH_MIRROR  optional fast-path mirror prefix (e.g. https://gh-proxy.com)
- NOTE: All text is ASCII on purpose so Windows PowerShell 5.1 never misreads
-       UTF-8 without BOM when executed via `irm ... | iex`.
+ 注意：文件使用 UTF-8 BOM，以便 Windows PowerShell 5.1 正确读取中文。
 ============================================================================
 #>
 [CmdletBinding()]
@@ -46,7 +45,7 @@ function Write-Banner([string]$Msg) {
     Write-Host "================ $Msg ================" -ForegroundColor Green
 }
 
-Write-Info "Oh My Pi public installer starting (omp + companion plugins; writes keyless DeepSeek example models.yml only if missing)..."
+Write-Info "Oh My Pi 安装脚本启动：安装 omp 与配套插件，仅在缺失时写入不含密钥的 DeepSeek 示例配置。"
 
 # --------------------------- 0. constants ------------------------------------
 $Repo        = 'can1357/oh-my-pi'
@@ -60,7 +59,6 @@ $ModelsYml   = Join-Path $AgentDir 'models.yml'
 $ModelsYaml  = Join-Path $AgentDir 'models.yaml'
 $PluginBase  = Join-Path $env:USERPROFILE '.omp\local-plugins'
 $PluginLinks = Join-Path $env:USERPROFILE '.omp\plugins\node_modules'
-$Stamp       = Get-Date -Format 'yyyyMMdd-HHmmss'
 $Utf8NoBom   = New-Object System.Text.UTF8Encoding($false)
 $MirrorList  = @(
     'https://gh-proxy.com',
@@ -73,64 +71,131 @@ $MirrorList  = @(
 # --------------------------- process probe -----------------------------------
 $ompProcs = Get-Process -Name 'omp' -ErrorAction SilentlyContinue
 if ($ompProcs) {
-    Write-Err2 "omp is currently RUNNING - the executable may be locked during update:"
+    Write-Err2 "omp 正在运行，更新时二进制可能被锁定："
     foreach ($p in $ompProcs) {
-        $procPath = try { $p.Path } catch { '<path unavailable>' }
+        $procPath = try { $p.Path } catch { '<无法读取路径>' }
         $started  = try { $p.StartTime.ToString('yyyy-MM-dd HH:mm') } catch { '?' }
-        Write-Host ("        PID {0,-8} started {1}  {2}" -f $p.Id, $started, $procPath) -ForegroundColor Yellow
+        Write-Host ("        PID {0,-8} 启动于 {1}  {2}" -f $p.Id, $started, $procPath) -ForegroundColor Yellow
     }
-    Write-Err2 "Close every running omp (TUI windows / terminals), then re-run this script."
-    Write-Err2 "Nothing has been changed."
+    Write-Err2 "请关闭所有正在运行的 omp 终端，再重新运行脚本。"
+    Write-Err2 "尚未进行任何修改。"
     exit 1
 }
 
-Write-Info "Binary target : $OmpExe"
-Write-Info "Plugin target : $PluginBase"
-Write-Info "Model config  : write DeepSeek example only if missing (no API key)"
+Write-Info "二进制目标：$OmpExe"
+Write-Info "插件目标：$PluginBase"
+Write-Info "模型配置：仅在缺失时写入不含密钥的 DeepSeek 示例"
 
 # --------------------------- 1. install omp ----------------------------------
+function Get-OmpCommandPath {
+    $cmd = Get-Command omp -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+function Get-OmpVersion([string]$Path) {
+    if (-not $Path) { throw '未找到可执行的 omp，请先安装或去掉 -SkipInstall。' }
+    $global:LASTEXITCODE = 0
+    $output = (& $Path --version 2>&1) -join ' '
+    if ($LASTEXITCODE -ne 0 -or $output -notmatch '(\d+\.\d+\.\d+)') {
+        throw "omp 版本验证失败：$Path（$output）"
+    }
+    return $Matches[1]
+}
+
+function Assert-OmpAsset([string]$Path, [string]$ExpectedHash, [long]$ExpectedSize) {
+    $file = Get-Item -LiteralPath $Path -ErrorAction Stop
+    if ($file.Length -ne $ExpectedSize -or $file.Length -lt 10MB) { throw '二进制大小与官方发布记录不符。' }
+    $actualHash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+    if ($actualHash -ne $ExpectedHash) { throw '二进制 SHA-256 与官方发布记录不符。' }
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -eq 'NotSigned') {
+        Write-Warn2 '此资产没有 Authenticode 签名，已使用官方发布记录中的 SHA-256 验证来源与完整性。'
+    }
+    elseif ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
+        $signature.SignerCertificate.Subject -notmatch '(?:^|,\s*)CN=[^,\s][^,]*' -or
+        @($signature.SignerCertificate.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | Where-Object { $_.Value -eq '1.3.6.1.5.5.7.3.3' }).Count -eq 0) {
+        throw "Authenticode 签名或代码签名发布者无效：$($signature.Status)"
+    }
+    else {
+        Write-Info "Authenticode 发布者：$($signature.SignerCertificate.Subject)（文件摘要已与官方资产核对）"
+    }
+}
+
+function Switch-OmpBinary([string]$Candidate, [string]$Destination, [string]$ExpectedVersion) {
+    $backup = Join-Path (Split-Path -Parent $Candidate) 'previous.exe'
+    $hadOld = Test-Path -LiteralPath $Destination
+    $switched = $false
+    try {
+        if ((Get-OmpVersion $Candidate) -ne $ExpectedVersion) { throw '候选二进制版本与目标发布版本不符。' }
+        if ($hadOld) { Move-Item -LiteralPath $Destination -Destination $backup -ErrorAction Stop }
+        try {
+            Move-Item -LiteralPath $Candidate -Destination $Destination -ErrorAction Stop
+            $switched = $true
+            if ((Get-OmpVersion $Destination) -ne $ExpectedVersion) { throw '切换后二进制版本校验失败。' }
+        }
+        catch {
+            $failure = $_
+            if ($switched) { Remove-Item -LiteralPath $Destination -Force -ErrorAction Stop }
+            if ($hadOld) { Move-Item -LiteralPath $backup -Destination $Destination -ErrorAction Stop }
+            throw $failure
+        }
+        if ($hadOld) {
+            try { Remove-Item -LiteralPath $backup -Force -ErrorAction Stop }
+            catch { Write-Warn2 "二进制已切换，旧备份清理未完成：$backup" }
+        }
+    }
+    catch { throw "二进制切换失败：$($_.Exception.Message)；未清理的备份位置：$backup" }
+}
+
+$existingOmp = Get-OmpCommandPath
+if (-not $existingOmp -and (Test-Path -LiteralPath $OmpExe -PathType Leaf)) { $existingOmp = $OmpExe }
+$ompBin = $existingOmp
 if ($SkipInstall) {
-    Write-Warn2 "-SkipInstall given: skipping omp installation"
+    Write-Warn2 "已指定 -SkipInstall，跳过 omp 安装"
 }
 else {
-    $tag = $null
-    try {
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 30
-        if ($rel.tag_name) { $tag = $rel.tag_name }
-    }
-    catch {
-        Write-Warn2 "GitHub API unreachable ($($_.Exception.Message)). Falling back to $FallbackTag."
-    }
-    if (-not $tag) { $tag = $FallbackTag }
-    $latestVer = $tag.TrimStart('v')
-
-    $ompCmd = Get-Command omp -ErrorAction SilentlyContinue
-    $localVer = $null
-    if ($ompCmd) {
-        $vout = (& $ompCmd.Source --version 2>$null) -join ' '
-        if ($vout -match '(\d+\.\d+\.\d+)') { $localVer = $Matches[1] }
-    }
-
-    $needInstall = $true
-    if (-not $ForceInstall -and $ompCmd) {
-        if ($localVer -and $localVer -ne $latestVer) {
-            Write-Warn2 "omp $localVer already installed ($($ompCmd.Source)) - latest on GitHub is $latestVer."
-            Write-Warn2 "Re-run with -ForceInstall to update. Skipping install (plugins still refreshed below)."
-        }
-        else {
-            Write-Warn2 "omp $localVer already installed ($($ompCmd.Source)). Skipping install."
-        }
-        $needInstall = $false
+    $needInstall = $ForceInstall -or -not $existingOmp
+    if (-not $needInstall) {
+        $localVer = Get-OmpVersion $existingOmp
+        Write-Warn2 "已有 omp $localVer（$existingOmp），保持不动；更新请使用 -ForceInstall。"
     }
 
     if ($needInstall) {
+        $rel = $null
+        try {
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 30
+            if ($rel.tag_name -notmatch '^v\d+\.\d+\.\d+$') { throw '官方版本响应无效。' }
+        }
+        catch {
+            if ($existingOmp -or (Test-Path -LiteralPath $OmpExe)) { throw '无法查询官方最新版本，已保留现有 omp，不使用备用版本覆盖。' }
+            $rel = $null
+            Write-Warn2 "无法查询官方最新版本，将使用已核对发布摘要的固定备用版本 $FallbackTag；这不代表最新版。"
+        }
+        if ($rel) {
+            $tag = $rel.tag_name
+            $asset = @($rel.assets | Where-Object { $_.name -eq $AssetName })
+            if ($asset.Count -ne 1 -or $asset[0].digest -notmatch '^sha256:([a-fA-F0-9]{64})$' -or
+                $asset[0].browser_download_url -ne "https://github.com/$Repo/releases/download/$tag/$AssetName") { throw '官方资产元数据缺少可信摘要或下载地址。' }
+            $expectedHash = $asset[0].digest.Substring(7)
+            $expectedSize = [long]$asset[0].size
+        }
+        else {
+            $tag = $FallbackTag
+            # 官方 v19.8.4 发布 API 的 Windows x64 资产记录。
+            $expectedHash = '67fc76133142962e018352d8f3f0f2453aec74975e9846564944210fb1d95dcf'
+            $expectedSize = [long]336740096
+        }
+        $latestVer = $tag.TrimStart('v')
         $directUrl = "https://github.com/$Repo/releases/download/$tag/$AssetName"
         $candidates = @()
         foreach ($m in $MirrorList) { $candidates += [PSCustomObject]@{ Name = $m; Url = "$m/$directUrl" } }
         $candidates += [PSCustomObject]@{ Name = 'github.com (direct)'; Url = $directUrl }
 
         New-Item -ItemType Directory -Force -Path $OmpDir | Out-Null
-        $tmpFile = "$OmpExe.part"
+        $binaryWork = Join-Path $OmpDir ('.install-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $binaryWork -ErrorAction Stop | Out-Null
+        $tmpFile = Join-Path $binaryWork 'candidate.exe'
 
         function Invoke-Download([string]$CandName, [string]$CandUrl) {
             $http = $null; $resp = $null; $src = $null; $fs = $null
@@ -152,7 +217,7 @@ else {
                 $got = [long]0; $lastMs = [long]0; $lastBytes = [long]0; $speed = 0.0
                 while ($true) {
                     $task = $src.ReadAsync($buf, 0, $buf.Length)
-                    if (-not $task.Wait(30000)) { throw "download stalled >30s" }
+                    if (-not $task.Wait(30000)) { throw '下载超过 30 秒没有进展' }
                     $n = $task.Result
                     if ($n -le 0) { break }
                     $fs.Write($buf, 0, $n)
@@ -166,23 +231,23 @@ else {
                     if ($totalBytes) {
                         $pct = [math]::Min(100, [int](100 * $got / $totalBytes))
                         $eta = if ($speed -gt 0) { [int](($totalBytes - $got) / 1MB / $speed) } else { -1 }
-                        Write-Progress -Activity "Downloading omp via $CandName" -Status ("{0}%  {1:N1}/{2:N1} MB  {3:N2} MB/s  ETA {4}s" -f $pct, ($got/1MB), ($totalBytes/1MB), $speed, $eta) -PercentComplete $pct
+                        Write-Progress -Activity "通过 $CandName 下载 omp" -Status ("{0}%  {1:N1}/{2:N1} MB  {3:N2} MB/s  剩余约 {4} 秒" -f $pct, ($got/1MB), ($totalBytes/1MB), $speed, $eta) -PercentComplete $pct
                     } else {
-                        Write-Progress -Activity "Downloading omp via $CandName" -Status ("{0:N1} MB  {1:N2} MB/s" -f ($got/1MB), $speed)
+                        Write-Progress -Activity "通过 $CandName 下载 omp" -Status ("{0:N1} MB  {1:N2} MB/s" -f ($got/1MB), $speed)
                     }
                 }
                 $fs.Flush(); $fs.Dispose(); $fs = $null
-                if ($totalBytes -and $got -lt $totalBytes) { throw "incomplete: $got / $totalBytes bytes" }
+                if ($totalBytes -and $got -ne $totalBytes) { throw "下载不完整：$got / $totalBytes 字节" }
                 $size = (Get-Item $tmpFile).Length
                 if ($size -lt 10MB) {
-                    throw "got only $([math]::Round($size/1MB,1)) MB - likely an error page, not the binary"
+                    throw "仅下载到 $([math]::Round($size/1MB,1)) MB，可能是错误页面而非二进制"
                 }
-                Move-Item -Force $tmpFile $OmpExe
-                Write-Ok "Downloaded via ${CandName}: $OmpExe ($([math]::Round($size/1MB,1)) MB)"
+                Assert-OmpAsset -Path $tmpFile -ExpectedHash $expectedHash -ExpectedSize $expectedSize
+                Write-Ok "已下载并校验 ${CandName} 的候选二进制（$([math]::Round($size/1MB,1)) MB）"
                 return $true
             }
             catch {
-                Write-Warn2 "Failed via ${CandName}: $($_.Exception.Message)"
+                Write-Warn2 "来源 ${CandName} 失败：$($_.Exception.Message)"
                 Remove-Item $tmpFile -ErrorAction SilentlyContinue
                 return $false
             }
@@ -191,17 +256,17 @@ else {
                 if ($src)  { $src.Dispose() }
                 if ($resp) { $resp.Dispose() }
                 if ($http) { $http.Dispose() }
-                Write-Progress -Activity "Downloading omp via $CandName" -Completed
+                Write-Progress -Activity "通过 $CandName 下载 omp" -Completed
             }
         }
 
         $fastName = if ($Mirror) { $Mirror.TrimEnd('/') } else { 'https://gh-proxy.com' }
         $fastUrl  = "$fastName/$directUrl"
-        Write-Info "Fast path: downloading via $fastName (speed race only if this fails)..."
+        Write-Info "优先从 $fastName 下载，失败后再进行镜像测速"
         $downloaded = Invoke-Download -CandName $fastName -CandUrl $fastUrl
 
         if (-not $downloaded) {
-            Write-Warn2 "Fast path failed - racing all $($candidates.Count) candidates for $SpeedTestSec s..."
+            Write-Warn2 "优先来源失败，开始对 $($candidates.Count) 个来源测速 $SpeedTestSec 秒"
             $speedTestScript = {
                 param([string]$rName, [string]$rUrl, [int]$rDurationSec)
                 $ErrorActionPreference = 'Stop'
@@ -223,7 +288,7 @@ else {
                     $rtotal = [long]0
                     while ($rsw.Elapsed.TotalSeconds -lt $rDurationSec) {
                         $rtask = $rstream.ReadAsync($rbuf, 0, $rbuf.Length)
-                        if (-not $rtask.Wait(5000)) { $out.Note = 'stalled >5s'; break }
+                        if (-not $rtask.Wait(5000)) { $out.Note = '超过 5 秒无进展'; break }
                         $rn = $rtask.Result
                         if ($rn -le 0) { break }
                         $rtotal += $rn
@@ -232,7 +297,7 @@ else {
                     $out.Bytes = $rtotal
                     if ($rsw.Elapsed.TotalSeconds -gt 0) { $out.MBps = [math]::Round(($rtotal / 1MB) / $rsw.Elapsed.TotalSeconds, 2) }
                     $out.OK = ($rtotal -gt 0)
-                    if ($out.Note -eq '' -and $rtotal -eq 0) { $out.Note = 'no data in window' }
+                    if ($out.Note -eq '' -and $rtotal -eq 0) { $out.Note = '测速期间无数据' }
                 }
                 catch {
                     $out.Note = $_.Exception.Message
@@ -246,7 +311,7 @@ else {
                 return $out
             }
 
-            Write-Info "Speed race: $($candidates.Count) candidate(s) downloading concurrently for $SpeedTestSec s..."
+            Write-Info "并发镜像测速：$($candidates.Count) 个来源，持续 $SpeedTestSec 秒"
             $racePool = [runspacefactory]::CreateRunspacePool(1, $candidates.Count)
             $racePool.Open()
             $raceJobs = @()
@@ -269,11 +334,11 @@ else {
                             $res = @($j.PS.EndInvoke($j.Handle))[0]
                             $race += $res
                             if ($res.OK) { Write-Host ("  {0,-34} {1,7} MB/s" -f $res.Mirror, $res.MBps) -ForegroundColor Green }
-                            else         { Write-Host ("  {0,-34} SKIP {1}" -f $res.Mirror, $res.Note) -ForegroundColor Red }
+                            else         { Write-Host ("  {0,-34} 跳过 {1}" -f $res.Mirror, $res.Note) -ForegroundColor Red }
                         }
                         catch {
-                            $race += [PSCustomObject]@{ Mirror = $j.Name; OK = $false; MBps = 0; Bytes = [long]0; Note = 'invoke error' }
-                            Write-Host ("  {0,-34} SKIP invoke error" -f $j.Name) -ForegroundColor Red
+                            $race += [PSCustomObject]@{ Mirror = $j.Name; OK = $false; MBps = 0; Bytes = [long]0; Note = '调用失败' }
+                            Write-Host ("  {0,-34} 跳过：调用失败" -f $j.Name) -ForegroundColor Red
                         }
                         $j.PS.Dispose()
                     }
@@ -282,39 +347,49 @@ else {
             foreach ($j in @($raceJobs | Where-Object { -not $_.Done })) {
                 try { $j.PS.Stop() } catch {}
                 $j.PS.Dispose()
-                $race += [PSCustomObject]@{ Mirror = $j.Name; OK = $false; MBps = 0; Bytes = [long]0; Note = 'global deadline' }
+                $race += [PSCustomObject]@{ Mirror = $j.Name; OK = $false; MBps = 0; Bytes = [long]0; Note = '超过总时限' }
             }
             $racePool.Close()
             $survivors = @($race | Where-Object { $_.OK } | Sort-Object MBps -Descending)
             if (-not $survivors) {
-                Write-Err2 "No candidate delivered any data within $SpeedTestSec s. Force a working mirror and re-run:"
+                Write-Err2 "所有来源在 $SpeedTestSec 秒内均未返回数据，请指定可用镜像重试："
                 Write-Err2 '    $env:OMP_GH_MIRROR = "https://<best-mirror>"'
-                Write-Err2 "Manual download URL: $directUrl"
+                Write-Err2 "手动下载地址：$directUrl"
+                Remove-Item -LiteralPath $binaryWork -Recurse -Force -ErrorAction Stop
                 exit 1
             }
             $byName = @{}
             foreach ($c in $candidates) { $byName[$c.Name] = $c.Url }
             $ordered = @($survivors | ForEach-Object { [PSCustomObject]@{ Name = $_.Mirror; Url = $byName[$_.Mirror] } })
-            Write-Info "Download order (fastest first): $(($ordered | ForEach-Object { $_.Name }) -join '  ->  ')"
+            Write-Info "下载顺序（优先最快来源）：$(($ordered | ForEach-Object { $_.Name }) -join '  ->  ')"
             foreach ($c in $ordered) {
                 if (Invoke-Download -CandName $c.Name -CandUrl $c.Url) { $downloaded = $true; break }
             }
         }
 
         if (-not $downloaded) {
-            Write-Err2 "All download sources failed. Check your network, or force a mirror with:"
+            Write-Err2 "所有下载来源均失败，请检查网络或指定镜像："
             Write-Err2 '    $env:OMP_GH_MIRROR = "https://<best-mirror>"'
-            Write-Err2 "Manual download URL: $directUrl"
+            Write-Err2 "手动下载地址：$directUrl"
+            Remove-Item -LiteralPath $binaryWork -Recurse -Force -ErrorAction Stop
             exit 1
         }
-    }
+        try {
+            Switch-OmpBinary -Candidate $tmpFile -Destination $OmpExe -ExpectedVersion $latestVer
+        }
+        finally {
+            if (-not (Test-Path -LiteralPath (Join-Path $binaryWork 'previous.exe'))) {
+                Remove-Item -LiteralPath $binaryWork -Recurse -Force -ErrorAction Stop
+            }
+        }
+        $ompBin = $OmpExe
 
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $userDirs = if ($userPath) { @($userPath -split ';' | Where-Object { $_ }) } else { @() }
     if ($userDirs -notcontains $OmpDir) {
         $newPath = (@($userDirs) + $OmpDir) -join ';'
         [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-        Write-Ok "Added to user PATH (persisted): $OmpDir"
+        Write-Ok "已写入用户 PATH：$OmpDir"
         try {
             $sig = '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
             $wm = Add-Type -MemberDefinition $sig -Name 'Win32EnvBroadcast' -Namespace 'Win32' -PassThru
@@ -322,29 +397,23 @@ else {
             [void]$wm::SendMessageTimeout([IntPtr]0xFFFF, 0x001A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$out)
         }
         catch {
-            Write-Warn2 "PATH updated, but the live-refresh broadcast failed ($($_.Exception.Message))."
+            Write-Warn2 "PATH 已更新，但实时刷新通知失败：$($_.Exception.Message)"
         }
     }
     if (($env:PATH -split ';') -notcontains $OmpDir) { $env:PATH = "$env:PATH;$OmpDir" }
 
-    try {
-        $ver = (& $OmpExe --version 2>$null) -join ' '
-        if (-not $ver) { throw "no version output" }
-        Write-Ok "omp runs: $ver"
-    }
-    catch {
-        Write-Err2 "omp binary did not answer --version. It may be quarantined or corrupted."
-        Write-Err2 "Try running '$OmpExe --version' manually, and check Windows Defender."
-        exit 1
     }
 }
 
-$ompCmd = Get-Command omp -ErrorAction SilentlyContinue
-$ompBin = if ($ompCmd) { $ompCmd.Source } elseif (Test-Path $OmpExe) { $OmpExe } else { $null }
+try {
+    $ver = Get-OmpVersion $ompBin
+    Write-Ok "omp 可用：$ompBin（$ver）"
+}
+catch { Write-Err2 $_.Exception.Message; exit 1 }
 
 # --------------------------- 2. example models.yml (if missing) --------------
 if ((Test-Path $ModelsYml) -or (Test-Path $ModelsYaml)) {
-    Write-Ok "Existing models.yml/models.yaml found - left untouched"
+    Write-Ok "检测到已有 models.yml/models.yaml，保持不动"
 }
 else {
     try {
@@ -398,10 +467,10 @@ providers:
           cacheWrite: 0
 '@
         [System.IO.File]::WriteAllText($ModelsYml, $exampleModels, $Utf8NoBom)
-        Write-Ok "Wrote example models.yml (DeepSeek official API, no key): $ModelsYml"
+        Write-Ok "已写入不含密钥的 DeepSeek 官方 API 示例：$ModelsYml"
     }
     catch {
-        Write-Warn2 "Could not write example models.yml ($($_.Exception.Message))"
+        Write-Warn2 "无法写入示例 models.yml：$($_.Exception.Message)"
     }
 }
 
@@ -423,126 +492,156 @@ function Get-PluginZipCandidates([string]$OwnerRepo, [string]$Branch) {
     return $urls
 }
 
+function Test-PluginPackage([string]$Directory, [string]$PkgName) {
+    try {
+        $manifest = Get-Content -LiteralPath (Join-Path $Directory 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        return $manifest.name -ceq $PkgName
+    }
+    catch { return $false }
+}
+
+function Invoke-PluginLink([string]$Directory) {
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $global:LASTEXITCODE = 0
+        $linkOutput = (& $ompBin plugin link $Directory 2>&1) -join ' '
+        if ($LASTEXITCODE -ne 0) { throw "挂载退出码 ${LASTEXITCODE}：$linkOutput" }
+    }
+    finally { $ErrorActionPreference = $previousPreference }
+}
+
 function Install-OmpPlugin([string]$PkgName, [string]$OwnerRepo, [string]$Branch, [string]$Desc) {
     $repoName = ($OwnerRepo -split '/')[-1]
-    $destDir  = Join-Path $PluginBase $repoName
+    $destDir = Join-Path $PluginBase $repoName
     $linkPath = Join-Path $PluginLinks $PkgName
-
-    if (Test-Path $linkPath) {
-        try {
-            $item = Get-Item -LiteralPath $linkPath -Force -ErrorAction Stop
-            $target = $null
-            if ($item.Target) {
-                $target = if ($item.Target -is [array]) { [string]$item.Target[0] } else { [string]$item.Target }
-            }
-            if ($target -and ($target -notlike "$PluginBase*") -and (Test-Path (Join-Path $target '.git'))) {
-                Write-Ok "Plugin $PkgName already linked to local git checkout ($target) - kept untouched"
+    $work = $null
+    $backup = $null
+    $hadOld = $false
+    $switched = $false
+    try {
+        $linkItem = Get-Item -LiteralPath $linkPath -Force -ErrorAction SilentlyContinue
+        if ($linkItem) {
+            if (-not $linkItem.Target) { throw "挂载位置不是可识别的链接，保持不动：$linkPath" }
+            $target = [string]@($linkItem.Target)[0]
+            if (-not [IO.Path]::IsPathRooted($target)) { $target = Join-Path (Split-Path -Parent $linkPath) $target }
+            $target = [IO.Path]::GetFullPath($target)
+            if (Test-Path -LiteralPath (Join-Path $target '.git')) {
+                Write-Ok "插件 $PkgName 链接到开发仓库，保持不动：$target"
                 return $true
             }
+            if ($target.TrimEnd('\') -ine $destDir.TrimEnd('\')) { throw "插件链接指向未知目录，保持不动：$target" }
         }
-        catch {}
-    }
-
-    $tmpZip = Join-Path ([IO.Path]::GetTempPath()) "omp-plugin-$repoName-$Stamp.zip"
-    $tmpExt = Join-Path ([IO.Path]::GetTempPath()) "omp-plugin-$repoName-$Stamp"
-    $fetched = $false
-    $candidates = Get-PluginZipCandidates -OwnerRepo $OwnerRepo -Branch $Branch
-
-    Write-Info "Installing plugin: $PkgName ($Desc)..."
-    foreach ($c in $candidates) {
-        try {
-            Invoke-WebRequest -UseBasicParsing -Uri $c.Url -OutFile $tmpZip -TimeoutSec 60 -Headers @{ 'User-Agent' = 'omp-i18n-installer/1.0' }
-            $len = (Get-Item -LiteralPath $tmpZip -ErrorAction Stop).Length
-            if ($len -lt 1024) { throw "archive too small ($len bytes)" }
-            if (Test-Path $tmpExt) { Remove-Item -Recurse -Force $tmpExt }
+        if (Test-Path -LiteralPath (Join-Path $destDir '.git')) { Write-Ok "插件 $PkgName 是开发仓库，保持不动"; return $true }
+        $oldItem = Get-Item -LiteralPath $destDir -Force -ErrorAction SilentlyContinue
+        if ($oldItem -and (($oldItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not (Test-PluginPackage $destDir $PkgName))) {
+            throw "插件目标不是可识别的已安装插件，保持不动：$destDir"
+        }
+        New-Item -ItemType Directory -Force -Path $PluginBase -ErrorAction Stop | Out-Null
+        $work = Join-Path $PluginBase ('.' + $repoName + '-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
+        $tmpZip = Join-Path $work 'archive.zip'
+        $tmpExt = Join-Path $work 'extract'
+        $backup = Join-Path $work 'previous'
+        $inner = $null
+        $failures = New-Object 'System.Collections.Generic.List[string]'
+        Write-Info "安装插件：$PkgName（$Desc）"
+        foreach ($c in (Get-PluginZipCandidates -OwnerRepo $OwnerRepo -Branch $Branch)) {
             try {
+                if (Test-Path -LiteralPath $tmpExt) { Remove-Item -LiteralPath $tmpExt -Recurse -Force -ErrorAction Stop }
+                Invoke-WebRequest -UseBasicParsing -Uri $c.Url -OutFile $tmpZip -TimeoutSec 60 -Headers @{ 'User-Agent' = 'omp-i18n-installer/1.0' } | Out-Null
+                if ((Get-Item -LiteralPath $tmpZip -ErrorAction Stop).Length -lt 1024) { throw '下载的压缩包过小。' }
                 Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop | Out-Null
-                [System.IO.Compression.ZipFile]::ExtractToDirectory($tmpZip, $tmpExt)
+                [IO.Compression.ZipFile]::ExtractToDirectory($tmpZip, $tmpExt)
+                $roots = @(Get-ChildItem -LiteralPath $tmpExt -Force)
+                if ($roots.Count -ne 1 -or -not $roots[0].PSIsContainer -or
+                    ($roots[0].Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                    -not (Test-PluginPackage $roots[0].FullName $PkgName)) { throw '压缩包结构或 package.json 插件名称无效。' }
+                $inner = $roots[0].FullName
+                break
             }
             catch {
-                Expand-Archive -LiteralPath $tmpZip -DestinationPath $tmpExt -Force
+                $failures.Add("$($c.Name)：$($_.Exception.Message)")
+                Write-Warn2 "插件 $PkgName 来源失败：$($failures[$failures.Count - 1])"
             }
-            $inner = Get-ChildItem -LiteralPath $tmpExt -Directory | Select-Object -First 1
-            if (-not $inner -or -not (Test-Path (Join-Path $inner.FullName 'package.json'))) {
-                throw "unexpected archive structure (missing package.json)"
-            }
-            New-Item -ItemType Directory -Force -Path $PluginBase | Out-Null
-            if (Test-Path $destDir) { Remove-Item -Recurse -Force $destDir }
-            Move-Item -LiteralPath $inner.FullName -Destination $destDir -Force
-            $fetched = $true
-            Write-Ok "Downloaded $PkgName via $($c.Name)"
-            break
+        }
+        if (-not $inner) { throw "所有插件来源均失败：$($failures -join '；')" }
+        if ($oldItem) {
+            Move-Item -LiteralPath $destDir -Destination $backup -ErrorAction Stop
+            $hadOld = $true
+        }
+        try {
+            Move-Item -LiteralPath $inner -Destination $destDir -ErrorAction Stop
+            $switched = $true
+            Invoke-PluginLink $destDir
         }
         catch {
-            Write-Warn2 "Plugin $PkgName via $($c.Name) failed: $($_.Exception.Message)"
-            Remove-Item -LiteralPath $tmpZip -Force -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath $tmpExt -Recurse -Force -ErrorAction SilentlyContinue
+            $failure = $_
+            if ($switched) { Remove-Item -LiteralPath $destDir -Recurse -Force -ErrorAction Stop }
+            if ($hadOld) {
+                Move-Item -LiteralPath $backup -Destination $destDir -ErrorAction Stop
+                try { Invoke-PluginLink $destDir } catch { Write-Err2 "旧插件目录已恢复，但重新挂载失败：$($_.Exception.Message)" }
+            }
+            else {
+                $failedLink = Get-Item -LiteralPath $linkPath -Force -ErrorAction SilentlyContinue
+                if ($failedLink -and $failedLink.Target -and ([string]@($failedLink.Target)[0] -ieq $destDir)) {
+                    [IO.Directory]::Delete($linkPath)
+                }
+            }
+            throw $failure
         }
-    }
-
-    Remove-Item -LiteralPath $tmpZip -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $tmpExt -Recurse -Force -ErrorAction SilentlyContinue
-
-    if (-not $fetched) {
-        if (Test-Path (Join-Path $destDir 'package.json')) {
-            Write-Warn2 "Plugin ${PkgName}: all mirrors failed - keeping existing copy at $destDir"
+        if ($hadOld) {
+            try { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction Stop }
+            catch { Write-Warn2 "插件已挂载，旧备份清理未完成：$backup" }
         }
-        else {
-            Write-Warn2 "Plugin ${PkgName}: download failed - skipped (omp still works normally)"
-            return $false
-        }
-    }
-
-    try {
-        $prevEap = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        $linkOut = (& $ompBin plugin link $destDir 2>&1) -join ' '
-        $exitCode = $LASTEXITCODE
-        $ErrorActionPreference = $prevEap
-        if ($exitCode -eq 0) {
-            Write-Ok "Linked plugin $PkgName -> $destDir"
-            return $true
-        }
-        else {
-            Write-Warn2 "omp plugin link failed for $PkgName (exit $exitCode): $linkOut"
-            return $false
-        }
+        Write-Ok "已挂载插件 $PkgName -> $destDir"
+        return $true
     }
     catch {
-        Write-Warn2 "omp plugin link threw for ${PkgName}: $($_.Exception.Message)"
+        Write-Err2 "插件 $PkgName 安装失败：$($_.Exception.Message)"
         return $false
+    }
+    finally {
+        if ($work -and (Test-Path -LiteralPath $work)) {
+            if ($backup -and (Test-Path -LiteralPath $backup)) { Write-Err2 "恢复备份仍保留于：$backup" }
+            else {
+                try { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop }
+                catch { Write-Warn2 "临时安装目录清理未完成：$work（$($_.Exception.Message)）" }
+            }
+        }
     }
 }
 
 $pluginSpecs = @(
-    @{ Name = 'omp-i18n-zh-cn';         Repo = 'yushu200403/omp-i18n';               Branch = 'master'; Desc = 'Simplified Chinese TUI localization' },
-    @{ Name = 'omp-hide-update-notice'; Repo = 'yushu200403/omp-hide-update-notice'; Branch = 'main';   Desc = 'Hide Update Available notice only' },
-    @{ Name = 'omp-zh-title';           Repo = 'yushu200403/omp-zh-title';           Branch = 'main';   Desc = 'Simplified Chinese session titles' }
+    @{ Name = 'omp-i18n-zh-cn';         Repo = 'yushu200403/omp-i18n';               Branch = 'master'; Desc = '简体中文界面汉化' },
+    @{ Name = 'omp-hide-update-notice'; Repo = 'yushu200403/omp-hide-update-notice'; Branch = 'main';   Desc = '仅屏蔽更新提示' },
+    @{ Name = 'omp-zh-title';           Repo = 'yushu200403/omp-zh-title';           Branch = 'main';   Desc = '简体中文会话标题' }
 )
 
 if ($SkipPlugins) {
-    Write-Warn2 "-SkipPlugins given: skipping companion plugin installation"
-}
-elseif (-not $ompBin) {
-    Write-Warn2 "omp binary not found - skipping plugin installation (re-run without -SkipInstall)"
+    Write-Warn2 "已指定 -SkipPlugins，跳过配套插件安装"
 }
 else {
-    Write-Info "Installing / refreshing companion plugins (Chinese UI, hide update notice, Chinese titles)..."
+    Write-Info "安装或更新配套插件：简体中文界面、屏蔽更新提示、中文会话标题"
     $pluginOk = 0
     foreach ($p in $pluginSpecs) {
         if (Install-OmpPlugin -PkgName $p.Name -OwnerRepo $p.Repo -Branch $p.Branch -Desc $p.Desc) {
             $pluginOk++
         }
     }
-    Write-Info "Plugins ready: $pluginOk / $($pluginSpecs.Count)"
+    if ($pluginOk -ne $pluginSpecs.Count) {
+        Write-Err2 "配套插件安装失败：成功 $pluginOk / $($pluginSpecs.Count)，请检查上方错误。"
+        exit 1
+    }
+    Write-Info "插件就绪：$pluginOk / $($pluginSpecs.Count)"
 }
 
-Write-Banner "DONE"
-if ($ompBin) { Write-Ok "Binary:      $ompBin" }
+Write-Banner "完成"
+if ($ompBin) { Write-Ok "二进制：$ompBin" }
 if (-not $SkipPlugins) {
-    Write-Ok "Plugins:     $PluginBase (omp-i18n-zh-cn / omp-hide-update-notice / omp-zh-title)"
-    Write-Ok "Plugin cmds: /zh | /hide-update | /zh-title   (check with: omp plugin list)"
+    Write-Ok "插件目录：$PluginBase（omp-i18n-zh-cn / omp-hide-update-notice / omp-zh-title）"
+    Write-Ok "插件指令：/zh | /hide-update | /zh-title（可用 omp plugin list 查看）"
 }
-Write-Warn2 "Next step:   Open $ModelsYml and fill in your API key (or set DEEPSEEK_API_KEY / run '/login' in omp)."
-Write-Info "             (No real API key is included; existing configs are never overwritten.)"
-Write-Info "All done. Happy hacking."
+Write-Warn2 "下一步：打开 $ModelsYml 填入 API Key，或设置 DEEPSEEK_API_KEY / 在 omp 中运行 /login。"
+Write-Info "示例不含真实密钥，已有配置从不覆盖。"
+Write-Info "全部完成。祝使用顺利。"

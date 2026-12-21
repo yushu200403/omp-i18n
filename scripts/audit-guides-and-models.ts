@@ -6,23 +6,25 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { formatDictionaryIssue, getDictionaryNoiseReason, hasTranslation, readDictionaries } from "./dictionary-validation";
+import { requireDirectory, requireFiles, saveDynamicTemplates, sourceLiterals, writeScanMetadata } from "./scan-support";
 
 const repo = process.env.OMP_SRC_DIR || process.argv[2] || "";
 if (!repo) {
-	console.error("Usage: OMP_SRC_DIR=/path/to/oh-my-pi bun scripts/audit-guides-and-models.ts");
+	console.error("用法：OMP_SRC_DIR=<上游源码目录> bun scripts/audit-guides-and-models.ts");
 	process.exit(1);
 }
 const caSrc = path.join(repo, "packages/coding-agent/src");
 const tuiSrc = path.join(repo, "packages/tui/src");
+requireDirectory(caSrc);
+requireDirectory(tuiSrc);
 const dictDir = path.resolve(import.meta.dir, "..", "dicts/zh-CN");
 const outDir = path.resolve(import.meta.dir, "..", "extracted");
 
-const existing = new Set<string>();
-for (const f of fs.readdirSync(dictDir)) {
-	if (!f.endsWith(".json")) continue;
-	const obj = JSON.parse(fs.readFileSync(path.join(dictDir, f), "utf8")) as Record<string, string>;
-	for (const k of Object.keys(obj)) existing.add(k.trim());
-}
+const dictionary = readDictionaries(dictDir);
+for (const issue of dictionary.errors) console.error(`词典错误：${formatDictionaryIssue(issue)}`);
+const existing = new Set([...dictionary.entries.keys()].filter(key => hasTranslation(dictionary.entries, key)));
+fs.mkdirSync(outDir, { recursive: true });
 
 function walk(dir: string, exts: string[], out: string[] = []): string[] {
 	if (!fs.existsSync(dir)) return out;
@@ -40,6 +42,7 @@ function walk(dir: string, exts: string[], out: string[] = []): string[] {
 
 function looksLikeUiText(s: string): boolean {
 	const t = s.trim();
+	if (getDictionaryNoiseReason(t)) return false;
 	if (t.length < 2 || t.length > 160) return false;
 	if (!/[a-zA-Z]/.test(t)) return false;
 	if (/^https?:\/\//.test(t)) return false;
@@ -65,7 +68,8 @@ const modelFiles = [
 	path.join(caSrc, "ui/styles/setup/sign-in.ts"),
 	path.join(caSrc, "ui/styles/setup/scenes.ts"),
 	path.join(caSrc, "ui/styles/setup/wizard.ts"),
-].filter(f => fs.existsSync(f));
+];
+requireFiles(modelFiles, "模型选择与设置界面");
 
 const modelStrings = new Map<string, string>(); // text -> first file
 const modelTemplates = new Set<string>();
@@ -73,31 +77,19 @@ const modelTemplates = new Set<string>();
 function scanFileForUiStrings(file: string, target: Map<string, string>, tplTarget: Set<string>, aggressive = false) {
 	const rel = path.relative(repo, file).replace(/\\/g, "/");
 	const src = fs.readFileSync(file, "utf8");
-	// Remove line/block comments lightly
-	const clean = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-
-	// Capture object props & assignments likely to be UI strings
-	for (const m of clean.matchAll(/\b(?:label|title|head|header|desc|description|detail|hint|footer|empty|placeholder|subtitle|caption|tooltip|confirmLabel|cancelLabel|okLabel|action|text|summary|warning|note|message|status|badge|roleLabel|group|tab|button)\s*:\s*(["'])((?:\\.|(?!\1).){2,140})\1/g)) {
-		const v = m[2]!.trim();
-		if (looksLikeUiText(v) && !existing.has(v) && !target.has(v)) target.set(v, rel);
-	}
-	// Capture key hints / footer arrays / helper calls like hint("...", "...") or seg("...") or frameTitle("...") or `·` joined phrases
-	for (const m of clean.matchAll(/(["'])((?:\\.|(?!\1).){2,140})\1/g)) {
-		const v = m[2]!.trim();
-		if (!looksLikeUiText(v) || existing.has(v) || target.has(v)) continue;
-		const isGuide = /\b(?:to (?:close|cancel|select|confirm|toggle|switch|jump|exit|navigate|search|filter|edit|delete|remove|copy|save|reset|apply|clear|open|preview|expand|collapse|scroll|move|cycle|set|pin|unpin|assign|clear|refresh|retry|quit|back|go back|reorder|show|hide|browse|star|favorite|unfavorite|enable|disable|install|uninstall|update|approve|deny|reject|allow|remember|rename|fork|branch|export|share|stop|kill|pause|resume|send|submit|pick|choose|change|add|create|test|reauth|logout|login)|type to|press |click |drag |no matching|no results|no items|no models|no sessions|no plugins|no tools|no agents|no history|no jobs|no tasks|loading|searching|refreshing|all models|role models|default model|favorite|favorites|recent|assigned|unassigned|pinned|hidden|shown|enabled|disabled|configured|unconfigured|unavailable|available|supported|unsupported|current|active|thinking|effort|context|speed|tier|price|pricing|cost|cache|vision|reasoning|provider|providers|preset|presets|account|accounts|scope|global|project|session|status|sort|filter|group|show |hide |toggle |reset |clear |save |cancel|close|back|next|prev|done|confirm|delete|remove|rename|copy |edit |open |run |start|stop|pause|resume|retry|refresh|reload|install|uninstall|upgrade|update|enable|disable|test|add |new |select |switch |assign |unassign|pin |unpin |star |unstar |only|all|none|any|off|on|auto|manual|free|paid|fast|slow|flex|priority|standard|ultrafast|extended)\b/i.test(v);
-		if (isGuide || (aggressive && /^[A-Z][a-zA-Z0-9 ,./:;()\-+&→·…'"!?]+$/.test(v) && (v.includes(" ") || v.length >= 4))) {
-			target.set(v, rel);
+	for (const literal of sourceLiterals(src)) {
+		const context = src.slice(Math.max(0, literal.start - 120), literal.start);
+		if (/(?:\bfrom|\bimport|\brequire|logger\.\w+|console\.\w+|new\s+(?:Error|RegExp)|===|!==|\.includes|\.startsWith|\.endsWith|\.get|\.set|\.has)\s*\(?\s*$/.test(context)) continue;
+		const value = literal.value?.trim();
+		if (value === undefined) {
+			const template = literal.raw.trim();
+			if (template.includes("${") && /\b(?:to |match|model|role|provider|selected|shown|hidden|page|filter|search|sort|tier|effort|cost|price|tok|ctx|press |click |esc|enter|tab|space|saved|loaded|found|available|running|pending|failed|done|open|closed|active|enabled|disabled|pinned|assigned|account|count|total|limit|quota|reset|remaining|used|free|fast|slow)\b/i.test(template) && !template.includes("\\x1b") && !template.includes("theme.")) tplTarget.add(`${rel}: ${template}`);
+			continue;
 		}
-	}
-	// Capture template literals with `${...}` that look like UI guides or model labels
-	for (const m of clean.matchAll(/`([^`\n]{4,140}\$\{[^`\n]+)`/g)) {
-		const v = m[1]!.trim();
-		if (/\b(?:to |match|model|role|provider|selected|shown|hidden|page|filter|search|sort|tier|effort|cost|price|tok|ctx|press |click |esc|enter|tab|space|saved|loaded|found|available|running|pending|failed|done|open|closed|active|enabled|disabled|pinned|assigned|account|count|total|limit|quota|reset|remaining|used|free|fast|slow)\b/i.test(v)) {
-			if (!v.includes("\\x1b") && !v.includes("border") && !v.includes("theme.")) {
-				tplTarget.add(`${rel}: ${v}`);
-			}
-		}
+		if (!looksLikeUiText(value) || existing.has(value) || target.has(value)) continue;
+		const isProperty = /\b(?:label|title|head|header|desc|description|detail|hint|footer|empty|placeholder|subtitle|caption|tooltip|confirmLabel|cancelLabel|okLabel|action|text|summary|warning|note|message|status|badge|roleLabel|group|tab|button)\s*:\s*$/.test(context);
+		const isGuide = /\b(?:to (?:close|cancel|select|confirm|toggle|switch|jump|exit|navigate|search|filter|edit|delete|remove|copy|save|reset|apply|clear|open|preview|expand|collapse|scroll|move|cycle|set|pin|unpin|assign|refresh|retry|quit|back|reorder|show|hide|browse|star|favorite|unfavorite|enable|disable|install|uninstall|update|approve|deny|reject|allow|remember|rename|fork|branch|export|share|stop|kill|pause|resume|send|submit|pick|choose|change|add|create|test|reauth|logout|login)|type to|press |click |drag |no matching|no results|no items|no models|no sessions|no plugins|no tools|no agents|no history|no jobs|no tasks|loading|searching|refreshing|all models|role models|default model|favorite|favorites|recent|assigned|unassigned|pinned|hidden|shown|enabled|disabled|configured|unconfigured|unavailable|available|supported|unsupported|current|active|thinking|effort|context|speed|tier|price|pricing|cost|cache|vision|reasoning|provider|providers|preset|presets|account|accounts|scope|global|project|session|status|sort|filter|group|show |hide |toggle |reset |clear |save |cancel|close|back|next|prev|done|confirm|delete|remove|rename|copy |edit |open |run |start|stop|pause|resume|retry|refresh|reload|install|uninstall|upgrade|update|enable|disable|test|add |new |select |switch |assign |unassign|pin |unpin |star |unstar |only|all|none|any|off|on|auto|manual|free|paid|fast|slow|flex|priority|standard|ultrafast|extended)\b/i.test(value);
+		if (isProperty || isGuide || aggressive && /^[A-Z][a-zA-Z0-9 ,./:;()\-+&→·…'"!?]+$/.test(value) && (value.includes(" ") || value.length >= 4)) target.set(value, rel);
 	}
 }
 
@@ -122,6 +114,7 @@ const guideFiles = [
 	...walk(path.join(caSrc, "modes/controllers"), [".ts", ".tsx"]),
 ].filter(f => !modelFiles.includes(f));
 
+requireFiles(guideFiles, "界面操作引导");
 const guideStrings = new Map<string, string>();
 const guideTemplates = new Set<string>();
 for (const f of guideFiles) scanFileForUiStrings(f, guideStrings, guideTemplates, false);
@@ -135,12 +128,11 @@ const allUiFiles = [...new Set([...modelFiles, ...guideFiles])];
 for (const f of allUiFiles) {
 	const rel = path.relative(repo, f).replace(/\\/g, "/");
 	const src = fs.readFileSync(f, "utf8");
-	for (const m of src.matchAll(/(?:footer|hint|legend|help|controls|keys|bar)\w*\s*(?:=|:|\([^)]*\)\s*=>)\s*[`"']([^`"'\n]{4,180})[`"']/gi)) {
-		footerPatterns.add(`${rel}: ${m[1]!.trim()}`);
-	}
-	for (const m of src.matchAll(/`([^`\n]*·[^`\n]*)`/g)) {
-		const v = m[1]!.trim();
-		if (/[a-zA-Z]{2,}/.test(v) && !v.includes("theme.")) footerPatterns.add(`${rel}: ${v}`);
+	for (const literal of sourceLiterals(src)) {
+		const value = (literal.value ?? literal.raw).trim();
+		if (getDictionaryNoiseReason(value) || value.includes("theme.")) continue;
+		const context = src.slice(Math.max(0, literal.start - 180), literal.start);
+		if (/(?:footer|hint|legend|help|controls|keys|bar)\w*\s*(?:=|:|\([^)]*\)\s*=>)\s*$/i.test(context) || value.includes("·") && /[a-zA-Z]{2,}/.test(value)) footerPatterns.add(`${rel}: ${value}`);
 	}
 }
 
@@ -159,14 +151,13 @@ fs.writeFileSync(
 	[...footerPatterns].sort().join("\n") + "\n",
 	"utf8",
 );
-fs.writeFileSync(
-	path.join(outDir, "ui-templates.txt"),
-	[...modelTemplates, ...guideTemplates].sort().join("\n") + "\n",
-	"utf8",
-);
-
-console.log("=== Extraction Summary ===");
+const templateCount = saveDynamicTemplates(path.join(outDir, "ui-templates.txt"), [...modelTemplates, ...guideTemplates]);
+writeScanMetadata(outDir, "audit-guides-and-models", repo, allUiFiles, {
+	模型界面漏译: modelStrings.size, 操作引导漏译: guideStrings.size, 页脚模式: footerPatterns.size, 动态模板: templateCount,
+});
+process.exitCode = dictionary.errors.length || modelStrings.size || guideStrings.size ? 1 : 0;
+console.log("=== 界面引导与模型覆盖审计 ===");
 console.log(`  model-picker-strings.json : ${modelStrings.size}`);
 console.log(`  page-guides-strings.json  : ${guideStrings.size}`);
 console.log(`  footer-patterns.txt       : ${footerPatterns.size}`);
-console.log(`  ui-templates.txt          : ${modelTemplates.size + guideTemplates.size}`);
+console.log(`  ui-templates.txt          : ${templateCount}`);

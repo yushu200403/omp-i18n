@@ -76,10 +76,10 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 		const vMap: Record<string, string> = { Toggle: "切换", Enable: "启用", Disable: "禁用", Open: "打开", Show: "显示", Hide: "隐藏" };
 		const zhRest =
 			exactMap.get(rest) ??
-			(Object.hasOwn(NOUN_MAP, rest) ? NOUN_MAP[rest] : undefined) ??
-			(Object.hasOwn(NOUN_MAP, rest.toLowerCase()) ? NOUN_MAP[rest.toLowerCase()] : undefined);
+			ownValue(NOUN_MAP, rest) ??
+			ownValue(NOUN_MAP, rest.toLowerCase());
 		if (!zhRest || zhRest === rest) return m;
-		return `${vMap[verb] ?? verb}${zhRest}`;
+		return `${ownValue(vMap, verb) ?? verb}${zhRest}`;
 	} },
 	{ re: /^Switch to\s+(.+)$/, replace: (m, rest: string) => {
 		const hit = exactMap.get(rest);
@@ -127,7 +127,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 			"reload MCP": "重载 MCP",
 			"reauthorize server": "重新授权服务器",
 		};
-		return `${map[op] ?? op}失败：${err}`;
+		return `${ownValue(map, op) ?? op}失败：${err}`;
 	} },
 	{ re: /^Server\s+"(.+?)"\s+not found\.?$/, replace: '未找到服务器 "$1"。' },
 	{ re: /^Server\s+"(.+?)"\s+is already (enabled|disabled)\.?$/, replace: (_m, n, st) => `服务器 "${n}" 已处于${st === "enabled" ? "启用" : "禁用"}状态。` },
@@ -217,7 +217,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 			"security plan option": "安全计划选项",
 			"security scan": "安全扫描",
 		};
-		return `未知${map[k] ?? k}：${v}`;
+		return `未知${ownValue(map, k) ?? k}：${v}`;
 	} },
 	{ re: /^Invalid credential id:\s*(.+)$/, replace: "无效的凭据 ID：$1" },
 	{ re: /^Invalid lookback:\s*(.+)$/, replace: "无效的回溯时间范围：$1" },
@@ -269,7 +269,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 			"list MCP servers": "列出 MCP 服务器",
 			"remove MCP server": "移除 MCP 服务器",
 		};
-		return `${map[op] ?? op}失败：${err}`;
+		return `${ownValue(map, op) ?? op}失败：${err}`;
 	} },
 	{ re: /^Failed to (list|persist)\s+(.+?)\s+sessions?:\s*(.+)$/, replace: (_m, op, src, err) => `${op === "list" ? "列出" : "保存"} ${src} 会话失败：${err}` },
 	{ re: /^Failed to (add|remove|test|enable|disable|reauth|unauth|reconnect|reload)\s+MCP server:\s*(.+)$/, replace: (_m, op: string, err: string) => {
@@ -284,7 +284,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 			reconnect: "重连",
 			reload: "重载",
 		};
-		return `${map[op] ?? op} MCP 服务器失败：${err}`;
+		return `${ownValue(map, op) ?? op} MCP 服务器失败：${err}`;
 	} },
 	{ re: /^Failed to reauthorize server\s+"([^"]+)":\s*(.+)$/, replace: '重新授权服务器 "$1" 失败：$2' },
 	{ re: /^Connection to\s+"([^"]+)"\s+failed:\s*(.+)$/, replace: '连接 "$1" 失败：$2' },
@@ -327,7 +327,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 			"finalize approved": "定稿已批准",
 			refine: "优化",
 		};
-		return `${map[op] ?? op}计划失败：${err}`;
+		return `${ownValue(map, op) ?? op}计划失败：${err}`;
 	} },
 	{ re: /^Failed to open plan review:\s*(.+)$/, replace: "无法打开计划审查：$1" },
 	{ re: /^Plan review failed:\s*(.+)$/, replace: "计划审查失败：$1" },
@@ -392,7 +392,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Memory queue is not available for the\s+(.+?)\s+backend\.?$/, replace: "$1 后端不支持记忆队列。" },
 	{ re: /^Memory\s+(clear|enqueue|queue|sync|stats|diagnose)\s+failed:\s*(.+)$/, replace: (_m, op, err) => {
 		const map: Record<string, string> = { clear: "清空", enqueue: "入队", queue: "查看队列", sync: "同步", stats: "统计", diagnose: "诊断" };
-		return `记忆${map[op] ?? op}失败：${err}`;
+		return `记忆${ownValue(map, op) ?? op}失败：${err}`;
 	} },
 	{ re: /^Refresh queued for mental model\s+(.+?)\.?$/, replace: "已将心智模型 $1 加入刷新队列" },
 	// Mid-turn steering / follow-up / queued status notices (`input-controller.ts`, `ui-helpers.ts`)
@@ -555,12 +555,12 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Protected as ephemeral\s+(\S+)\s*\(this session only\)$/, replace: "已作为临时密钥 $1 保护（仅限当前会话）" },
 	{ re: /^WATCHDOG\.yml:\s*(.+)$/, replace: "WATCHDOG.yml：$1" },
 	{ re: /^Task subagent model\s*\(session-only\):\s*(\S+)\.\s*Use \/agents to persist\.?$/, replace: "子智能体模型（仅当前会话）：$1。使用 /agents 持久化。" },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(\S+)\s*\(this session\)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r}模型：${model}（当前会话）` },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(.+)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r}模型：${model}` },
-	{ re: /^(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*\(this session\)$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r} 角色（当前会话）` },
-	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*—\s*auto-selection applies$/, replace: (_m, sc: string | undefined, r: string) => `已清除 ${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r} 角色 — 将自动选择` },
-	{ re: /^([a-z0-9_-]+)\s+fallbacks:\s*(.+)$/, replace: (_m, r: string, ch: string) => `${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r}回退链：${ch}` },
-	{ re: /^([a-z0-9_-]+)\s+fallbacks cleared$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? MODEL_HUB_TAG_MAP[r] : r} 回退链` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(\S+)\s*\(this session\)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r}模型：${model}（当前会话）` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+model:\s*(.+)$/, replace: (_m, sc: string | undefined, r: string, model: string) => `${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r}模型：${model}` },
+	{ re: /^(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*\(this session\)$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r} 角色（当前会话）` },
+	{ re: /^(Global |Project )?(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge)\s+role cleared\s*—\s*auto-selection applies$/, replace: (_m, sc: string | undefined, r: string) => `已清除 ${sc === "Global " ? "全局 " : sc === "Project " ? "项目 " : ""}${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r} 角色 — 将自动选择` },
+	{ re: /^([a-z0-9_-]+)\s+fallbacks:\s*(.+)$/, replace: (_m, r: string, ch: string) => `${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r}回退链：${ch}` },
+	{ re: /^([a-z0-9_-]+)\s+fallbacks cleared$/, replace: (_m, r: string) => `已清除 ${Object.hasOwn(MODEL_HUB_TAG_MAP, r) ? ownValue(MODEL_HUB_TAG_MAP, r) : r} 回退链` },
 	{ re: /^Quick-switch cycle:\s*(.+)$/, replace: "快捷切换轮换：$1" },
 	{ re: /^Quick-switch cycle cleared$/, replace: "已清除快捷切换轮换" },
 	{ re: /^(\S+)\s+icon (reset|saved)$/, replace: (_m, name: string, act: string) => `已${act === "reset" ? "重置" : "保存"} ${name} 图标` },
@@ -708,7 +708,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Disabled\s+([a-zA-Z0-9@._/-]+)$/, replace: "已禁用 $1" },
 	{ re: /^(Updated|Saved|Deleted|Copied|Removed)\s+(\S+)$/, replace: (_m, verb: string, target: string) => {
 		const m: Record<string, string> = { Updated: "已更新", Saved: "已保存", Deleted: "已删除", Copied: "已复制", Removed: "已移除" };
-		return `${m[verb] ?? verb} ${target}`;
+		return `${ownValue(m, verb) ?? verb} ${target}`;
 	} },
 ];
 
@@ -1079,13 +1079,13 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string | ((...a
 	[/\b(\d+)\s+queued\b/g, "$1 条待处理"],
 	[/\b(Steering|After yield|Queued)(\s*[·•]\s*\d+)/g, (_m, lbl: string, rest: string) => {
 		const m: Record<string, string> = { Steering: "引导", "After yield": "返回结果后", Queued: "排队中" };
-		return `${m[lbl] ?? lbl}${rest}`;
+		return `${ownValue(m, lbl) ?? lbl}${rest}`;
 	}],
 	[/\bto edit all queued messages\b/gi, "编辑所有排队消息"],
 	[/\bto restore queued message\b/gi, "恢复排队消息"],
-	[/(^|[\s·([│,])Click\s+to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, lead: string, v: string) => `${lead}点击${KEY_HINT_VERB_MAP[v.toLowerCase()] ?? v}`],
-	[/(?<=(?:Alt\+↑|⌥↑|alt\+up|(?:ctrl|alt|shift|meta|cmd)\+(?:(?:ctrl|alt|shift|meta|cmd)\+)*[^\s·]+|Esc|Enter|Tab|Space|PgUp|PgDn|Up|Down|Left|Right|Backspace|Del|Delete|[⌃⌥⌘⇧⎋↵⏎⇥←→↑↓]+)\s+)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => KEY_HINT_VERB_MAP[v.toLowerCase()] ?? v],
-	[/(?<=(?:^\s*|[·([│,/]\s*|\bPress\s+|按\s+)[a-z0-9](?:\/[a-z0-9])?\s+)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => KEY_HINT_VERB_MAP[v.toLowerCase()] ?? v],
+	[/(^|[\s·([│,])Click\s+to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, lead: string, v: string) => `${lead}点击${ownValue(KEY_HINT_VERB_MAP, v.toLowerCase()) ?? v}`],
+	[/(?<=(?:Alt\+↑|⌥↑|alt\+up|(?:ctrl|alt|shift|meta|cmd)\+(?:(?:ctrl|alt|shift|meta|cmd)\+)*[^\s·]+|Esc|Enter|Tab|Space|PgUp|PgDn|Up|Down|Left|Right|Backspace|Del|Delete|[⌃⌥⌘⇧⎋↵⏎⇥←→↑↓]+)\s+)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => ownValue(KEY_HINT_VERB_MAP, v.toLowerCase()) ?? v],
+	[/(?<=(?:^\s*|[·([│,/]\s*|\bPress\s+|按\s+)[a-z0-9](?:\/[a-z0-9])?\s+)to (hide|navigate|change|select|toggle|confirm|cancel|expand|collapse|close|save|reset|delete|copy|filter|open|preview|refresh|retry|quit|exit|edit)\b/gi, (_m, v: string) => ownValue(KEY_HINT_VERB_MAP, v.toLowerCase()) ?? v],
 	[/\brepeated in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
 	[/\bshown in full in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
 	[/^\s*Queued\s*$/g, "排队中"],
@@ -1145,6 +1145,7 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string | ((...a
  *   `↑↓ rows · ⏎ pick · type to search · ← providers · Esc close`
  * -> `↑↓ 列表 · ⏎ 选择 · 输入以搜索 · ← 提供商 · Esc 关闭`
  */
+
 function translateFooterSegments(text: string): { out: string; changed: boolean } {
 	if (!text.includes(" · ")) return { out: text, changed: false };
 	// Preserve leading/trailing box borders (`│` / `┤`) and optional `[...]` hint brackets
@@ -1160,7 +1161,7 @@ function translateFooterSegments(text: string): { out: string; changed: boolean 
 		const m = FOOTER_SEGMENT_RE.exec(part);
 		if (!m) return part;
 		const key = m[2]!.toLowerCase();
-		const zh = FOOTER_ACTION_MAP[key];
+		const zh = ownValue(FOOTER_ACTION_MAP, key);
 		if (!zh) return part;
 		changed = true;
 		return `${m[1]}${zh}${m[3]}`;
@@ -1347,25 +1348,29 @@ const THINKING_LABEL_MAP: Readonly<Record<string, string>> = {
 	auto: "自动",
 };
 
+function ownValue<T>(values: Readonly<Record<string, T>>, key: string): T | undefined {
+	return Object.hasOwn(values, key) ? values[key] : undefined;
+}
+
 function translateRoleName(role: string): string {
-	return ROLE_NAME_MAP[role] ?? role;
+	return ownValue(ROLE_NAME_MAP, role) ?? role;
 }
 
 function translateThinkingLabel(level: string): string {
 	const t = level.trim().toLowerCase();
-	return Object.hasOwn(THINKING_LABEL_MAP, t) ? THINKING_LABEL_MAP[t]! : level;
+	return Object.hasOwn(THINKING_LABEL_MAP, t) ? ownValue(THINKING_LABEL_MAP, t)! : level;
 }
 
 function translateShortValue(s: string): string {
 	const t = s.trim();
-	return (Object.hasOwn(SHORT_VALUES, t) ? SHORT_VALUES[t] : undefined) ?? exactMap.get(t) ?? s;
+	return ownValue(SHORT_VALUES, t) ?? exactMap.get(t) ?? s;
 }
 
 function translateNoun(s: string): string {
 	const t = s.trim();
 	return (
-		(Object.hasOwn(NOUN_MAP, t) ? NOUN_MAP[t] : undefined) ??
-		(Object.hasOwn(NOUN_MAP, t.toLowerCase()) ? NOUN_MAP[t.toLowerCase()] : undefined) ??
+		ownValue(NOUN_MAP, t) ??
+		ownValue(NOUN_MAP, t.toLowerCase()) ??
 		exactMap.get(t) ??
 		t
 	);
@@ -1374,8 +1379,8 @@ function translateNoun(s: string): string {
 function translateAction(s: string): string {
 	const t = s.trim();
 	return (
-		(Object.hasOwn(ACTION_MAP, t) ? ACTION_MAP[t] : undefined) ??
-		(Object.hasOwn(ACTION_MAP, t.toLowerCase()) ? ACTION_MAP[t.toLowerCase()] : undefined) ??
+		ownValue(ACTION_MAP, t) ??
+		ownValue(ACTION_MAP, t.toLowerCase()) ??
 		exactMap.get(t) ??
 		t
 	);
@@ -1383,6 +1388,7 @@ function translateAction(s: string): string {
 
 const exactMap = new Map<string, string>();
 const exactLowerMap = new Map<string, string>();
+const exactLowerConflicts = new Set<string>();
 const untranslated = new Map<string, number>();
 
 interface TipPattern {
@@ -1400,30 +1406,19 @@ function escapeRegexLiteral(s: string): string {
 	return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function registerTipEntry(rawEn: string, rawZh: string): void {
+function registerTipEntry(rawEn: string, rawZh: string, entries: Map<string, string>, patterns: TipPattern[]): void {
 	const en = rawEn.replace(TIP_NO_TERN, "").replace(TIP_NEW, "").trim();
 	const zh = rawZh.replace(TIP_NO_TERN, "").replace(TIP_NEW, "").trim();
-	if (!en || !zh) return;
-	// Register stripped exact match (handles tips with no placeholders, e.g. `[NO-TERN]` stripped at runtime)
-	exactMap.set(en, zh);
-
-	// If tip contains `{key:...}` / `{keys:...}` / `{tap:...}` / `{action:...}`, compile a regex matcher
-	// because `tips.ts` expands placeholders to actual Nerd/Unicode/ASCII key glyphs BEFORE `paintWelcome` runs!
+	entries.set(en, zh);
 	const placeholders: string[] = [];
 	let pattern = "^";
 	let last = 0;
-	let m: RegExpExecArray | null;
-	TIP_PLACEHOLDER.lastIndex = 0;
-	while ((m = TIP_PLACEHOLDER.exec(en)) !== null) {
-		pattern += escapeRegexLiteral(en.slice(last, m.index));
-		pattern += "(.+?)";
+	for (const m of en.matchAll(TIP_PLACEHOLDER)) {
+		pattern += escapeRegexLiteral(en.slice(last, m.index)) + "(.+?)";
 		placeholders.push(m[0]);
-		last = m.index + m[0].length;
+		last = m.index! + m[0].length;
 	}
-	if (placeholders.length > 0) {
-		pattern += escapeRegexLiteral(en.slice(last)) + "$";
-		tipPatterns.push({ re: new RegExp(pattern), zhTemplate: zh, placeholders });
-	}
+	if (placeholders.length) patterns.push({ re: new RegExp(pattern + escapeRegexLiteral(en.slice(last)) + "$"), zhTemplate: zh, placeholders });
 }
 
 let enabled = true;
@@ -1431,81 +1426,69 @@ let recordUntranslated = false;
 let dictDir = path.resolve(import.meta.dir, "..", "dicts", "zh-CN");
 let loadedFiles: string[] = [];
 let userOverridePath: string | null = null;
+let loadErrors: string[] = [];
+let untranslatedDropped = 0;
 
-/** Load all JSON dictionaries from `dir` plus optional user override JSON. */
-export function loadDictionaries(dir?: string, overridePath?: string | null): { files: number; entries: number } {
-	if (dir) dictDir = dir;
-	if (overridePath !== undefined) userOverridePath = overridePath;
-
-	exactMap.clear();
-	exactLowerMap.clear();
-	tipPatterns.length = 0;
-	loadedFiles = [];
-
-	const mergeFile = (filePath: string) => {
-		if (!fs.existsSync(filePath)) return;
-		const base = path.basename(filePath);
-		const isTips = base === "tips.json";
-		const raw = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
-		const parsed = JSON.parse(raw) as unknown;
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
-		for (const [en, zh] of Object.entries(parsed as Record<string, unknown>)) {
-			if (typeof zh !== "string" || zh.length === 0) continue;
-			const key = en.trim();
-			if (!key) continue;
-			exactMap.set(key, zh);
-			if (isTips) {
-				registerTipEntry(en, zh);
-			}
-		}
-		loadedFiles.push(base);
-	};
-
-	if (fs.existsSync(dictDir)) {
-		// Specialized/refined override dictionaries load LAST so they always win over older base dicts
-		const SPECIALIZED_PRIORITY: Record<string, number> = {
-			"model-roles.json": 1,
-			"resume-and-reports.json": 2,
-			"status-messages.json": 3,
-			"slash-commands-extra.json": 4,
-			"tips.json": 5,
-			"tools-and-errors.json": 6,
-		};
-		const files = fs
-			.readdirSync(dictDir)
-			.filter(f => f.endsWith(".json"))
-			.sort((a, b) => {
-				const pa = SPECIALIZED_PRIORITY[a] ?? 0;
-				const pb = SPECIALIZED_PRIORITY[b] ?? 0;
-				if (pa !== pb) return pa - pb;
-				return a < b ? -1 : a > b ? 1 : 0;
-			});
-		for (const f of files) {
-			try {
-				mergeFile(path.join(dictDir, f));
-			} catch {
-				// Skip malformed dictionary file rather than crashing omp startup
-			}
-		}
-	}
-
-	// Optional user override file (e.g. ~/.omp/i18n/zh-CN.override.json)
-	if (userOverridePath) {
+/** 全部文件验证成功后才切换词典；失败不破坏当前可用状态。 */
+export function loadDictionaries(dir?: string, overridePath?: string | null): { files: number; entries: number; errors: string[]; retained: boolean } {
+	const nextDir = dir ?? dictDir;
+	const nextOverride = overridePath === undefined ? userOverridePath : overridePath;
+	const entries = new Map<string, string>();
+	const patterns: TipPattern[] = [];
+	const files: string[] = [];
+	const errors: string[] = [];
+	const priorities = new Map([["model-roles.json", 1], ["resume-and-reports.json", 2], ["status-messages.json", 3], ["slash-commands-extra.json", 4], ["tips.json", 5], ["tools-and-errors.json", 6]]);
+	const merge = (file: string) => {
 		try {
-			mergeFile(userOverridePath);
-		} catch {
-			// Ignore malformed optional override silently
-		}
-	}
+			const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+			if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("词典必须是键值对象");
+			for (const [key, value] of Object.entries(parsed)) {
+				if (!key.trim() || typeof value !== "string" || !value.trim()) throw new Error("词典键和值必须是非空字符串");
+				const placeholders = [...key.matchAll(TIP_PLACEHOLDER)].map(match => match[0]).sort();
+				const translatedPlaceholders = [...value.matchAll(TIP_PLACEHOLDER)].map(match => match[0]).sort();
+				if (placeholders.join("\n") !== translatedPlaceholders.join("\n")) throw new Error("提示占位符必须完整保留");
+				if (!key.replace(TIP_NO_TERN, "").replace(TIP_NEW, "").trim()) throw new Error("词典键不能仅含提示标记");
+				entries.delete(key.trim());
+				entries.set(key.trim(), value);
+			}
+			files.push(path.basename(file));
+		} catch (error) { errors.push("读取词典 " + file + " 失败：" + (error instanceof Error ? error.message : String(error))); }
+	};
+	try {
+		const names = fs.readdirSync(nextDir).filter(name => name.endsWith(".json")).sort((a, b) => (priorities.get(a) ?? 0) - (priorities.get(b) ?? 0) || a.localeCompare(b));
+		if (!names.length) errors.push("词典目录中没有 JSON 文件：" + nextDir);
+		for (const name of names) merge(path.join(nextDir, name));
+	} catch (error) { errors.push("读取词典目录失败：" + (error instanceof Error ? error.message : String(error))); }
+	if (nextOverride && fs.existsSync(nextOverride)) merge(nextOverride);
+	loadErrors = errors;
+	if (errors.length) return { files: loadedFiles.length, entries: exactMap.size, errors: [...errors], retained: exactMap.size > 0 };
 
-	// Build exactLowerMap in a second pass from final exactMap so both always agree (last-writer-wins)
-	for (const [k, zh] of exactMap) {
-		if (k.length <= 32) {
-			exactLowerMap.set(k.toLowerCase(), zh);
-		}
+	// 先完成覆盖合并，再从最终键构建去标记键和动态提示模板。
+	const normalized = new Map<string, string>();
+	for (const [en, zh] of entries) {
+		normalized.set(en.replace(TIP_NO_TERN, "").replace(TIP_NEW, "").trim(), zh);
 	}
-
-	return { files: loadedFiles.length, entries: exactMap.size };
+	for (const [en, zh] of normalized) registerTipEntry(en, zh, entries, patterns);
+	const lower = new Map<string, string>();
+	const conflicts = new Set<string>();
+	for (const [key, zh] of entries) {
+		if (key.length > 32) continue;
+		const k = key.toLowerCase();
+		if (lower.has(k) && lower.get(k) !== zh) conflicts.add(k);
+		else lower.set(k, zh);
+	}
+	for (const key of conflicts) lower.delete(key);
+	exactMap.clear();
+	for (const [key, value] of entries) exactMap.set(key, value);
+	exactLowerMap.clear();
+	for (const [key, value] of lower) exactLowerMap.set(key, value);
+	exactLowerConflicts.clear();
+	for (const key of conflicts) exactLowerConflicts.add(key);
+	tipPatterns.splice(0, tipPatterns.length, ...patterns);
+	loadedFiles = files;
+	dictDir = nextDir;
+	userOverridePath = nextOverride;
+	return { files: files.length, entries: exactMap.size, errors: [], retained: false };
 }
 
 export function isEnabled(): boolean {
@@ -1524,29 +1507,30 @@ export function getStats() {
 	return {
 		enabled,
 		dictDir,
-		loadedFiles,
+		loadedFiles: [...loadedFiles],
+		loadErrors: [...loadErrors],
+		untranslatedDropped,
 		entries: exactMap.size,
 		untranslatedCount: untranslated.size,
 	};
 }
 
-export function getTopUntranslated(limit = 100): Array<[string, number]> {
+export function getTopUntranslated(limit = Number.POSITIVE_INFINITY): Array<[string, number]> {
 	return [...untranslated.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
 }
 
 export function clearUntranslated(): void {
 	untranslated.clear();
+	untranslatedDropped = 0;
 }
 
 function recordMiss(s: string) {
-	if (!recordUntranslated) return;
-	if (s.length < 2 || s.length > 240) return;
-	if (!/[a-zA-Z]/.test(s)) return;
-	if (/^[\u4e00-\u9fff]/.test(s)) return;
-	if (/^https?:\/\//.test(s)) return;
-	if (/^[\/~.]/.test(s)) return;
-	if (untranslated.size > 5000) return;
-	untranslated.set(s, (untranslated.get(s) ?? 0) + 1);
+	if (!recordUntranslated || s.length < 2 || !/[a-zA-Z]/.test(s)) return;
+	if (/^https?:\/\//.test(s) || /^[\/~.]/.test(s)) return;
+	const count = untranslated.get(s);
+	if (count !== undefined) { untranslated.set(s, count + 1); return; }
+	if (untranslated.size >= 5000) { untranslatedDropped++; return; }
+	untranslated.set(s, 1);
 }
 
 /**
@@ -1555,9 +1539,6 @@ function recordMiss(s: string) {
  */
 export function translateGlobal(input: string, allowLowerFallback = false): string {
 	if (!enabled || !input) return input;
-	// Already predominantly Chinese? Skip fast.
-	if (/[\u4e00-\u9fff]/.test(input) && !/[a-zA-Z]{3,}/.test(input)) return input;
-
 	const leading = input.match(/^\s*/)?.[0] ?? "";
 	const trailing = input.match(/\s*$/)?.[0] ?? "";
 	let core = input.slice(leading.length, input.length - trailing.length);
@@ -1607,8 +1588,8 @@ export function translateGlobal(input: string, allowLowerFallback = false): stri
 	}
 
 	// 3. Optional lowercase fallback (used for tabs/values/badges)
-	if (allowLowerFallback) {
-		const lhit = (Object.hasOwn(SHORT_VALUES, core) ? SHORT_VALUES[core] : undefined) ?? exactLowerMap.get(core.toLowerCase());
+	if (allowLowerFallback && !exactLowerConflicts.has(core.toLowerCase())) {
+		const lhit = ownValue(SHORT_VALUES, core) ?? exactLowerMap.get(core.toLowerCase());
 		if (lhit !== undefined) return leading + glyphPrefix + lhit + trailing;
 	}
 
@@ -1636,11 +1617,6 @@ export function translateGlobal(input: string, allowLowerFallback = false): stri
 		if (lineChanged) return leading + glyphPrefix + nextLines.join("\n") + trailing;
 	}
 
-	// 6. Fallback for short toggle values when explicitly allowed
-	if (allowLowerFallback && Object.hasOwn(SHORT_VALUES, core)) {
-		return leading + glyphPrefix + SHORT_VALUES[core]! + trailing;
-	}
-
 	recordMiss(core);
 	return input;
 }
@@ -1666,7 +1642,7 @@ export function translateTspText(val: unknown): unknown {
 		if (item && typeof item === "object" && typeof (item as { t?: unknown }).t === "string") {
 			const span = item as { t: string; s?: string; href?: string };
 			// Don't translate pure code/mono spans unless they are known UI labels
-			if (span.s && /\bcode\b/.test(span.s)) return item;
+			if (span.s && /\b(?:code|mono)\b/.test(span.s)) return item;
 			const t = translateGlobal(span.t);
 			if (t !== span.t) {
 				changed = true;
@@ -1706,45 +1682,61 @@ function matchTipString(raw: string): string | null {
  */
 export function translateTipValue(val: unknown): unknown {
 	if (!enabled) return val;
-	if (typeof val === "string") {
-		const matched = matchTipString(val);
-		if (matched !== null) return matched;
-		return translateGlobal(val);
-	}
+	if (typeof val === "string") return matchTipString(val) ?? translateGlobal(val);
 	if (!Array.isArray(val)) return val;
-
-	// Reconstruct plain string with link markers to try exact/pattern match against tips.json
-	const joined = val
-		.map(s => {
-			if (typeof s === "string") return s;
-			if (s && typeof s === "object" && typeof (s as { t?: unknown }).t === "string") {
-				const span = s as { t: string; href?: string };
-				return span.href ? `[${span.t}](${span.href})` : span.t;
-			}
-			return "";
-		})
-		.join("");
-
-	const matchedTip = matchTipString(joined);
-	if (matchedTip !== null) {
-		// Re-split `[label](url)` back into TspSpan[] preserving hrefs
-		const spans: Array<{ t: string; s?: string; href?: string }> = [];
-		const linkRe = /\[([^\]]+)\]\(([^\s)]+)\)/g;
-		let last = 0;
-		let m: RegExpExecArray | null;
-		while ((m = linkRe.exec(matchedTip)) !== null) {
-			if (m.index > last) spans.push({ t: matchedTip.slice(last, m.index) });
-			spans.push({ t: m[1]!, s: "link", href: m[2]! });
-			last = m.index + m[0].length;
-		}
-		if (last < matchedTip.length) spans.push({ t: matchedTip.slice(last) });
-		return spans;
+	type Span = { t: string; s?: string; href?: string; [key: string]: unknown };
+	const originals: Span[] = [];
+	for (const item of val) {
+		if (typeof item === "string") originals.push({ t: item });
+		else if (item && typeof item === "object" && typeof item.t === "string") originals.push(item);
+		else return val;
 	}
-
-	return translateTspText(val);
+	const joined = originals.map(span => span.href ? "[" + span.t + "](" + span.href + ")" : span.t).join("");
+	const translated = matchTipString(joined);
+	if (translated === null) return translateTspText(val);
+	const out: Span[] = [];
+	const used = new Set<Span>();
+	const base = originals.find(span => !span.href && !/\b(?:code|mono|key|kbd)\b/.test(span.s ?? ""));
+	const anchors = originals.filter(span => !span.href && span.t && span.s);
+	const append = (text: string) => {
+		while (text) {
+			let selected: Span | undefined;
+			let offset = text.length;
+			for (const span of anchors) {
+				if (used.has(span)) continue;
+				const index = text.indexOf(span.t);
+				if (index >= 0 && index < offset) { selected = span; offset = index; }
+			}
+			if (!selected) { out.push({ ...(base ?? {}), t: text }); break; }
+			if (offset) out.push({ ...(base ?? {}), t: text.slice(0, offset) });
+			out.push({ ...selected });
+			used.add(selected);
+			text = text.slice(offset + selected.t.length);
+		}
+	};
+	let last = 0;
+	while (last < translated.length) {
+		let selected: { span: Span; start: number; labelEnd: number; end: number } | undefined;
+		for (const span of originals) {
+			if (!span.href || used.has(span)) continue;
+			const marker = "](" + span.href + ")";
+			const labelEnd = translated.indexOf(marker, last);
+			if (labelEnd < 0) continue;
+			const start = translated.lastIndexOf("[", labelEnd);
+			if (start < last) continue;
+			if (!selected || start < selected.start) selected = { span, start, labelEnd, end: labelEnd + marker.length };
+		}
+		if (!selected) break;
+		append(translated.slice(last, selected.start));
+		out.push({ ...selected.span, t: translated.slice(selected.start + 1, selected.labelEnd) });
+		used.add(selected.span);
+		last = selected.end;
+	}
+	append(translated.slice(last));
+	if (originals.some(span => (span.href || /\b(?:code|mono|key|kbd)\b/.test(span.s ?? "")) && !used.has(span))) return val;
+	return out;
 }
 
-/** `omp.hub` (Alt+A / double-tap left) colon-delimited key hints & status labels. */
 const HUB_COLON_HINTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/:agents\b/g, ":子智能体"],
 	[/:activity\b/g, ":活动"],
@@ -1877,9 +1869,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				// Top `Kind:` / `Roles:` segment-track tabs (`all`, `chat`, `tiny`, `image`, `tts`, `stt`, `search`, `judge`, `embedding`, `rerank`, `video`, `kinds`)
 				if (isModelKindRow) {
 					const km = cur.match(/^(\s*)(all|All|chat|Chat|tiny|Tiny|image|Image|tts|TTS|stt|STT|search|Search|judge|Judge|embedding|Embedding|rerank|Rerank|video|Video|kind|kinds|Kinds)(\s*)$/);
-					if (km && MODEL_KIND_TAB_MAP[km[2]!]) {
+					if (km && ownValue(MODEL_KIND_TAB_MAP, km[2]!)) {
 						changed = true;
-						return `${km[1]}${MODEL_KIND_TAB_MAP[km[2]!]}${km[3]}`;
+						return `${km[1]}${ownValue(MODEL_KIND_TAB_MAP, km[2]!)}${km[3]}`;
 					}
 				}
 				// Whole-run exact tag (uppercase padded in Roles table, or lowercase chip after status glyph)
@@ -1887,7 +1879,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					/^(\s*(?:[^\w\s/-]+\s+)?)(DEFAULT|SMOL|SLOW|VISION|PLAN|COMMIT|TINY|MEMORY|TASK|ADVISOR|WIDGET|IMAGE|WEB|SPEECH|DICTATION|JUDGE|default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge|current)(\s*)$/,
 				);
 				if (tagMatch) {
-					const zhTag = MODEL_HUB_TAG_MAP[tagMatch[2]!];
+					const zhTag = ownValue(MODEL_HUB_TAG_MAP, tagMatch[2]!);
 					if (zhTag) {
 						changed = true;
 						const origW = hostWidth.visibleWidth(tagMatch[2]!);
@@ -1910,7 +1902,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				if (/(?:^|[\s●○◆✓·])(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge|current)(?=$|[\s·])/.test(cur) && !cur.includes("/")) {
 					const replaced = cur.replace(
 						/(^|[\s●○◆✓·])(default|smol|slow|vision|plan|commit|tiny|memory|task|advisor|widget|image|web|speech|dictation|judge|current)(?=$|[\s·])/g,
-						(_m, pre: string, roleTok: string) => `${pre}${MODEL_HUB_TAG_MAP[roleTok] ?? roleTok}`,
+						(_m, pre: string, roleTok: string) => `${pre}${ownValue(MODEL_HUB_TAG_MAP, roleTok) ?? roleTok}`,
 					);
 					if (replaced !== cur) {
 						cur = replaced;
@@ -1920,7 +1912,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				// Inline thinking level labels (standalone OR right after a thinking glyph like `󰟷 high` / `⦸ off`)
 				const thinkMatch = cur.match(/^(\s*(?:[^\w\s]+\s+)?)?(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)(\s*)$/);
 				if (thinkMatch) {
-					const zh = THINKING_LABEL_MAP[thinkMatch[2]!];
+					const zh = ownValue(THINKING_LABEL_MAP, thinkMatch[2]!);
 					if (zh) {
 						changed = true;
 						return `${thinkMatch[1] ?? ""}${zh}${thinkMatch[3]}`;
@@ -1930,7 +1922,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				if (/[·•]\s*(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)(?=$|\s|·)/.test(cur) && !cur.includes("/")) {
 					const replacedT = cur.replace(
 						/([·•]\s*)(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)(?=$|\s|·)/g,
-						(_m, sep: string, lvl: string) => `${sep}${THINKING_LABEL_MAP[lvl] ?? lvl}`,
+						(_m, sep: string, lvl: string) => `${sep}${ownValue(THINKING_LABEL_MAP, lvl) ?? lvl}`,
 					);
 					if (replacedT !== cur) {
 						cur = replacedT;
@@ -1941,7 +1933,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				if (/\bthinking\s+(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)\b/.test(cur)) {
 					cur = cur.replace(
 						/\bthinking\s+(inherit|off|min|minimal|low|medium|high|xhigh|max|ultra|persistent|auto)\b/g,
-						(_m, lvl: string) => `思考强度 ${THINKING_LABEL_MAP[lvl] ?? lvl}`,
+						(_m, lvl: string) => `思考强度 ${ownValue(THINKING_LABEL_MAP, lvl) ?? lvl}`,
 					);
 					changed = true;
 				}
@@ -1951,17 +1943,17 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 			if (isHubScreen) {
 				// Recent-activity tool row (`21:59:20 ✓ bash Checking repo states`)
 				const hubConciseMatch = plainRow.match(/^(\s*[│┃\s]*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
-				if (hubConciseMatch && hubConciseMatch[2]! in BUILTIN_TOOL_LABEL_MAP) {
+				if (hubConciseMatch && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, hubConciseMatch[2]!)) {
 					const tName = hubConciseMatch[2]!;
-					const zhTool = BUILTIN_TOOL_LABEL_MAP[tName]!;
+					const zhTool = ownValue(BUILTIN_TOOL_LABEL_MAP, tName)!;
 					if (cur.trim() === tName && !plainRow.includes(` ${tName} ${tName}`)) {
 						changed = true;
 						return cur.replace(tName, zhTool);
 					}
 					const inlineM = cur.match(/^(\s*[│┃\s]*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
-					if (inlineM && inlineM[2]! in BUILTIN_TOOL_LABEL_MAP) {
+					if (inlineM && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, inlineM[2]!)) {
 						changed = true;
-						return `${inlineM[1]}${BUILTIN_TOOL_LABEL_MAP[inlineM[2]!]}${cur.slice(inlineM[0].length)}`;
+						return `${inlineM[1]}${ownValue(BUILTIN_TOOL_LABEL_MAP, inlineM[2]!)}${cur.slice(inlineM[0].length)}`;
 					}
 				}
 				for (const [re, rep] of HUB_COLON_HINTS) {
@@ -1986,14 +1978,14 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const hubLead = cur.match(/^(\s*)/)?.[1] ?? "";
 				const hubTrail = cur.match(/(\s*)$/)?.[1] ?? "";
 				const hubCore = cur.slice(hubLead.length, cur.length - hubTrail.length);
-				if (hubCore in HUB_EXACT_MAP) {
+				if (Object.hasOwn(HUB_EXACT_MAP, hubCore)) {
 					changed = true;
-					return hubLead + HUB_EXACT_MAP[hubCore]! + hubTrail;
+					return hubLead + ownValue(HUB_EXACT_MAP, hubCore)! + hubTrail;
 				}
 				if (/\b(\d+)\s+(running|idle|parked|aborted)\b/.test(cur)) {
 					cur = cur.replace(
 						/\b(\d+)\s+(running|idle|parked|aborted)\b/g,
-						(_m, n: string, st: string) => `${n} ${HUB_EXACT_MAP[st] ?? st}`,
+						(_m, n: string, st: string) => `${n} ${ownValue(HUB_EXACT_MAP, st) ?? st}`,
 					);
 					changed = true;
 				}
@@ -2080,9 +2072,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const rLead = cur.match(/^(\s*)/)?.[1] ?? "";
 				const rTrail = cur.match(/(\s*)$/)?.[1] ?? "";
 				const rCore = cur.slice(rLead.length, cur.length - rTrail.length);
-				if (rCore in reportExact) {
+				if (Object.hasOwn(reportExact, rCore)) {
 					changed = true;
-					return rLead + reportExact[rCore]! + rTrail;
+					return rLead + ownValue(reportExact, rCore)! + rTrail;
 				}
 				const rRules: ReadonlyArray<readonly [RegExp, string]> = [
 					[/^Configured model "([^"]+)" is unavailable\.?$/, '已配置的模型 "$1" 不可用。'],
@@ -2181,9 +2173,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const arLead = cur.match(/^(\s*(?:\|\s*)?)/)?.[1] ?? "";
 				const arTrail = cur.match(/(\s*)$/)?.[1] ?? "";
 				const arCore = cur.slice(arLead.length, cur.length - arTrail.length);
-				if (arCore in arExact) {
+				if (Object.hasOwn(arExact, arCore)) {
 					changed = true;
-					const zh = arExact[arCore]!;
+					const zh = ownValue(arExact, arCore)!;
 					// Preserve table cell width for fixed-column headers & status cells (`commit`/`status`/`description`/`keep`/etc.)
 					if (arCore === "commit" || arCore === "status" || arCore === "description" || arCore === "keep" || arCore === "discard" || arCore === "crash" || arCore === "checks_failed") {
 						const delta = hostWidth.visibleWidth(arCore) - hostWidth.visibleWidth(zh);
@@ -2212,11 +2204,11 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\bSecondary:\s*/g, "次要指标："],
 					[/\bMode:\s*(mode on|mode off|baseline pending|segment complete|off)\b/g, (_m, st: string) => {
 						const m: Record<string, string> = { "mode on": "已开启", "mode off": "已关闭", off: "已关闭", "baseline pending": "待建立基线", "segment complete": "本阶段已完成" };
-						return `模式：${m[st] ?? st}`;
+						return `模式：${ownValue(m, st) ?? st}`;
 					}],
 					[/\b(mode on|mode off|baseline pending|segment complete)\b/g, (_m, st: string) => {
 						const m: Record<string, string> = { "mode on": "已开启", "mode off": "已关闭", "baseline pending": "待建立基线", "segment complete": "本阶段已完成" };
-						return m[st] ?? st;
+						return ownValue(m, st) ?? st;
 					}],
 					[/\blog_experiment required\b/g, "需调用 log_experiment 记录"],
 					[/\brun the baseline\b/g, "运行基线实验"],
@@ -2258,9 +2250,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				const ctxLead = cur.match(/^([│┃\s]*)/)?.[1] ?? "";
 				const ctxTrail = cur.match(/([\s│]*)$/)?.[1] ?? "";
 				const ctxCore = cur.slice(ctxLead.length, cur.length - ctxTrail.length);
-				if (ctxCore in ctxLabels) {
+				if (Object.hasOwn(ctxLabels, ctxCore)) {
 					changed = true;
-					const zh = ctxLabels[ctxCore]!;
+					const zh = ownValue(ctxLabels, ctxCore)!;
 					// Keep trailing padding adjusted for CJK width so legend token/share columns stay aligned
 					const delta = hostWidth.visibleWidth(ctxCore) - hostWidth.visibleWidth(zh);
 					if (ctxTrail.length > 0 && delta !== 0 && !ctxTrail.includes("│")) {
@@ -2304,7 +2296,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[
 						/^(\s*)System prompt\s*\(([^)]+)\):\s*stays text\s*\(([^)]+)\)/g,
 						(_m, ind: string, scope: string, reason: string) =>
-							`${ind}系统提示词（${scope}）：保持文本（${CONTEXT_SNAPCOMPACT_REASONS[reason] ?? reason}）`,
+							`${ind}系统提示词（${scope}）：保持文本（${ownValue(CONTEXT_SNAPCOMPACT_REASONS, reason) ?? reason}）`,
 					],
 					[
 						/^(\s*)Tool results:\s*saves ~([\d,]+)\s*\((\d+\/\d+)\s+imaged,\s*([\d,]+)\s+text\s*→\s*(\d+)\s+frames?\s*≈\s*([\d,]+)\)/g,
@@ -2321,7 +2313,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					// `context-view.ts` markers, opaque sizes, placeholders
 					[
 						/\[Shown in ([^:\]]+):\s*([^\]]+)\]/g,
-						(_m, cat: string, src: string) => `[已在${CONTEXT_LABEL_MAP[cat] ?? cat}中展示：${src}]`,
+						(_m, cat: string, src: string) => `[已在${ownValue(CONTEXT_LABEL_MAP, cat) ?? cat}中展示：${src}]`,
 					],
 					[/\[Encrypted thinking\]/g, "[已加密思考]"],
 					[/\[Content unavailable\]/g, "[内容不可用]"],
@@ -2338,7 +2330,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[
 						/^(\s*)([a-zA-Z0-9_-]+)\s*·\s*message\s+(\d+)/g,
 						(_m, ind: string, roleName: string, num: string) =>
-							`${ind}${CONTEXT_ROLE_MAP[roleName] ?? roleName} · 消息 ${num}`,
+							`${ind}${ownValue(CONTEXT_ROLE_MAP, roleName) ?? roleName} · 消息 ${num}`,
 					],
 					[/^(\s*\]\s*)N\/A\s*·\s*Interrupted/g, "$1不适用 · 已中断"],
 					[/(\]\s*[\d,]+)\s+tokens?\b/g, "$1 Token"],
@@ -2410,17 +2402,17 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					return `${sLead}… 收起${sTrail}`;
 				}
 				// Live-preview tool call row (`└ grep: pattern`, `└ ✔ bash: npm test`, incl. Nerd Font `tree.hook`)
-				if (/^[│┃\s]*(?:[└╰├]|[^\x00-\x7f])/.test(plainRow) && sCore in BUILTIN_TOOL_LABEL_MAP) {
+				if (/^[│┃\s]*(?:[└╰├]|[^\x00-\x7f])/.test(plainRow) && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, sCore)) {
 					// Avoid rewriting arbitrary text after `: ` by checking `cur` precedes `: ` or end
 					if (!plainRow.includes(`: ${sCore}`)) {
 						changed = true;
-						return `${sLead}${BUILTIN_TOOL_LABEL_MAP[sCore]!}${sTrail}`;
+						return `${sLead}${ownValue(BUILTIN_TOOL_LABEL_MAP, sCore)!}${sTrail}`;
 					}
 				}
 				const callMatch = sCore.match(/^((?:[└╰├][─\s]*|[^\x00-\x7f]\s+)(?:[✔✓✘✗⚠]\s*)?)([a-z][a-z0-9_-]*)(?=$|:|\s)/);
-				if (callMatch && callMatch[2]! in BUILTIN_TOOL_LABEL_MAP) {
+				if (callMatch && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, callMatch[2]!)) {
 					changed = true;
-					return `${sLead}${callMatch[1]}${BUILTIN_TOOL_LABEL_MAP[callMatch[2]!]}${sCore.slice(callMatch[0].length)}${sTrail}`;
+					return `${sLead}${callMatch[1]}${ownValue(BUILTIN_TOOL_LABEL_MAP, callMatch[2]!)}${sCore.slice(callMatch[0].length)}${sTrail}`;
 				}
 				return cur;
 			}
@@ -2441,9 +2433,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"updating…": "正在更新…",
 				};
 				const wt = cur.trim();
-				if (wt in wExact) {
+				if (Object.hasOwn(wExact, wt)) {
 					changed = true;
-					return cur.replace(wt, wExact[wt]!);
+					return cur.replace(wt, ownValue(wExact, wt)!);
 				}
 			}
 			// 0g3. Todo HUD (`omp.hud.todo`: `TODO`, `done`, `… 3 more stages`)
@@ -2506,9 +2498,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"Loop running": "循环运行中", "Loop paused": "循环已暂停",
 				};
 				const sTrim = cur.trim();
-				if (sTrim in stMap) {
+				if (Object.hasOwn(stMap, sTrim)) {
 					changed = true;
-					return cur.replace(sTrim, stMap[sTrim]!);
+					return cur.replace(sTrim, ownValue(stMap, sTrim)!);
 				}
 				const stRules: ReadonlyArray<readonly [RegExp, string]> = [
 					[/\b(\d+(?:\.\d+)?)%\s+used\b/g, "已用 $1%"],
@@ -2536,9 +2528,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					Log: "日志", Fold: "折叠", "Re-run": "重新运行", "Stop it": "停止", "Back to Main": "返回主会话",
 				};
 				const tt = cur.trim();
-				if (tt in tfMap) {
+				if (Object.hasOwn(tfMap, tt)) {
 					changed = true;
-					return cur.replace(tt, tfMap[tt]!);
+					return cur.replace(tt, ownValue(tfMap, tt)!);
 				}
 				if (/\b(\d+)\s+tools?\b/.test(cur)) {
 					cur = cur.replace(/\b(\d+)\s+tools?\b/g, "$1 次工具调用");
@@ -2679,7 +2671,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"Copied raw SSE stream": "已复制原始 SSE 流",
 				};
 				const rt = cur.trim();
-				if (Object.hasOwn(rExact, rt)) { changed = true; return cur.replace(rt, rExact[rt]!); }
+				if (Object.hasOwn(rExact, rt)) { changed = true; return cur.replace(rt, ownValue(rExact, rt)!); }
 				if (/^events\s+\d+\s+records\s+\d+/.test(innerPlain)) {
 					const next = cur
 						.replace(/\bevents(\s+\d+)/g, "事件$1")
@@ -2710,7 +2702,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					inactive: "未启用", unavailable: "不可用",
 				};
 				const pet = cur.trim();
-				if (pet in peMap) { changed = true; return cur.replace(pet, peMap[pet]!); }
+				if (Object.hasOwn(peMap, pet)) { changed = true; return cur.replace(pet, ownValue(peMap, pet)!); }
 			}
 			// 0h. `/jobs` sheet (`omp.jobs.sheet` / `omp.jobs.*`)
 			if (isJobsSheet) {
@@ -2739,7 +2731,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[
 						/^([>\s]*[├─└│\s]*)(running|completed|failed|cancelled|queued|pending)(\s{2,})(bash|task|eval|service)(\s+\S+\s{2,})/g,
 						(_m, pre: string, st: string, gap: string, tp: string, tail: string) =>
-							`${pre}${statusMap[st] ?? st}${gap}${typeMap[tp] ?? tp}${tail}`,
+							`${pre}${ownValue(statusMap, st) ?? st}${gap}${ownValue(typeMap, tp) ?? tp}${tail}`,
 					],
 					[/\bexit\s+(\d+)\b/g, "退出码 $1"],
 				];
@@ -2949,7 +2941,7 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 	// Fast fallback when row has no box borders at all (just truncate if wider than targetWidth)
 	if (origSplit.borders.length === 0) {
 		if (targetWidth && targetWidth > 0 && hostWidth.visibleWidth(nextRow) > targetWidth) {
-			return hostWidth.truncate ? hostWidth.truncate(nextRow, targetWidth, "…") : nextRow;
+			return origRow;
 		}
 		return nextRow;
 	}
@@ -2986,9 +2978,7 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 				// Always keep at least 1 `─` if possible
 				const shrink = Math.min(-diff, Math.max(0, avail - 1));
 				let fixed = shrink > 0 ? nSeg.slice(0, lastDash + 1 - shrink) + nSeg.slice(lastDash + 1) : nSeg;
-				if (hostWidth.visibleWidth(fixed) > oW && hostWidth.truncate) {
-					fixed = hostWidth.truncate(fixed, oW, "");
-				}
+				if (hostWidth.visibleWidth(fixed) > oW) return origRow;
 				const padAfter = oW - hostWidth.visibleWidth(fixed);
 				if (padAfter > 0) {
 					fixed = appendFillerAnsi(fixed, "─".repeat(padAfter));
@@ -3003,13 +2993,8 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 			rebuilt += appendFillerAnsi(nSeg, hostWidth.spaces(diff)) + borderCh;
 		} else {
 			const trimmed = trimTrailingSpacesAnsi(nSeg, -diff);
-			let fixed = trimmed.out;
-			if (trimmed.remaining > 0 && hostWidth.truncate) {
-				// Not enough trailing spaces to absorb the extra width -> truncate cleanly INSIDE this cell!
-				fixed = hostWidth.truncate(fixed, oW, "…");
-				const padAfter = oW - hostWidth.visibleWidth(fixed);
-				if (padAfter > 0) fixed = appendFillerAnsi(fixed, hostWidth.spaces(padAfter));
-			}
+			const fixed = trimmed.out;
+			if (trimmed.remaining > 0) return origRow;
 			rebuilt += fixed + borderCh;
 		}
 	}
@@ -3037,15 +3022,15 @@ function countTrailingCharBefore(s: string, end: number, ch: string): number {
 const ERROR_EXPLANATION_RULES: ReadonlyArray<readonly [RegExp, string]> = [
 	[/^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/s, "正在重试（$1/$2）：$3"],
 	[/^Retry failed after\s+(\d+)\s+attempts?:\s*(.+)$/s, "重试 $1 次后仍失败：$2"],
-	[/\b(?:429\b[^.\n]*|Too [Mm]any [Rr]equests|Rate limit(?: exceeded| reached)?)\b/i, "触发速率限制（请求过于频繁，429）"],
-	[/\b(?:529\b|overloaded(?:_error)?|at capacity|capacity exceeded)\b/i, "模型服务当前过载或容量已满"],
-	[/\b(?:503\b|Service [Uu]navailable)\b/i, "服务暂时不可用（503）"],
-	[/\b(?:502\b|Bad [Gg]ateway)\b/i, "网关错误（502）"],
-	[/\b(?:500\b|Internal [Ss]erver [Ee]rror)\b/i, "服务端内部错误（500）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)429\b|Too [Mm]any [Rr]equests|Rate limit(?: exceeded| reached)?)\b/i, "触发速率限制（请求过于频繁，429）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)529\b|overloaded(?:_error)?|at capacity|capacity exceeded)\b/i, "模型服务当前过载或容量已满"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)503\b|Service [Uu]navailable)\b/i, "服务暂时不可用（503）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)502\b|Bad [Gg]ateway)\b/i, "网关错误（502）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)500\b|Internal [Ss]erver [Ee]rror)\b/i, "服务端内部错误（500）"],
 	[/\b(?:context[_\s-]*(?:length|window)[_\s-]*exceeded|maximum context length|prompt is too long|exceeds the context window|too many tokens)\b/i, "超出上下文窗口上限"],
 	[/\b(?:invalid[_\s-]*api[_\s-]*key|incorrect api key|authentication failed)\b/i, "API 密钥无效或鉴权失败"],
-	[/\b(?:401\b|Unauthorized)\b/i, "鉴权失败 / 未授权（401）"],
-	[/\b(?:403\b|Forbidden)\b/i, "无权访问（403）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)401\b|Unauthorized)\b/i, "鉴权失败 / 未授权（401）"],
+	[/\b(?:(?:HTTP(?:\/\d(?:\.\d)?)?\s+|status(?:\s+code)?\s*[:=]?\s*)403\b|Forbidden)\b/i, "无权访问（403）"],
 	[/\b(?:insufficient[_\s-]*quota|credit balance is too low|billing[_\s-]*hard[_\s-]*limit|quota exceeded)\b/i, "账户额度不足或触发计费上限"],
 	[/\b(?:ECONNRESET|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|connection error|network error|socket hang up)\b/i, "网络连接异常"],
 	[/\b(?:request timed out|command timed out|operation timed out|timed out)\b/i, "请求/命令超时"],
@@ -3154,6 +3139,7 @@ const CONTEXT_ROLE_MAP: Readonly<Record<string, string>> = {
 	pythonExecution: "Python 执行",
 };
 
+
 const CONTEXT_SNAPCOMPACT_REASONS: Readonly<Record<string, string>> = {
 	"image budget exhausted": "图像预算已耗尽",
 	"nothing to image": "无内容可转图",
@@ -3167,7 +3153,7 @@ const CONTEXT_SNAPCOMPACT_REASONS: Readonly<Record<string, string>> = {
  */
 export function translateContextText(input: string): string {
 	if (!enabled || !input) return input;
-	const exact = CONTEXT_LABEL_MAP[input];
+	const exact = ownValue(CONTEXT_LABEL_MAP, input);
 	if (exact !== undefined) return exact;
 
 	if (input === "Category totals split Used by estimated share; the entries inside may not add up to them.") {
@@ -3209,7 +3195,7 @@ export function translateContextText(input: string): string {
 	);
 	if (m) return `${m[1]}系统提示词（${m[2]}）：节省约 ${m[3]}（${m[4]} 文本 → ${m[5]} 帧 ≈ ${m[6]}）`;
 	m = input.match(/^(\s*)System prompt\s*\(([^)]+)\):\s*stays text\s*\(([^)]+)\)$/);
-	if (m) return `${m[1]}系统提示词（${m[2]}）：保持文本（${CONTEXT_SNAPCOMPACT_REASONS[m[3]!] ?? m[3]}）`;
+	if (m) return `${m[1]}系统提示词（${m[2]}）：保持文本（${ownValue(CONTEXT_SNAPCOMPACT_REASONS, m[3]!) ?? m[3]}）`;
 	m = input.match(
 		/^(\s*)Tool results:\s*saves ~([\d,]+)\s*\((\d+\/\d+)\s+imaged,\s*([\d,]+)\s+text\s*→\s*(\d+)\s+frames?\s*≈\s*([\d,]+)\)$/,
 	);
@@ -3241,7 +3227,7 @@ export function translateWorkingMessage(msg: string): string {
 		cancelSuffix = `（按 ${cancelMatch[2]} 取消）`;
 	}
 
-	const exact = WORKING_EXACT_MAP[core.trim()];
+	const exact = ownValue(WORKING_EXACT_MAP, core.trim());
 	if (exact !== undefined) return exact + cancelSuffix;
 
 	// `Retrying (1/3) in 2s[…] [· reason]`
@@ -3421,12 +3407,13 @@ const TOOL_TITLE_MAP: Readonly<Record<string, string>> = {
 
 const TOOL_TITLE_KEYS = Object.keys(TOOL_TITLE_MAP).sort((a, b) => b.length - a.length);
 const TOOL_TITLE_ALT = TOOL_TITLE_KEYS.map(escapeRegexLiteral).join("|");
+
 const TOOL_HEAD_RE = new RegExp(`^(\\s*(?:[^\\w\\s/:-]+\\s+)?)(${TOOL_TITLE_ALT})(?=$|[\\s:：·—(])`);
 
 function translateToolMetaRun(s: string): { out: string; changed: boolean } {
 	let cur = s;
 	let changed = false;
-	const rules: ReadonlyArray<readonly [RegExp, string]> = [
+	const rules: ReadonlyArray<readonly [RegExp, string | ((...args: string[]) => string)]> = [
 		[/\belapsed\s+(?=\d)/g, "已用时 "],
 		[/\bexit\s+(\d+)\b/g, "退出码 $1"],
 		[/\bTimeout:\s*(\d+\S*)/g, "超时：$1"],
@@ -3441,7 +3428,7 @@ function translateToolMetaRun(s: string): { out: string; changed: boolean } {
 		[/\bdeviations:(\d+)/g, "偏差：$1"],
 		[/^(\s*)(KEEP|DISCARD|CRASH|CHECKS_FAILED|PASS|FAIL|TIMEOUT)(?=\s|$)/g, (_m, pre: string, st: string) => {
 			const m: Record<string, string> = { KEEP: "保留", DISCARD: "丢弃", CRASH: "崩溃", CHECKS_FAILED: "校验失败", PASS: "通过", FAIL: "失败", TIMEOUT: "超时" };
-			return `${pre}${m[st] ?? st}`;
+			return `${pre}${ownValue(m, st) ?? st}`;
 		}],
 		[/\bwaiting on\s+(\d+)\s+of\s+(\d+)\s+/g, "等待中 $1 / $2 "],
 		[/\bwaiting on\s+(\d+)\s+/g, "等待中 $1 "],
@@ -3539,7 +3526,7 @@ function translateToolMetaRun(s: string): { out: string; changed: boolean } {
 	];
 	for (const [re, rep] of rules) {
 		if (re.test(cur)) {
-			cur = cur.replace(re, rep);
+			cur = typeof rep === "function" ? cur.replace(re, rep) : cur.replace(re, rep);
 			changed = true;
 		}
 		re.lastIndex = 0;
@@ -3553,7 +3540,7 @@ function translateToolMetaRun(s: string): { out: string; changed: boolean } {
  *   1. Frame edge rows (`╭─…─╮`, `├─…─┤`, `╰─…─╯`) — titles, section dividers, footer stats
  *   2. Unframed tool header rows (`🔍 Grep: …`, `⏳ Read: …`, `⚠ Response`, `✗ Error: …`, `Edit: N more files pending…`)
  *   3. Strict tool chrome hints (`… N more lines ⟦Ctrl+O: Expand⟧`, `Args`, `Query:`, `Provider:`, `Usage:`, `No sources returned`, etc.)
- * Arbitrary code, diffs, JSON, file contents, paths, and bash stdout rows pass through 100% untouched!
+ * 调用方必须保护原始代码、差异及工具输出子树；混排行中的同文标签仍需宿主提供结构信息才能无歧义区分。
  */
 export function postProcessToolRow(row: string, targetWidth?: number): string {
 	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
@@ -3587,7 +3574,7 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 	const conciseMatch = !isFrameEdge
 		? plain.match(/^(\s*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/)
 		: null;
-	const isConciseRow = Boolean(conciseMatch && conciseMatch[2]! in BUILTIN_TOOL_LABEL_MAP);
+	const isConciseRow = Boolean(conciseMatch && Object.hasOwn(BUILTIN_TOOL_LABEL_MAP, conciseMatch[2]!));
 
 	if (!isFrameEdge && !isHintRow && !isUnframedHead && !isElidedOrPending && !isConciseRow) {
 		return row;
@@ -3603,7 +3590,7 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 		// Translate ONLY the tool ID slot on `display.toolActivity: concise` rows (never touch intent/summary!)
 		if (isConciseRow && !conciseDone) {
 			const tName = conciseMatch![2]!;
-			const zhTool = BUILTIN_TOOL_LABEL_MAP[tName]!;
+			const zhTool = ownValue(BUILTIN_TOOL_LABEL_MAP, tName)!;
 			const inlineM = cur.match(/^(\s*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
 			if (inlineM && inlineM[2] === tName) {
 				conciseDone = true;
@@ -3625,14 +3612,14 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 		// Translate tool title/section label in frame edges & unframed headers (allows leading status/spinner glyph like `✔`, `✗`, `⏳`, `⠋`)
 		if (isFrameEdge || isUnframedHead) {
 			const m = cur.match(new RegExp(`^([╭├╰─\\s]*(?:[^\\w\\s/:-]+\\s+)?)(${TOOL_TITLE_ALT})(?=$|[\\s:：·—─(])`));
-			if (m && TOOL_TITLE_MAP[m[2]!]) {
-				cur = `${m[1]}${TOOL_TITLE_MAP[m[2]!]}${cur.slice(m[0].length)}`;
+			if (m && ownValue(TOOL_TITLE_MAP, m[2]!)) {
+				cur = `${m[1]}${ownValue(TOOL_TITLE_MAP, m[2]!)}${cur.slice(m[0].length)}`;
 				changed = true;
 			}
 			// Standalone section divider label (`Output`, `Details`, `Answer`, `Sources`, `Metadata`, `Code`, `Content Preview`)
 			const divM = cur.match(/^(\s*)(Output|Details|Metadata|Content Preview|Code|Args|Answer|Sources|Response|Result|Input|Diff|Diagnostics|Summary|Preview|Command|LSP|Proc|Proc jobs & services|GitLab|Create|Delete|Move|Report Tool Issue|Submit Result|Report|Session|Status|failed logs|Original|Pseudo)(\s*)$/);
-			if (divM && TOOL_TITLE_MAP[divM[2]!]) {
-				cur = `${divM[1]}${TOOL_TITLE_MAP[divM[2]!]}${divM[3]}`;
+			if (divM && ownValue(TOOL_TITLE_MAP, divM[2]!)) {
+				cur = `${divM[1]}${ownValue(TOOL_TITLE_MAP, divM[2]!)}${divM[3]}`;
 				changed = true;
 			}
 			// `exec-run` horizontal dividers (`─── Running… (ctrl+c to cancel) ───`, `─── exit 1 ───`, `─── cancelled ───`)
@@ -3656,8 +3643,8 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 				"No response data": "无响应数据",
 			};
 			const t = cur.trim();
-			if (t in exactHint) {
-				cur = cur.replace(t, exactHint[t]!);
+			if (Object.hasOwn(exactHint, t)) {
+				cur = cur.replace(t, ownValue(exactHint, t)!);
 				changed = true;
 			}
 			if (/\bError:\s*/.test(cur)) {
@@ -3680,7 +3667,8 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 
 /**
  * Surgical ANSI-safe post-processor strictly for metadata annotations above/below
- * `omp.assistant` / `omp.assistant.rewound` replies (NEVER touches Markdown prose or code!):
+ * `omp.assistant` / `omp.assistant.rewound` replies:
+ * 明确保留原有混排覆盖；普通正文若与元数据同文，需宿主提供独立元数据节点才能准确区分。
  *   - `omp.turn.usage`: `◷ 1.2k tok · 3.4s this turn`
  *   - `pulseRow`: `✻ Thinking · 120 · 42.3 toks/s`
  *   - `omp.assistant.request`: `⠋ attempt 1 · waiting · retry 1/3 · waited 2s · ping 1s ago · sent 4s ago`
@@ -3689,13 +3677,13 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
  *   - `omp.marker.*`: `Served ... · requested ... · via ...`, `Cache miss · N tokens`
  *   - `omp.assistant.abort`: `Request failed`, `Aborted`, `Operation aborted`
  */
-export function postProcessAssistantMetaRow(row: string): string {
+export function postProcessAssistantMetaRow(row: string, options?: { structuredRequest?: boolean; structuredUsage?: boolean }): string {
 	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
 	const plain = row.replace(ANSI_RE, "");
 
-	const isTurnUsage = /^\s*(?:◷|Copy answer\s*·|\d+(?:\.\d+)?[kKmM]?\s+tok(?:s)?\b)/.test(plain) && /\b(?:this turn|tok(?:s)?(?:\/s)?)\b/.test(plain);
+	const isTurnUsage = !options?.structuredUsage && /^\s*(?:◷|Copy answer\s*·|\d+(?:\.\d+)?[kKmM]?\s+tok(?:s)?\b)/.test(plain) && /\b(?:this turn|tok(?:s)?(?:\/s)?)\b/.test(plain);
 	const isPulse = /^\s*(?:[✻✼❉❊✺✹✸✶⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]\s+Thinking\b|[▸▾▶▼]\s*Thought\b)/.test(plain);
-	const isRequestLine =
+	const isRequestLine = !options?.structuredRequest &&
 		/^\s*(?:[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏◷·•]\s*)?(?:attempt\s+\d+\s*·|retry\s+\d+(?:\/\d+)?\b|waiting for (?:a response|the first event)\b|receiving\s*·|no data\s+\d|ended\s+\S+\s+ago|aborting to retry…|headers\s+\+|first event\s+\+|last event\s+\S+\s+ago|request\s+\S+|sent at\s+\d{4}-|\d+\s+provider retr(?:y|ies)|first token after\s+|stream silent\s+|\d+\s*·\s*waiting for the first event\b)/.test(plain);
 	const isRecovered = /^\s*↻\s*Recovered after\s+\d+\s+(?:retry|retries)\b/.test(plain);
 	const isErrorLine =
@@ -3863,8 +3851,8 @@ export function postProcessAssistantMetaRow(row: string): string {
 				Canceled: "已取消",
 			};
 			const t = cur.trim();
-			if (t in map) {
-				cur = cur.replace(t, map[t]!);
+			if (Object.hasOwn(map, t)) {
+				cur = cur.replace(t, ownValue(map, t)!);
 				changed = true;
 			}
 		}
@@ -3986,9 +3974,9 @@ const MCP_STATUS_WORD_MAP: Readonly<Record<string, string>> = {
 /**
  * Surgical ANSI-safe post-processor for bare `<canvas>` (`AnsiText`) nodes emitted by `/mcp`
  * action commands (`ruledTextView`, `mcpNoteBlock`, `mcpOAuthBlock`, `mcpConnectingBlock`,
- * `mcpTestHintBlock`). Zero overhead and zero false positives on unrelated canvases.
+ * `mcpTestHintBlock`). 调用方应提供明确的 MCP 来源；没有角色的混排行存在同文歧义。
  */
-export function postProcessMcpCanvasRow(row: string): string {
+export function postProcessMcpCanvasRow(row: string, targetWidth?: number): string {
 	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
 	const plain = row.replace(ANSI_RE, "");
 	if (!MCP_CANVAS_FAST_RE.test(plain)) return row;
@@ -4020,13 +4008,13 @@ export function postProcessMcpCanvasRow(row: string): string {
 			} else if (/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*)$/.test(cur)) {
 				cur = cur.replace(
 					/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*)$/,
-					(_m, pre: string, st: string, post: string) => `${pre}状态：${MCP_STATUS_WORD_MAP[st] ?? st}${post}`,
+					(_m, pre: string, st: string, post: string) => `${pre}状态：${ownValue(MCP_STATUS_WORD_MAP, st) ?? st}${post}`,
 				);
 				changed = true;
 			} else {
 				const trimmed = cur.trim();
-				if (trimmed in MCP_STATUS_WORD_MAP) {
-					cur = cur.replace(trimmed, MCP_STATUS_WORD_MAP[trimmed]!);
+				if (Object.hasOwn(MCP_STATUS_WORD_MAP, trimmed)) {
+					cur = cur.replace(trimmed, ownValue(MCP_STATUS_WORD_MAP, trimmed)!);
 					changed = true;
 				}
 			}
@@ -4034,5 +4022,5 @@ export function postProcessMcpCanvasRow(row: string): string {
 		return cur;
 	});
 
-	return changed ? out : row;
+	return changed ? realignRowBorders(row, out, targetWidth) : row;
 }

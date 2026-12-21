@@ -74,35 +74,24 @@ PLUGIN_LINKS="${HOME}/.omp/plugins/node_modules"
 
 # --------------------------- 1a. Node.js (optional) --------------------------
 install_node() {
-  info "未检测到 Node.js，尝试通过系统包管理器安装（Node 24.x）..."
-  TMP="$(mktemp /tmp/nodesource.XXXXXX.sh)"
-  if command -v apt-get >/dev/null 2>&1; then
-    curl -fsSL --max-time 180 https://deb.nodesource.com/setup_24.x -o "$TMP" \
-      && $SUDO sh "$TMP" \
-      && $SUDO apt-get install -y nodejs \
-      || { warn "apt 安装 Node.js 失败"; rm -f "$TMP"; return 1; }
+  info "未检测到 Node.js，尝试通过系统包管理器安装..."
+  if [ "$(uname -s)" = "Darwin" ]; then
+    command -v brew >/dev/null 2>&1 || { err "缺少 Node.js 和 Homebrew，请先安装 Node.js（https://nodejs.org）或 Homebrew。"; return 1; }
+    brew install node || { err "Homebrew 安装 Node.js 失败"; return 1; }
+  elif command -v apt-get >/dev/null 2>&1; then
+    $SUDO apt-get install -y nodejs npm || { err "apt 安装 Node.js 失败"; return 1; }
   elif command -v dnf >/dev/null 2>&1; then
-    curl -fsSL --max-time 180 https://rpm.nodesource.com/setup_24.x -o "$TMP" \
-      && $SUDO bash "$TMP" \
-      && $SUDO dnf install -y nodejs \
-      || { warn "dnf 安装 Node.js 失败"; rm -f "$TMP"; return 1; }
+    $SUDO dnf install -y nodejs npm || { err "dnf 安装 Node.js 失败"; return 1; }
   elif command -v yum >/dev/null 2>&1; then
-    curl -fsSL --max-time 180 https://rpm.nodesource.com/setup_24.x -o "$TMP" \
-      && $SUDO bash "$TMP" \
-      && $SUDO yum install -y nodejs \
-      || { warn "yum 安装 Node.js 失败"; rm -f "$TMP"; return 1; }
+    $SUDO yum install -y nodejs npm || { err "yum 安装 Node.js 失败"; return 1; }
   elif command -v pacman >/dev/null 2>&1; then
-    $SUDO pacman -Sy --noconfirm nodejs npm \
-      || { warn "pacman 安装 Node.js 失败"; rm -f "$TMP"; return 1; }
+    $SUDO pacman -Sy --noconfirm nodejs npm || { err "pacman 安装 Node.js 失败"; return 1; }
   elif command -v apk >/dev/null 2>&1; then
-    $SUDO apk add --no-progress nodejs npm \
-      || { warn "apk 安装 Node.js 失败"; rm -f "$TMP"; return 1; }
+    $SUDO apk add --no-progress nodejs npm || { err "apk 安装 Node.js 失败"; return 1; }
   else
-    warn "未识别的发行版，请手动安装 Node.js（https://nodejs.org）"
-    rm -f "$TMP"
+    err "未识别的包管理器，请手动安装 Node.js（https://nodejs.org）"
     return 1
   fi
-  rm -f "$TMP"
   return 0
 }
 
@@ -163,15 +152,17 @@ upgrade_bun_latest() {
 ensure_bun_paths() {
   export BUN_INSTALL="${HOME}/.bun"
   case ":${PATH}:" in *":${BUN_INSTALL}/bin:"*) ;; *) export PATH="${BUN_INSTALL}/bin:${PATH}" ;; esac
-  for rcfile in "${HOME}/.bashrc" "${HOME}/.zshrc"; do
-    if [ -f "$rcfile" ] && ! grep -qs "/.bun/bin" "$rcfile"; then
-      printf '\n# bun global bin (added by omp-i18n install.sh)\nexport PATH="%s/.bun/bin:$PATH"\n' "${HOME}" >> "$rcfile" \
-        && warn "已将 ~/.bun/bin 写入 ${rcfile}（新终端自动生效）"
-    fi
-  done
-  if [ ! -f "${HOME}/.bashrc" ] && [ ! -f "${HOME}/.zshrc" ]; then
-    printf 'export PATH="%s/.bun/bin:$PATH"\n' "${HOME}" > "${HOME}/.bashrc" \
-      && warn "已创建 ~/.bashrc 并写入 PATH"
+  local rcfile
+  local shell_name="${SHELL:-}"
+  case "${shell_name##*/}" in
+    zsh) rcfile="${HOME}/.zshrc" ;;
+    bash)
+      if [ "$(uname -s)" = "Darwin" ]; then rcfile="${HOME}/.bash_profile"; else rcfile="${HOME}/.bashrc"; fi ;;
+    *) warn "无法确定当前 shell 的启动文件，请自行将 ~/.bun/bin 加入 PATH"; return 0 ;;
+  esac
+  if ! grep -qs '/.bun/bin' "$rcfile"; then
+    printf '\n# Bun 全局命令目录\nexport PATH="%s/.bun/bin:$PATH"\n' "${HOME}" >> "$rcfile" || return 1
+    warn "已将 ~/.bun/bin 写入 ${rcfile}（新终端自动生效）"
   fi
 }
 
@@ -200,7 +191,11 @@ if [ "$SKIP_INSTALL" -eq 0 ]; then
       command -v omp >/dev/null 2>&1 || die "升级后 omp 仍不可用"
       ok "omp 升级完成: $(omp --version 2>/dev/null || echo '')"
     else
-      ok "omp 已是最新版（或无法查询最新版本号）: $(omp --version 2>/dev/null || echo '')"
+      if [ -z "$LATEST_VER" ]; then
+        warn "无法查询最新版本，保留当前 omp：${LOCAL_VER:-未知版本}"
+      else
+        ok "omp 当前版本: ${LOCAL_VER:-未知版本}（发布版本: $LATEST_VER）"
+      fi
     fi
   else
     info "通过 Bun 安装 omp（${OMP_PKG}，registry: $NPM_REGISTRY）..."
@@ -214,9 +209,21 @@ fi
 command -v omp >/dev/null 2>&1 || die "未检测到 omp，请先安装 omp 或去掉 --skip-install。"
 
 # --------------------------- 1d. Bun engine check ----------------------------
+version_at_least() {
+  local actual="$1" required="$2" a b i
+  [[ "$actual" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 2
+  [[ "$required" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 2
+  for i in 1 2 3; do
+    a="${actual%%.*}"; b="${required%%.*}"
+    if [ "$((10#$a))" -gt "$((10#$b))" ]; then return 0; fi
+    if [ "$((10#$a))" -lt "$((10#$b))" ]; then return 1; fi
+    actual="${actual#*.}"; required="${required#*.}"
+  done
+  return 0
+}
 ensure_bun_for_omp() {
   command -v bun >/dev/null 2>&1 || { warn "bun 不可用，跳过 Bun 版本校验"; return 0; }
-  local req bun_ver lowest
+  local req bun_ver
   req="$(npm view "$OMP_PKG" engines.bun --registry="$NPM_REGISTRY" 2>/dev/null | head -n 1 | tr -d '[:space:]' || true)"
   if [ -z "$req" ] || [ "$req" = "undefined" ]; then
     ok "omp 未声明 Bun 版本要求，跳过校验"
@@ -234,17 +241,15 @@ ensure_bun_for_omp() {
     esac
   done
   bun_ver="$(bun --version 2>/dev/null || echo 0)"
-  lowest="$(printf '%s\n' "$req" "$bun_ver" | sort -V 2>/dev/null | head -n 1 || true)"
-  if [ -z "$lowest" ]; then
-    warn "无法比较版本号（sort -V 不可用），跳过 Bun 校验"
-    return 0
+  if ! [[ "$req" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$bun_ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    warn "无法可靠比较 Bun 版本要求：$req（当前 $bun_ver）"
+    return 1
   fi
-  if [ "$lowest" = "$bun_ver" ] && [ "$bun_ver" != "$req" ]; then
+  if ! version_at_least "$bun_ver" "$req"; then
     warn "Bun $bun_ver 低于 omp 要求的 >= $req → 升级 Bun..."
     bun upgrade 2>/dev/null || true
     bun_ver="$(bun --version 2>/dev/null || echo 0)"
-    lowest="$(printf '%s\n' "$req" "$bun_ver" | sort -V 2>/dev/null | head -n 1 || true)"
-    if [ -n "$lowest" ] && { [ "$lowest" != "$bun_ver" ] || [ "$bun_ver" = "$req" ]; }; then
+    if version_at_least "$bun_ver" "$req"; then
       ok "Bun 已升级: $bun_ver"
       return 0
     fi
@@ -254,7 +259,8 @@ ensure_bun_for_omp() {
       || $SUDO npm install -g bun@latest --registry="$NPM_REGISTRY" \
       || { warn "npm 升级 Bun 失败。请手动执行: npm install -g bun@latest --registry=$NPM_REGISTRY"; return 1; }
     hash -r 2>/dev/null || true
-    bun_ver="$(bun --version)"
+    bun_ver="$(bun --version)" || return 1
+    version_at_least "$bun_ver" "$req" || { warn "Bun 升级后仍不满足要求：$bun_ver < $req"; return 1; }
     ok "Bun 已升级: $bun_ver（omp 要求 >= $req）"
     return 0
   fi
@@ -319,113 +325,86 @@ EOF
 fi
 
 # --------------------------- 3. install companion plugins --------------------
+validate_plugin_package() {
+  local runtime
+  if command -v node >/dev/null 2>&1; then runtime=node
+  elif command -v bun >/dev/null 2>&1; then runtime=bun
+  else err "校验插件 package.json 需要 Node.js 或 Bun"; return 1; fi
+  "$runtime" -e 'const fs=require("fs");try{const p=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(p.name!==process.argv[2])process.exit(1)}catch{process.exit(1)}' "$1/package.json" "$2"
+}
+
 install_omp_plugin() {
   local pkg="$1" owner_repo="$2" branch="$3" desc="$4"
-  local repo_name="${owner_repo##*/}"
-  local dest_dir="${PLUGIN_BASE}/${repo_name}"
-  local link_path="${PLUGIN_LINKS}/${pkg}"
-
+  local repo_name="${owner_repo##*/}" dest_dir link_path target expected
+  dest_dir="${PLUGIN_BASE}/${repo_name}"; link_path="${PLUGIN_LINKS}/${pkg}"
   if [ -L "$link_path" ]; then
-    local target
-    target="$(readlink -f "$link_path" 2>/dev/null || readlink "$link_path" 2>/dev/null || true)"
-    if [ -n "$target" ] && [[ "$target" != "${PLUGIN_BASE}"* ]] && [ -d "${target}/.git" ]; then
-      ok "插件 ${pkg} 已链接到本地开发仓库（${target}），保持不动"
-      return 0
-    fi
+    target="$(cd "$(dirname "$link_path")" && cd "$(readlink "$link_path")" && pwd -P)" || { err "无法解析插件链接：$link_path"; return 1; }
+    if [ -e "$target/.git" ]; then ok "插件 ${pkg} 链接到开发仓库，保持不动"; return 0; fi
+    expected="$(cd "$dest_dir" 2>/dev/null && pwd -P)" || { err "无法解析插件安装目录：$dest_dir"; return 1; }
+    if [ "$target" != "$expected" ]; then err "插件链接指向未知目录，保持不动：$target"; return 1; fi
+  elif [ -e "$link_path" ]; then
+    err "插件挂载位置不是符号链接，保持不动：$link_path"; return 1
   fi
-
-  local use_zip=0
+  if [ -e "$dest_dir/.git" ]; then ok "插件 ${pkg} 是开发仓库，保持不动"; return 0; fi
+  if [ -L "$dest_dir" ] || { [ -e "$dest_dir" ] && ! validate_plugin_package "$dest_dir" "$pkg"; }; then
+    err "插件目标不是可识别的已安装插件，保持不动：$dest_dir"; return 1
+  fi
+  local use_zip=0 ext=tar.gz
   if ! command -v tar >/dev/null 2>&1; then
-    if command -v unzip >/dev/null 2>&1; then
-      use_zip=1
-    else
-      warn "未检测到 tar 或 unzip，跳过插件 ${pkg}"
-      return 1
-    fi
+    command -v unzip >/dev/null 2>&1 || { err "缺少 tar 或 unzip，无法安装 ${pkg}"; return 1; }
+    use_zip=1; ext=zip
   fi
-
-  local ext="tar.gz"
-  [ "$use_zip" -eq 1 ] && ext="zip"
-  local direct_url="https://github.com/${owner_repo}/archive/refs/heads/${branch}.${ext}"
-  local mirrors=()
-  if [ -n "${OMP_GH_MIRROR:-}" ]; then
-    mirrors+=("${OMP_GH_MIRROR%/}")
-  fi
-  mirrors+=(
-    "https://gh-proxy.com"
-    "https://gh-proxy.org"
-    "https://v4.gh-proxy.org"
-    "https://cdn.gh-proxy.org"
-    "https://axisnow.gh-proxy.org"
-    ""
-  )
-
-  local tmp_arc tmp_ext fetched=0
-  tmp_arc="$(mktemp "/tmp/omp-plugin-${repo_name}.XXXXXX.${ext}")"
-  tmp_ext="$(mktemp -d "/tmp/omp-plugin-${repo_name}.XXXXXX")"
-
+  mkdir -p "$PLUGIN_BASE" || return 1
+  local work tmp_arc tmp_ext inner d m url name fetched=0 had_old=0 switched=0
+  work="$(mktemp -d "${PLUGIN_BASE}/.${repo_name}.XXXXXX")" || return 1
+  tmp_arc="${work}/archive.${ext}"; tmp_ext="${work}/extract"
+  local direct_url="https://github.com/${owner_repo}/archive/refs/heads/${branch}.${ext}" mirrors=()
+  if [ -n "${OMP_GH_MIRROR:-}" ]; then mirrors+=("${OMP_GH_MIRROR%/}"); fi
+  mirrors+=("https://gh-proxy.com" "https://gh-proxy.org" "https://v4.gh-proxy.org" "https://cdn.gh-proxy.org" "https://axisnow.gh-proxy.org" "")
   info "安装/更新插件: ${pkg}（${desc}）..."
-  local m url name inner d extracted
   for m in "${mirrors[@]}"; do
-    if [ -n "$m" ]; then
-      url="${m}/${direct_url}"
-      name="$m"
-    else
-      url="$direct_url"
-      name="github.com (直连)"
-    fi
-    rm -rf "${tmp_ext:?}"/*
-    extracted=0
-    if curl -fsSL --connect-timeout 15 --max-time 60 -A "omp-i18n-installer/1.0" "$url" -o "$tmp_arc" 2>/dev/null \
-      && [ "$(wc -c < "$tmp_arc" 2>/dev/null || echo 0)" -ge 1024 ]; then
-      if [ "$use_zip" -eq 1 ]; then
-        unzip -qo "$tmp_arc" -d "$tmp_ext" >/dev/null 2>&1 && extracted=1 || extracted=0
-      else
-        tar -xzf "$tmp_arc" -C "$tmp_ext" 2>/dev/null && extracted=1 || extracted=0
+    name="${m:-GitHub 直连}"; url="${direct_url}"; [ -z "$m" ] || url="${m}/${direct_url}"
+    if ! rm -rf "$tmp_ext" || ! mkdir "$tmp_ext"; then rm -rf "$work"; return 1; fi
+    if curl -fsSL --connect-timeout 15 --max-time 60 -A "omp-i18n-installer/1.0" "$url" -o "$tmp_arc" 2>/dev/null && [ "$(wc -c < "$tmp_arc")" -ge 1024 ]; then
+      if { [ "$use_zip" -eq 1 ] && unzip -qo "$tmp_arc" -d "$tmp_ext" >/dev/null 2>&1; } || { [ "$use_zip" -eq 0 ] && tar -xzf "$tmp_arc" -C "$tmp_ext" 2>/dev/null; }; then
+        inner=""
+        for d in "$tmp_ext"/*; do
+          if [ -n "$inner" ] || [ ! -d "$d" ] || [ -L "$d" ]; then inner=""; break; fi
+          inner="$d"
+        done
+        if [ -n "$inner" ] && validate_plugin_package "$inner" "$pkg"; then fetched=1; break; fi
       fi
     fi
-    if [ "$extracted" -eq 1 ]; then
-      inner=""
-      for d in "${tmp_ext}"/*; do
-        if [ -d "$d" ]; then inner="$d"; break; fi
-      done
-      if [ -n "$inner" ] && [ -f "${inner}/package.json" ]; then
-        mkdir -p "$PLUGIN_BASE"
-        rm -rf "$dest_dir"
-        mv "$inner" "$dest_dir"
-        fetched=1
-        ok "已通过 ${name} 下载 ${pkg}"
-        break
-      fi
-    fi
-    warn "插件 ${pkg} 经由 ${name} 下载失败，尝试下一镜像..."
+    warn "插件 ${pkg} 经由 ${name} 下载或校验失败，尝试下一镜像"
   done
-
-  rm -f "$tmp_arc"
-  rm -rf "$tmp_ext"
-
-  if [ "$fetched" -ne 1 ]; then
-    if [ -f "${dest_dir}/package.json" ]; then
-      warn "插件 ${pkg} 所有镜像均失败，保留本地已有版本（${dest_dir}）"
-    else
-      warn "插件 ${pkg} 下载失败，已跳过（不影响 omp 正常运行）"
-      return 1
+  if [ "$fetched" -ne 1 ]; then rm -rf "$work"; err "插件 ${pkg} 所有来源均失败，已有目录未修改"; return 1; fi
+  if [ -e "$dest_dir" ]; then
+    if ! mv "$dest_dir" "$work/previous"; then rm -rf "$work"; err "无法备份插件 ${pkg}"; return 1; fi
+    had_old=1
+  fi
+  if mv "$inner" "$dest_dir"; then
+    switched=1
+    if omp plugin link "$dest_dir"; then
+      rm -rf "$work" || warn "插件已挂载，备份清理未完成：$work"
+      ok "已挂载插件 ${pkg} -> ${dest_dir}"; return 0
     fi
   fi
-
-  if omp plugin link "$dest_dir" >/dev/null 2>&1; then
-    ok "已挂载插件 ${pkg} -> ${dest_dir}"
-    return 0
-  else
-    warn "挂载插件 ${pkg} 失败，可稍后手动执行: omp plugin link ${dest_dir}"
-    return 1
+  err "插件 ${pkg} 切换或挂载失败，正在恢复"
+  if [ "$switched" -eq 1 ] && ! rm -rf "$dest_dir"; then err "无法清理失败插件，备份保留于 $work/previous"; return 1; fi
+  if [ "$had_old" -eq 1 ]; then
+    if ! mv "$work/previous" "$dest_dir"; then err "无法恢复插件，备份保留于 $work/previous"; return 1; fi
+    omp plugin link "$dest_dir" || err "旧插件目录已恢复，但重新挂载失败：$dest_dir"
+  elif [ -L "$link_path" ] && [ "$(readlink "$link_path")" = "$dest_dir" ]; then
+    rm "$link_path" || { err "无法清理失败挂载：$link_path"; return 1; }
   fi
+  rm -rf "$work" || return 1
+  return 1
 }
 
 if [ "$SKIP_PLUGINS" -eq 1 ]; then
   warn "按参数要求跳过配套插件安装"
 elif ! command -v tar >/dev/null 2>&1 && ! command -v unzip >/dev/null 2>&1; then
-  warn "未检测到 tar 或 unzip，跳过配套插件安装"
+  die "未检测到 tar 或 unzip，无法安装配套插件"
 else
   info "安装/更新配套插件（简体中文汉化、屏蔽更新提示、中文会话标题）..."
   PLUGIN_OK=0
@@ -433,6 +412,7 @@ else
   install_omp_plugin "omp-hide-update-notice" "yushu200403/omp-hide-update-notice" "main" "仅屏蔽更新提示" && PLUGIN_OK=$((PLUGIN_OK + 1)) || true
   install_omp_plugin "omp-zh-title" "yushu200403/omp-zh-title" "main" "简体中文会话标题" && PLUGIN_OK=$((PLUGIN_OK + 1)) || true
   info "插件就绪: ${PLUGIN_OK} / 3"
+  [ "$PLUGIN_OK" -eq 3 ] || die "配套插件安装失败：成功 ${PLUGIN_OK} / 3，请检查上方错误。"
 fi
 
 # --------------------------- 3. done -----------------------------------------

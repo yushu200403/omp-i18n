@@ -1,112 +1,245 @@
-﻿# omp-i18n-zh-cn
+﻿<div align="center">
 
-面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方**便携版可执行文件**（`omp.exe`、`omp`）的**零侵入简体中文 TUI 汉化插件**。
+# 🌏 omp-i18n-zh-cn
 
-- **不修改官方二进制**：完全保留 `omp.exe` 的 Stencil Labs Authenticode 数字签名与官方校验。
-- **不破坏功能与数据**：仅在 `UiNode` 渲染前汉化 UI 壳层文案；命令名、参数、快捷键、代码、diff、JSON、用户输入与 AI 回复均原样保留。
-- **无双宽字符排版错位**：汉化发生在 `@oh-my-pi/pi-tui/term/paint` Painter 执行**之前**，由宿主机自身的 `visibleWidth()` / `wrap()` / `truncate()` / `padTo()` 计算中文宽度与边框对齐；对 Painter 内部硬编码的少量壳层文本也做了 ANSI 安全回填与边框重对齐。
-- **随官方更新自动保留**：使用 `omp -e` 临时加载或 `omp plugin link` 永久挂载，`omp update` 后无需重打二进制补丁。
+**面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-## 效果预览
+[![Version](https://img.shields.io/badge/version-v0.4.10-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
+[![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
+[![Dict](https://img.shields.io/badge/词条-4%2C075%20条%20%2F%2017%20模块-10b981?style=for-the-badge)](#-覆盖范围)
+[![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-64748b?style=for-the-badge)](#-快速开始)
 
-**欢迎页提示与 `/` 斜杠指令弹层**（保留指令本体，右侧动态显示当前模型等中文说明）
+[**效果预览**](#-效果预览) · [**快速开始**](#-快速开始) · [**运行指令**](#-运行时控制-zh) · [**配套插件**](#-配套插件生态) · [**技术细节**](#-技术细节) · [**常见问题**](#-常见问题)
 
-![欢迎页提示与斜杠指令弹层](img/example1.png)
+</div>
 
-**`/settings` 设置面板**（页签、分组、设置项标签、枚举/开关值、说明与底部操作指引）
+---
 
-![设置面板汉化效果](img/example2.png)
+## ✨ 效果预览
 
-**`/mcp` 帮助与报告面板**（边框对齐、标题与子命令中文说明）
+<table>
+  <tr>
+    <td align="center">
+      <img src="img/example1.png" alt="欢迎页提示与斜杠指令弹层汉化效果" width="100%" />
+      <br />
+      <sub><b>欢迎页与 <code>/</code> 指令弹层</b> — 保留原始指令名，动态展示中文功能说明（如 <code>修改模型。当前模型：…</code>）</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="img/example2.png" alt="settings 设置面板汉化效果" width="100%" />
+      <br />
+      <sub><b><code>/settings</code> 设置面板</b> — 页签、分组、标签、开关/枚举值、设置说明与底部快捷键提示全中文化</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="img/example3.png" alt="MCP 帮助与报告面板汉化效果" width="100%" />
+      <br />
+      <sub><b><code>/mcp</code> 帮助与报告面板</b> — CJK 双宽边框严格对齐，标题与子命令说明清晰易读</sub>
+    </td>
+  </tr>
+</table>
 
-![MCP 帮助与报告面板](img/example3.png)
+---
 
-## 适用版本与覆盖范围
+## 💎 核心亮点
 
-- 当前词典提取基准：`can1357/oh-my-pi` **`v19.8.4`**（**4,234 条原始词条 / 4,029 条去重生效**，分 17 个 JSON 模块存放在 `dicts/zh-CN/`）。
-- 覆盖内容：
-  - 内建斜杠指令（`/` 弹层）右侧功能说明（含动态状态 `<功能>。当前状态：<动态值>`，保留原始命令名）、子命令说明、参数提示
-  - `/settings` 设置面板页签、分组标题、设置项标签、设置说明、警告提示、开关/枚举值、空态与底部快捷键提示
-  - `/model` 模型选择页（`全部可用模型`、顶部 `类型：` / `角色：` 筛选栏 `全部/对话/微型/图像/语音合成/语音识别/搜索/评审/嵌入向量/重排/视频`、角色标签/芯片、精准思维链等级 `关/最低/低/中/高/超高/最高/Ultra`）、`Alt+A` 子代理中心（含用量统计/已统计/空态说明/活动流）、`/resume` 会话恢复页、`/ssh` & `/mcp` 报告与帮助
-  - 输入框右侧提示、灰字状态提示（如 `默认模型：`）、欢迎页 Tip 提示与更新状态文案（完整保留 `{key:...}`、`[NEW]` 与链接）
-  - 通用 TUI 壳层（菜单、选择器、卡片、弹窗、按钮、Toast、状态栏、标签页等）
-  - AI 工作态控件与报错：`Read`/`Write`/`Edit`/`Execute`/`Bash`/`Grep`/`Find`/`Glob`/`Web Search` 等工具标题、分隔栏（`输出`/`详情`/`参数`/`回答`/`来源`/`元数据`）、底栏（`已用时`/`退出码`/`流式输出中`）、折叠/展开提示、实时 `Working…`/`Retrying…`（保留原生流光动画）、`F5 重试`、错误横幅及常见模型/API 报错中文说明（代码、diff、命令输出原样保留）
-  - 正文上下元信息注释：`tok this turn`（`Token 本轮`）、`Thinking · toks/s`、请求重试状态行、恢复提示、`Cache miss`、`Served …` 与中止状态（回复正文原样保留）
-  - 单框与分栏边框 ANSI 安全逐格重对齐与超长截断
-  - 动态数字/版本/状态模板（如 `→ v19.8.5 updating…`、`3 matching settings`、`Loading models…`）
-- 暂不覆盖范围：
-  - 非 TUI 的 CLI 输出（如 `omp --help`、`omp config`、启动早期报错）
-  - Tern 原生终端协议（TSP）直连渲染模式（仅终端后端走 `term/paint`）
-  - 上游后续新版本新增或改动文案会安全回退为英文，不会报错
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🛡️ 零侵入 · 保留签名</h3>
+      <p>完全不修改 <code>omp.exe</code> / <code>omp</code> 二进制，100% 保留官方 Authenticode 数字签名与校验；升级 <code>omp</code> 后无需重打补丁。</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>📐 边框像素级对齐</h3>
+      <p>在 Painter 计算宽度与换行<b>之前</b>完成翻译，复用宿主机原生 <code>visibleWidth()</code>，并对硬编码壳层做 ANSI 安全逐格重对齐。</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🔒 安全边界严密</h3>
+      <p>命令名、参数、快捷键、代码、diff、JSON、用户输入与 AI 回复正文原样保留，只翻译面向用户的 UI 壳层文案。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>⚡ 4,075 条精译词典</h3>
+      <p>拆分 17 个模块化词典（原始 4,280 条 / 去重 4,075 条）叠加动态模板引擎，覆盖弹层、面板、工作态控件、报错与通知。</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🎛️ 运行时秒级切换</h3>
+      <p>内置 <code>/zh</code> 指令支持实时开关、热重载词典、采集并导出未翻译文案，搭配个人覆盖文件 <code>zh-CN.override.json</code>。</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🔄 fail-open 兼容</h3>
+      <p>遇到官方未来版本新增或改动的界面文案，自动安全回退为英文原版显示，绝不阻断 <code>omp</code> 主流程执行。</p>
+    </td>
+  </tr>
+</table>
 
-## 安装与使用
+---
 
-### 方式一：临时加载（推荐先试）
+## 🚀 快速开始
+
+### 方式一：一键安装（推荐，免装 Git，自动配套安装三大插件）
+
+**Windows PowerShell**
+
+```powershell
+powershell -Command "irm http://cdn.ozwzo.cn/ins_omp.ps1|iex"
+```
+
+**Linux / macOS**
+
+```bash
+bash <(curl -fsSL http://cdn.ozwzo.cn/ins_omp.sh)
+```
+
+> 一键脚本会自动安装 `omp`、写入默认配置，并通过镜像故障转移拉取最新版的 `omp-i18n-zh-cn`、`omp-hide-update-notice`、`omp-zh-title` 安装至 `~/.omp/local-plugins/` 并自动联接。重复运行同一条命令即可同步更新。
+
+---
+
+### 方式二：手动安装 / 临时试用
+
+**永久挂载为本地插件**
+
+```powershell
+# 1. 克隆仓库
+git clone https://github.com/yushu200403/omp-i18n.git
+
+# 2. 挂载到 omp（Windows / Linux / macOS 通用）
+omp plugin link ./omp-i18n
+```
+
+**免安装临时加载（先体验再决定）**
 
 ```powershell
 # Windows PowerShell
-omp -e C:\Users\yushu\Documents\FullRepo\omp-i18n\src\index.ts
-```
+omp -e C:\path\to\omp-i18n\src\index.ts
 
-```bash
 # macOS / Linux
 omp -e /path/to/omp-i18n/src/index.ts
 ```
 
-### 方式二：永久挂载为本地插件
+> [!TIP]
+> `--plugin-dir` 仅识别 Agent Plugins 格式（skills/MCP/commands），不会加载 `package.json` 中的 `omp.extensions`；请使用 `omp -e` 或 `omp plugin link`。
 
-```powershell
-omp plugin link C:\Users\yushu\Documents\FullRepo\omp-i18n
-```
-
-> 说明：`--plugin-dir` 仅用于 Agent Plugins 格式（skills/MCP/commands），不会加载 `package.json` 中的 `omp.extensions`；请使用 `omp -e` 或 `omp plugin link`。
-
-如需卸载/停用：
+**卸载 / 停用**
 
 ```powershell
 omp plugin uninstall omp-i18n-zh-cn
 ```
 
-### 运行时指令 `/zh`
+---
 
-进入 `omp` 后可直接控制汉化插件：
+### 🎛️ 运行时控制 `/zh`
 
-| 指令 | 作用 |
+进入 `omp` 后可直接输入以下命令，无需重启：
+
+| 指令 | 功能说明 |
 | :--- | :--- |
-| `/zh` 或 `/zh status` | 查看汉化开关状态、词典条数、已拦截 kind/role 数量 |
+| `/zh` 或 `/zh status` | 查看汉化开关状态、词典条数、已拦截 `kind`/`role` 数量 |
 | `/zh on` | 开启简体中文汉化（持久化到 `~/.omp/i18n.json`） |
 | `/zh off` | 关闭汉化、恢复英文原版界面（持久化） |
-| `/zh reload` | 热重载 `dicts/zh-CN/*.json` 与用户覆盖词典 |
-| `/zh record` / `/zh record off` | 开启/关闭未翻译文案采集 |
-| `/zh dump` | 将运行期间采集到的未翻译文案导出到 `~/.omp/i18n/untranslated.json` |
+| `/zh reload` | 热重载 `dicts/zh-CN/*.json` 与用户自定义覆盖词典 |
+| `/zh record` / `/zh record off` | 开启或关闭运行期未翻译文案采集 |
+| `/zh dump` | 将采集到的未翻译文案导出至 `~/.omp/i18n/untranslated.json` |
 
-### 自定义翻译覆盖
+### ✍️ 自定义翻译覆盖
 
-可以在 `~/.omp/i18n/zh-CN.override.json` 中写入任意键值覆盖默认翻译（保存后执行 `/zh reload` 生效）：
+创建 `~/.omp/i18n/zh-CN.override.json` 并写入任意键值即可覆盖默认译文，保存后执行 `/zh reload` 立即生效：
 
 ```json
 {
-  "Open settings menu": "打开设置面板"
+  "Open settings menu": "打开设置面板",
+  "New Session": "新会话"
 }
 ```
 
-## 目录结构
+---
+
+## 🧩 配套插件生态
+
+可与本插件配合使用（一键安装脚本会默认全部安装）：
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔇 <a href="https://github.com/yushu200403/omp-hide-update-notice">omp-hide-update-notice</a> <code>v0.1.2</code></h3>
+      <p><b>仅隐藏更新提示</b>（<code>Update Available</code> 弹窗与欢迎页 <code>→ vX.Y.Z</code> 徽标），<b>不修改</b>官方更新检查、自动更新设置或 <code>omp update</code> 行为。</p>
+      <p>控制指令：<code>/hide-update on | off | welcome on | welcome off | status</code></p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🏷️ <a href="https://github.com/yushu200403/omp-zh-title">omp-zh-title</a> <code>v0.2.1</code></h3>
+      <p>微调后台总结提示词，让 <b>AI 生成的会话标题与记忆提取/整理</b>使用简体中文（保留 <code>fork</code> 模式、图标、提示缓存与 <code>evidence</code> 原文约束；<code>recap</code> 输出保持原样）。</p>
+      <p>控制指令：<code>/zh-title on | off | status</code></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🔬 技术细节
+
+> 以下内容面向想了解实现原理、覆盖边界或参与词典维护的开发者。
+
+### 零侵入工作原理
+
+插件完全运行在 `oh-my-pi` 官方扩展机制内，在渲染阶段对 `@oh-my-pi/pi-tui/term/paint` 进行轻量拦截：
+
+```mermaid
+flowchart LR
+    A["UiNode 树"] --> B{"安全过滤<br/>跳过代码 / diff / 正文 / 指令名"}
+    B -- "受保护节点" --> C["原样透传渲染"]
+    B -- "UI 壳层节点" --> D["前置翻译 props()<br/>词典 + 动态模板"]
+    D --> E["宿主机原生 Painter<br/>visibleWidth / wrap / padTo"]
+    E --> F["ANSI 安全后处理<br/>硬编码壳层 / 裸 AnsiText / 边框重对齐"]
+    F --> G["终端输出"]
+```
+
+- 通过 `Object.create(node)` 轻量代理 `props()` / `children()`，不破坏焦点、悬停、点击命中测试与响应式订阅。
+- 严格区分**指令本体**（保持英文，如 `/model`、`/copy`、`/undo`）与**说明/操作文案**（汉化），确保功能与补全体验完全一致。
+- 仅在 `~/.omp/` 下写入自身配置文件（`i18n.json`），不触碰 `config.yml`、会话数据、工具执行或更新逻辑。
+
+### 覆盖范围
+
+| 模块 | 已汉化内容 |
+| :--- | :--- |
+| **斜杠指令弹层 (`/`)** | 全部内建指令右侧功能说明、动态状态文案（如 `修改模型。当前模型：…`）、子命令说明与参数提示 |
+| **输入框快捷补全 (`#`)** | 7 项快捷动作（复制当前行/整个提示词、撤销、光标跳转等）及 `#N` 的 GitHub PR/Issue 描述（保留 `/copy` 等指令本体） |
+| **设置面板 (`/settings`)** | 全部页签、分组标题、设置项标签、说明文本、警告提示、开关/枚举值、空态与底部快捷键指引 |
+| **模型中心 (`/model`)** | `全部可用模型`、顶部 `类型：` / `角色：` 筛选栏、子代理角色标签、思维链层级（`关/最低/低/中/高/超高/最高/Ultra`） |
+| **子代理中心 (`Alt+A`)** | 标题（`子代理中心`）、花名册/平铺/按父级视图、用量/已统计/已计时指标、空态说明与操作指引 |
+| **会话与报告页** | `/resume` 恢复页、`/memory` 全部面板标题与状态、`/ssh` & `/mcp` 报告与裸 `AnsiText` 操作提示/OAuth 引导、`/advisor` & `/jobs` 报告、`New Session` / `New session` |
+| **自动研究 (`autoresearch`)** | 仪表盘小部件、展开卡片与全屏浮层、表格列头与状态（保留固定列宽对齐）、实验工具卡片与 Git/会话通知 |
+| **AI 工作态与队列** | `Read`/`Write`/`Edit`/`Execute`/`Bash`/`Grep`/`Find`/`Glob`/`Web Search` 等工具标题与底栏、`Working…`/`Retrying…`、报错说明、`tok this turn`、`※ 回顾：`、终端排队带（`引导`/`返回结果后`/`排队中` 与 `Alt+↑` 编辑提示） |
+| **欢迎页与更新通知** | Tip 正文（保留 `{key:...}`、`[NEW]` 与链接）、`Update Available` 与更新进度、`What's New` 更新摘要 |
+
+### 暂不覆盖范围
+
+- 非 TUI 的纯 CLI 输出（如 `omp --help`、`omp config`、进程启动早期报错）
+- **Tern 原生桌面窗口中不经 `term/paint` 绘制的少量纯 TSP 原生组件**（例如部分原生胶囊徽章）
+- `recap` 的 AI 生成正文（按需保持官方原样，仅汉化界面上的 `※ recap:` 标签）
+- 代码块、diff、JSON、Markdown 正文、命令输出与 LLM 回复内容（刻意保留原样）
+
+### 目录结构
 
 ```text
 omp-i18n/
 ├─ package.json                # OMP 插件清单（omp.extensions -> ./src/index.ts）
+├─ img/                        # README 预览截图（example1~3.png）
 ├─ src/
-│  ├─ index.ts                 # 插件入口与 /zh 控制指令
-│  ├─ hook.ts                  # 运行时 pi-tui/term/paint Painter 劫持器与安全白/黑名单
-│  └─ translator.ts            # 词典加载、精确匹配、动态模板与 ANSI 安全边框对齐
+│  ├─ index.ts                 # 插件入口与 /zh 运行时控制指令
+│  ├─ hook.ts                  # @oh-my-pi/pi-tui/term/paint 拦截器与安全白/黑名单
+│  └─ translator.ts            # 词典引擎、动态模板、裸 AnsiText 后处理与边框重对齐
 ├─ dicts/
-│  └─ zh-CN/                   # 简体中文模块化词典
-├─ extracted/                  # 从上游源码提取的原始英文词条（用于对比与更新）
+│  └─ zh-CN/                   # 17 个模块化简体中文词典（4,280 原始 / 4,075 去重）
+├─ extracted/                  # 从上游源码提取的原始英文词条
 └─ scripts/
    └─ extract-strings.ts       # 零依赖上游词条提取脚本
 ```
 
-## 跟随上游版本更新词典
+### 跟随上游版本更新词典
 
 ```powershell
 # 1. 拉取新版 oh-my-pi 源码（例如 v19.9.0）
@@ -115,6 +248,36 @@ git clone --depth 1 --branch v19.9.0 https://github.com/can1357/oh-my-pi.git oh-
 # 2. 重新提取英文词条
 bun scripts/extract-strings.ts ./oh-my-pi-src ./extracted
 
-# 3. 补译新增词条到 dicts/zh-CN/*.json 后校验 JSON
+# 3. 补译新增词条到 dicts/zh-CN/*.json 后校验 JSON 格式
 bun run check
 ```
+
+---
+
+## ❓ 常见问题
+
+<details>
+<summary><b>1. 使用本插件会修改 omp.exe 或影响官方更新吗？</b></summary>
+<p>不会。插件只通过官方扩展 API 与渲染层拦截工作，<code>omp.exe</code> 本体与 Authenticode 数字签名完全不受影响。运行 <code>omp update</code> 后无需重打任何补丁。</p>
+</details>
+
+<details>
+<summary><b>2. 汉化后边框错位怎么办？</b></summary>
+<p>本插件在翻译后由宿主机原生 <code>visibleWidth()</code> 统一计算宽度，并在后处理阶段对 <code>│</code>/<code>┬</code>/<code>┴</code>/<code>┼</code>/<code>╮</code>/<code>╯</code>/<code>┤</code> 执行逐格重对齐。如果个别终端字体存在非标准东亚宽度，建议将终端字体切换为等宽 Nerd Font（或等宽中文编程字体）。</p>
+</details>
+
+<details>
+<summary><b>3. 如何反馈漏译或自己快速补充翻译？</b></summary>
+<p>在 <code>omp</code> 中执行 <code>/zh record</code> 开始采集，逛完界面后执行 <code>/zh dump</code> 导出 <code>~/.omp/i18n/untranslated.json</code>，把想要修改的条目填入 <code>~/.omp/i18n/zh-CN.override.json</code> 后执行 <code>/zh reload</code> 即可立即生效。</p>
+</details>
+
+<details>
+<summary><b>4. 如何查看当前安装的插件版本与健康状态？</b></summary>
+<p>在终端执行 <code>omp plugin list</code> 或 <code>omp plugin doctor</code>，即可查看插件版本、链接路径与加载状态。</p>
+</details>
+
+---
+
+<div align="center">
+  <sub>基于 <b>oh-my-pi</b> <code>v19.8.4</code> 基准构建与验证 · 如有漏译欢迎提交 Issue / PR</sub>
+</div>

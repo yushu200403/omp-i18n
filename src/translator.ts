@@ -205,6 +205,12 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 		return `记忆${map[op] ?? op}失败：${err}`;
 	} },
 	{ re: /^Refresh queued for mental model\s+(.+?)\.?$/, replace: "已将心智模型 $1 加入刷新队列" },
+	// Mid-turn steering / follow-up / queued status notices (`input-controller.ts`, `ui-helpers.ts`)
+	{ re: /^Queued\s+(\d+)\s+messages?\s+for after compaction\.?$/, replace: "已排队 $1 条消息，将在压缩上下文后发送" },
+	{ re: /^Queued\s+(\d+)\s+messages?\s+for when the agent yields\.?$/, replace: "已排队 $1 条消息，将在智能体本轮结束后发送" },
+	{ re: /^Sent first message;\s*queued\s+(\d+)\s+for later yields\.?$/, replace: "已发送首条消息；其余 $1 条已排队等待后续回合" },
+	{ re: /^Failed to send queued messages?:\s*(.+)$/, replace: "发送排队消息失败：$1" },
+	{ re: /^Edit\s{2,}(.+)$/, replace: "编辑  $1" },
 	{ re: /^Deleted mental model\s+(.+?)\s+from bank\s+(.+?)\.?$/, replace: "已从记忆库 $2 删除心智模型 $1" },
 	{ re: /^Seeded\s+(\d+)\s+new mental model\(s\);\s*(\d+)\s+already present\.?$/, replace: "已初始化 $1 个新心智模型；$2 个已存在" },
 	{ re: /^Copied\s+(.+?)\s+to clipboard$/, replace: "已将 $1 复制到剪贴板" },
@@ -514,6 +520,11 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	[" to close", " 关闭"],
 	[" to save", " 保存"],
 	[" to edit", " 编辑"],
+	["to edit all queued messages", "编辑所有排队消息"],
+	["to restore queued message", "恢复排队消息"],
+	["Steering · ", "引导 · "],
+	["After yield · ", "返回结果后 · "],
+	["Queued · ", "排队中 · "],
 	[" to reset", " 重置"],
 	[" to delete", " 删除"],
 	[" to copy", " 复制"],
@@ -687,7 +698,18 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\b(\d+)\s+more lines\b/g, "还有 $1 行"],
 	[/\b(\d+)\s+more rows\b/g, "还有 $1 行"],
 	[/\b(\d+)\s+more\b/g, "还有 $1 项"],
+	[/\b(\d+)\s+queued outputs?\b/g, "$1 条排队输出"],
 	[/\b(\d+)\s+queued\b/g, "$1 条待处理"],
+	[/\b(Steering|After yield|Queued)(\s*[·•]\s*\d+)/g, (_m, lbl: string, rest: string) => {
+		const m: Record<string, string> = { Steering: "引导", "After yield": "返回结果后", Queued: "排队中" };
+		return `${m[lbl] ?? lbl}${rest}`;
+	}],
+	[/\bto edit all queued messages\b/gi, "编辑所有排队消息"],
+	[/\bto restore queued message\b/gi, "恢复排队消息"],
+	[/\bto edit\b/gi, "编辑"],
+	[/\brepeated in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
+	[/\bshown in full in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
+	[/^\s*Queued\s*$/g, "排队中"],
 	[/\b(\d+)\s+failed\b/g, "$1 项失败"],
 	[/\b(\d+)\s+notes?\b/g, "$1 条批注"],
 	[/\b(\d+)\s+children\b/g, "$1 个子项"],

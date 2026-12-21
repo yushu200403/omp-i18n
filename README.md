@@ -4,7 +4,7 @@
 
 **面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-[![Version](https://img.shields.io/badge/version-v0.4.12-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
+[![Version](https://img.shields.io/badge/version-v0.5.0-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
 [![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
 [![Dict](https://img.shields.io/badge/词条-4%2C116%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
 [![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)
@@ -63,8 +63,8 @@
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <h3>⚡ 4,116 条精译词典</h3>
-      <p>拆分 18 个模块化词典（原始 4,322 条 / 去重 4,116 条）叠加动态模板引擎，覆盖弹层、面板、工作态控件、报错与通知。</p>
+      <h3>⚡ 4,627 条精译词典</h3>
+      <p>拆分 18 个模块化词典（0 重复键 / 0 冲突键）叠加动态模板与角色级安全后处理引擎，覆盖弹层、面板、工作态控件、报错与通知。</p>
     </td>
     <td width="33%" valign="top">
       <h3>🎛️ 运行时秒级切换</h3>
@@ -238,7 +238,7 @@ omp-i18n/
 │  ├─ hook.ts                  # @oh-my-pi/pi-tui/term/paint 拦截器与安全白/黑名单
 │  └─ translator.ts            # 词典引擎、动态模板、裸 AnsiText 后处理与边框重对齐
 ├─ dicts/
-│  └─ zh-CN/                   # 18 个模块化简体中文词典（4,322 原始 / 4,116 去重）
+│  └─ zh-CN/                   # 18 个模块化简体中文词典（4,627 条唯一词条，0 重复 / 0 冲突）
 ├─ extracted/                  # 从上游源码提取的原始英文词条
 └─ scripts/
    ├─ install.ps1              # Windows 一键安装脚本（不含密钥与模型配置）

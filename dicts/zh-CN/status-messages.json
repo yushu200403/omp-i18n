@@ -78,13 +78,5 @@
   "Video paste is not supported in this prompt": "此输入框不支持粘贴视频",
   "Update Available": "有可用更新",
   "Update available": "有可用更新",
-  "Inherit session default": "继承会话默认",
-  "No reasoning": "不进行推理",
-  "Very brief reasoning (~1k tokens)": "极简推理（约 1k Token）",
-  "Light reasoning (~2k tokens)": "轻度推理（约 2k Token）",
-  "Moderate reasoning (~8k tokens)": "适中推理（约 8k Token）",
-  "Deep reasoning (~16k tokens)": "深度推理（约 16k Token）",
-  "Extended reasoning (~32k tokens)": "扩展思考（约 32k Token）",
-  "Maximum reasoning the model supports": "模型支持的最高推理强度",
-  "Sustained reasoning for long-running tasks": "面向长任务的持续推理"
+  "Inherit session default": "继承会话默认"
 }

@@ -33,7 +33,6 @@
   "Memory Stats": "记忆统计",
   "Memory Diagnostics": "记忆诊断",
   "Memory payload is empty.": "记忆载荷为空。",
-  "Keyboard Shortcuts": "快捷键",
   "Mental models are disabled (hindsight.mentalModelsEnabled = false).": "心智模型已禁用（hindsight.mentalModelsEnabled = false）。",
   "MCP Resources": "MCP 资源",
   "MCP Prompts": "MCP 提示词",
@@ -67,7 +66,6 @@
   "no model": "无模型",
   "Background jobs": "后台任务",
   "No background jobs": "暂无后台任务",
-  "No background jobs or services.": "暂无后台任务或服务。",
   "Commands and subagent tasks started in the background show up here while they run.": "在后台启动的命令与子代理任务运行期间会显示在这里。",
   "Show job details": "查看任务详情",
   "Cancel job": "取消任务",
@@ -79,7 +77,6 @@
   "Output source": "输出源",
   "Binary data": "二进制数据",
   "No output yet": "暂无输出",
-  "No output": "无输出",
   "Follow live": "实时跟踪",
   "Following": "跟踪中",
   "Show what the command writes now": "显示命令当前的实时输出",
@@ -145,7 +142,6 @@
   "Info": "信息",
   "Kill the process (asks first)": "终止进程（会先确认）",
   "Logs": "日志",
-  "No units": "无服务单元",
   "Processes": "进程",
   "Restart": "重启",
   "A remote viewer takes both microphone and speaker": "远程查看器会同时接管麦克风与扬声器",
@@ -155,7 +151,6 @@
   "Copy raw": "复制原始内容",
   "No raw SSE frames captured yet": "尚未捕获到原始 SSE 帧",
   "No raw SSE frames to copy": "没有可复制的原始 SSE 帧",
-  "Raw provider stream": "提供商原始流",
   "Main": "主会话",
   "Send this message instead of answering the questions": "直接发送此消息而非回答问题",
   "Skip & send": "跳过并发送",
@@ -173,5 +168,6 @@
   "Double-click to edit": "双击编辑",
   "Edit in editor": "在编辑器中编辑",
   "Plugins": "插件",
-  "Settings": "设置"
+  "Settings": "设置",
+  "Unstage All": "全部取消暂存"
 }

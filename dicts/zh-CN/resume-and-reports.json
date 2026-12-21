@@ -86,5 +86,8 @@
   "Shows what the command writes now; click a step of the command to show its output": "显示命令当前的实时输出；点击命令中的步骤可查看对应输出",
   "pipe": "管道",
   "PIDs": "进程 ID",
-  "Directory": "目录"
+  "Directory": "目录",
+  "Available Tools": "可用工具",
+  "No tools are currently visible to the agent.": "当前智能体没有任何可见工具。",
+  "No description provided.": "未提供说明。"
 }

@@ -1774,6 +1774,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"Advisor is disabled.": "顾问已禁用。",
 					"No async jobs yet.": "暂无异步任务。",
 					"No model is assigned to the 'advisor' role.": "未给 'advisor' 角色分配模型。",
+					"Available Tools": "可用工具",
+					"No tools are currently visible to the agent.": "当前智能体没有任何可见工具。",
+					"No description provided.": "未提供说明。",
 				};
 				const rLead = cur.match(/^(\s*)/)?.[1] ?? "";
 				const rTrail = cur.match(/(\s*)$/)?.[1] ?? "";
@@ -1802,6 +1805,38 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/^(\s*)Cache Read:\s+/gm, "$1缓存读取："],
 					[/^(\s*)Cost:\s+/gm, "$1费用："],
 					[/\b(\d[\d,]*)\s+in\s*\/\s*(\d[\d,]*)\s+out\b/g, "$1 输入 / $2 输出"],
+					// `omp.report` panel titles & footer (`PgUp/PgDn scroll · <key> to close`)
+					[/\bAvailable Tools\b/g, "可用工具"],
+					[/\bPgUp\/PgDn scroll\s*·\s*/g, "PgUp/PgDn 滚动 · "],
+					[/\s+to close(?=\s*(?:│|$))/g, " 关闭"],
+					// `/tools` Markdown table header (`Tool` / `Description`)
+					[/^(\s*[│|]?\s*)Tool(\s*)(?=[│|]|$)/g, (_m, pre: string, sp: string) => `${pre}工具${sp}`],
+					[/^(\s*[│|]?\s*)Description(\s*)(?=[│|]|$)/g, (_m, pre: string, sp: string) => `${pre}说明${sp}`],
+					// `/tools` empty state & missing description
+					[/\bNo tools are currently visible to the agent\./g, "当前智能体没有任何可见工具。"],
+					[/\bNo description provided\./g, "未提供说明。"],
+					// `/tools` core built-in tool lead sentences (display-only, exact phrases)
+					[/\bPersistent bash 5\.3\./g, "持久化 Bash 5.3 会话。"],
+					[/\bUse `read` for static web; browser only if needed\./g, "读取本地文件/目录或静态网页（必要时再用浏览器）。"],
+					[/\bSHOULD `edit` existing files; `write` for required new files or whole-file replacement\. NEVER create docs or emojis unless requested\./g, "修改现有文件优先用 `edit`；新建文件或整文件覆盖用 `write`。"],
+					[/\bEdit by description\./g, "按自然语言描述编辑文件。"],
+					[/\bStructural code search via ast-grep\. Use when syntax shape matters more than text \(calls, declarations, language constructs\)\./g, "通过 ast-grep 进行结构化语法树搜索。"],
+					[/\bStructural AST-aware rewrites via ast-grep\. Use for codemods where text replace is unsafe\./g, "通过 ast-grep 进行 AST 结构化安全改写。"],
+					[/\bAsk the user to fill in one HTML form; blocks until they submit or cancel\./g, "向用户弹出 HTML 表单并等待提交或取消。"],
+					[/\bWait only when blocked with nothing else to do\./g, "仅在阻塞且无其他任务时等待后台任务或子代理。"],
+					[/\bSpawn `tasks\[\]` concurrently; IDs return immediately\./g, "并发启动多个子代理任务并立即返回 ID。"],
+					[/\bKnown URLs\/programmatic data → `read`\./g, "网页搜索（已知 URL 或接口数据请改用 `read`）。"],
+					[/\bManage active goal-mode objective\./g, "管理当前目标模式（Goal Mode）的任务目标。"],
+					[/\bDebugger access\. Prefer over bash for program state, breakpoints, stepping, or thread inspection\./g, "调试器访问（断点、单步、线程与状态查看）。"],
+					[/\bSearch long-term memory; return raw relevance-ranked matching entries\./g, "检索长期记忆，返回按相关性排序的原始条目。"],
+					[/\bStore ≥1 fact in long-term memory for future sessions\./g, "将重要事实写入长期记忆以供后续会话使用。"],
+					[/\bCapture reusable lessons in long-term memory; optionally mint\/enhance a managed skill in the same call\./g, "将可复用经验写入长期记忆，并可同步创建或增强技能。"],
+					[/\bContext checkpoint: before exploratory work; later `rewind`, retaining only concise report\./g, "创建上下文检查点，后续可 `rewind` 仅保留精简报告。"],
+					[/\bEnd the active checkpoint; rewind context to it, replacing intermediate exploration with your report\./g, "结束当前检查点并回退上下文，用报告替代探索过程。"],
+					[/\bSelective commits in a shared worktree: commit only the changes you and your subagents made while other agents and the user keep editing\./g, "共享工作树下的选择性提交（仅提交自身与子代理的改动）。"],
+					[/\bGenerate a speech audio file from text and write it to output_path\./g, "将文本合成为语音文件并写入 output_path。"],
+					[/\bAccept newest draft as final output; end run\./g, "接受最新草稿作为最终输出并结束运行。"],
+					[/\bSubmit compressed source draft \+ every drop\./g, "提交压缩后的源草稿及删减项。"],
 				];
 				for (const [re, rep] of rRules) {
 					if (re.test(cur)) {

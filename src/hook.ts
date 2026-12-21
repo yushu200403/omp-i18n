@@ -128,7 +128,6 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.usage",
 	"omp.errorBanner",
 	"omp.error-banner",
-	"omp.working",
 	"omp.hint.retry",
 	"omp.hud",
 	"omp.queue",
@@ -214,7 +213,18 @@ function shouldPostProcess(kind: string, role: string | undefined): boolean {
 	// NEVER run post-pass on autocomplete popups, mention pickers, or command `item` nodes!
 	// Those rows contain command/subcommand/path/tool names; only their `detail`/`description`
 	// props are translated in the pre-pass.
-	if (kind === "item") return false;
+	if (kind === "item" || kind === "shimmer") return false;
+	// NEVER run post-pass on the live shimmering working row or its activity/status wrappers!
+	// `paintWorking` inserts sliding ANSI shimmer runs (20 cells/sec); post-processing those
+	// ANSI-split slices causes words to flicker between Chinese and English frame by frame.
+	if (
+		role === "omp.working" ||
+		role?.startsWith("omp.working.") ||
+		role === "omp.hud.activity" ||
+		role === "omp.hud.status"
+	) {
+		return false;
+	}
 	if (
 		role === "omp.autocomplete" ||
 		role?.startsWith("omp.autocomplete.") ||
@@ -488,7 +498,9 @@ function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiN
 		value: () => {
 			const orig = node.props();
 			if (!isEnabled() || !orig || typeof orig !== "object") return orig;
-			// `omp.working`: wrap `term.message` function so plain text is translated BEFORE per-char shimmer ANSI!
+			// `omp.working`: wrap `term.message` function so ONLY built-in status strings
+			// (e.g. `Working…`, compaction, retry) are translated BEFORE shimmer ANSI slicing.
+			// Always return without running `translateObject()` on free-form LLM tool intents.
 			if (role === "omp.working") {
 				const rec = orig as Record<string, unknown>;
 				const term = rec.term as Record<string, unknown> | undefined;
@@ -502,6 +514,22 @@ function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiN
 						},
 					};
 				}
+				return orig;
+			}
+			// Native `<shimmer>` / `omp.working.label`: strict allowlist only, never global dict.
+			if (kind === "shimmer" || role === "omp.working.label") {
+				const rec = orig as Record<string, unknown>;
+				if (Array.isArray(rec.spans) && rec.spans.length === 1) {
+					const first = rec.spans[0];
+					if (first && typeof first === "object" && typeof (first as { t?: unknown }).t === "string") {
+						const t = (first as { t: string }).t;
+						const next = translateWorkingMessage(t);
+						if (next !== t) {
+							return { ...rec, spans: [{ ...(first as Record<string, unknown>), t: next }] };
+						}
+					}
+				}
+				return orig;
 			}
 			// `omp.errorBanner`: translate `term.message` BEFORE `paintErrorBanner` wraps lines!
 			if (role === "omp.errorBanner") {

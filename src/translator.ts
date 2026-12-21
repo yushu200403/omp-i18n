@@ -2165,25 +2165,65 @@ export function translateErrorText(input: string): string {
 	return changed ? nextLines.join("\n") : input;
 }
 
+/** Strict allowlist of oh-my-pi built-in `omp.working` status labels (never LLM-generated intents). */
+const WORKING_EXACT_MAP: Readonly<Record<string, string>> = {
+	"Working…": "处理中…",
+	"Working...": "处理中…",
+	"Working": "处理中",
+	"Thinking…": "思考中…",
+	"Streaming…": "流式输出中…",
+	"Compacting…": "压缩上下文中…",
+	"Compacting context…": "正在压缩上下文…",
+	"Compacting context in the background": "正在后台压缩上下文",
+	"Compacting context in the background…": "正在后台压缩上下文…",
+	"Retrying…": "重试中…",
+};
+
 /**
  * Translate live `omp.working` status line BEFORE `paintWorking` splits it into
- * per-character ANSI shimmer runs (otherwise shimmer ANSI makes regexes impossible).
+ * moving ANSI shimmer runs. Strictly allowlisted to built-in system states
+ * (`Working…`, compaction, and retry countdown/reason); free-form LLM/tool
+ * intents (`args.i` / `tool.intent`) pass through verbatim to prevent partial
+ * Chinglish or alternating Chinese/English labels.
  */
 export function translateWorkingMessage(msg: string): string {
 	if (!enabled || !msg) return msg;
-	const hit = exactMap.get(msg.trim());
-	if (hit !== undefined) return hit;
 
-	const retryCd = msg.match(/^Retrying\s*\((\d+)\/(\d+)\)\s+in\s+(.+?)\.?$/);
-	if (retryCd) return `正在重试（${retryCd[1]}/${retryCd[2]}），${retryCd[3]}后重试`;
+	// Detach optional maintenance cancel suffix (` (<key> to cancel)`) before matching
+	let core = msg;
+	let cancelSuffix = "";
+	const cancelMatch = core.match(/^(.*?)\s+\(([^)]+?)\s+to cancel\)$/);
+	if (cancelMatch) {
+		core = cancelMatch[1]!;
+		cancelSuffix = `（按 ${cancelMatch[2]} 取消）`;
+	}
 
-	const retryErr = msg.match(/^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/);
-	if (retryErr) return `正在重试（${retryErr[1]}/${retryErr[2]}）：${translateErrorText(retryErr[3]!)}`;
+	const exact = WORKING_EXACT_MAP[core.trim()];
+	if (exact !== undefined) return exact + cancelSuffix;
 
-	const retryAttempt = msg.match(/^Retrying\s*·\s*attempt\s+(\d+)\s+of\s+(\d+)$/);
-	if (retryAttempt) return `正在重试 · 第 ${retryAttempt[1]} / ${retryAttempt[2]} 次`;
+	// `Retrying (1/3) in 2s[…] [· reason]`
+	const retryCd = core.match(/^Retrying\s*\((\d+)\/(\d+)\)\s+in\s+([^\s·…]+)(…)?(?:\s*·\s*(.+))?$/);
+	if (retryCd) {
+		const ell = retryCd[4] ?? "";
+		const reason = retryCd[5] ? ` · ${translateErrorText(retryCd[5])}` : "";
+		return `正在重试（${retryCd[1]}/${retryCd[2]}），${retryCd[3]}后重试${ell}${reason}${cancelSuffix}`;
+	}
 
-	return translateGlobal(msg, false);
+	// `Retrying (2/5): <error>`
+	const retryErr = core.match(/^Retrying\s*\((\d+)\/(\d+)\):\s*(.+)$/);
+	if (retryErr) {
+		return `正在重试（${retryErr[1]}/${retryErr[2]}）：${translateErrorText(retryErr[3]!)}${cancelSuffix}`;
+	}
+
+	// `Retrying · attempt 2 of 3 [· reason]`
+	const retryAttempt = core.match(/^Retrying\s*·\s*attempt\s+(\d+)\s+of\s+(\d+)(?:\s*·\s*(.+))?$/);
+	if (retryAttempt) {
+		const reason = retryAttempt[3] ? ` · ${translateErrorText(retryAttempt[3])}` : "";
+		return `正在重试 · 第 ${retryAttempt[1]} / ${retryAttempt[2]} 次${reason}${cancelSuffix}`;
+	}
+
+	// Do NOT fall back to global dict / TEMPLATE_RULES for free-form tool intents!
+	return msg;
 }
 
 /** Exact tool titles shown in frame edges & unframed search/file headers (TitleCase so commands aren't touched). */

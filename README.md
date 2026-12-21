@@ -4,9 +4,9 @@
 
 **面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-[![Version](https://img.shields.io/badge/version-v0.4.10-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
+[![Version](https://img.shields.io/badge/version-v0.4.11-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
 [![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
-[![Dict](https://img.shields.io/badge/词条-4%2C075%20条%20%2F%2017%20模块-10b981?style=for-the-badge)](#-覆盖范围)
+[![Dict](https://img.shields.io/badge/词条-4%2C116%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
 [![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-64748b?style=for-the-badge)](#-快速开始)
 
@@ -63,8 +63,8 @@
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <h3>⚡ 4,075 条精译词典</h3>
-      <p>拆分 17 个模块化词典（原始 4,280 条 / 去重 4,075 条）叠加动态模板引擎，覆盖弹层、面板、工作态控件、报错与通知。</p>
+      <h3>⚡ 4,116 条精译词典</h3>
+      <p>拆分 18 个模块化词典（原始 4,322 条 / 去重 4,116 条）叠加动态模板引擎，覆盖弹层、面板、工作态控件、报错与通知。</p>
     </td>
     <td width="33%" valign="top">
       <h3>🎛️ 运行时秒级切换</h3>
@@ -81,21 +81,24 @@
 
 ## 🚀 快速开始
 
-### 方式一：一键安装（推荐，免装 Git，自动配套安装三大插件）
+### 方式一：一键安装（免装 Git，自动安装 `omp` 与三大插件）
 
 **Windows PowerShell**
 
 ```powershell
-powershell -Command "irm http://cdn.ozwzo.cn/ins_omp.ps1|iex"
+powershell -Command "irm https://raw.githubusercontent.com/yushu200403/omp-i18n/master/scripts/install.ps1 | iex"
 ```
 
 **Linux / macOS**
 
 ```bash
-bash <(curl -fsSL http://cdn.ozwzo.cn/ins_omp.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/yushu200403/omp-i18n/master/scripts/install.sh)
 ```
 
-> 一键脚本会自动安装 `omp`、写入默认配置，并通过镜像故障转移拉取最新版的 `omp-i18n-zh-cn`、`omp-hide-update-notice`、`omp-zh-title` 安装至 `~/.omp/local-plugins/` 并自动联接。重复运行同一条命令即可同步更新。
+> [!IMPORTANT]
+> 该脚本直接托管在本仓库（GitHub Raw），**不包含任何密钥、私人 CDN 或模型配置**（不会创建或修改 `models.yml` / `config.yml` / `.env`）。安装完成后请启动 `omp` 并执行 `/login`，或自行编辑 `~/.omp/agent/models.yml` 配置模型。
+>
+> 脚本会通过镜像源故障转移安装最新版 `omp`（若未安装）以及 `omp-i18n-zh-cn`、`omp-hide-update-notice`、`omp-zh-title` 至 `~/.omp/local-plugins/` 并自动挂载；重复运行即可更新插件。如需指定下载镜像，可先设置环境变量 `OMP_GH_MIRROR`。
 
 ---
 
@@ -233,9 +236,11 @@ omp-i18n/
 │  ├─ hook.ts                  # @oh-my-pi/pi-tui/term/paint 拦截器与安全白/黑名单
 │  └─ translator.ts            # 词典引擎、动态模板、裸 AnsiText 后处理与边框重对齐
 ├─ dicts/
-│  └─ zh-CN/                   # 17 个模块化简体中文词典（4,280 原始 / 4,075 去重）
+│  └─ zh-CN/                   # 18 个模块化简体中文词典（4,322 原始 / 4,116 去重）
 ├─ extracted/                  # 从上游源码提取的原始英文词条
 └─ scripts/
+   ├─ install.ps1              # Windows 一键安装脚本（不含密钥与模型配置）
+   ├─ install.sh               # Linux / macOS 一键安装脚本（不含密钥与模型配置）
    └─ extract-strings.ts       # 零依赖上游词条提取脚本
 ```
 

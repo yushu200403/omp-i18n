@@ -189,7 +189,157 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^--host is required\.\s*Usage:\s*(.+)$/, replace: "必须指定 --host。用法：$1" },
 	{ re: /^Invalid --port value\.\s*Must be an integer between 1 and 65535\.?$/, replace: "无效的 --port 值，必须是 1 到 65535 之间的整数。" },
 	{ re: /^Usage:\s*\/(memory|ssh|mcp)\s+(.+)$/, replace: "用法：/$1 $2" },
+	{ re: /^Usage:\s*(\/\S+)(.*)$/, replace: "用法：$1$2" },
 	{ re: /^mm (list|show|history|refresh|seed|reload|delete) failed:\s*(.+)$/, replace: "mm $1 失败：$2" },
+	// Broad command error / failure / validation templates from full 61-file scan
+	{ re: /^Unknown \/([a-z0-9:_-]+) (subcommand|verb)(?::\s*|\s+)"?([^"\n]+?)"?(?:\.\s*(.+))?$/s, replace: (_m, cmd, kind, val, tail) => `未知的 /${cmd} ${kind === "verb" ? "操作" : "子命令"}：${val}${tail ? `。${translateGlobal(tail)}` : ""}` },
+	{ re: /^Unknown model:\s*(.+?)(?:\.\s*(.+))?$/, replace: (_m, sel, tail) => `未知模型：${sel}${tail ? `。${tail}` : ""}` },
+	{ re: /^Unknown debug tool\s+"([^"]+)";\s*\/debug lists them$/, replace: '未知调试工具 "$1"；输入 /debug 查看列表' },
+	{ re: /^Unknown OAuth provider:\s*(.+)$/, replace: "未知 OAuth 提供商：$1" },
+	{ re: /^Unknown (disposition|export format|export option|security cloud option|security operation|security plan option|security scan):\s*(.+)$/, replace: (_m, k, v) => {
+		const map: Record<string, string> = {
+			disposition: "处置状态",
+			"export format": "导出格式",
+			"export option": "导出选项",
+			"security cloud option": "安全云选项",
+			"security operation": "安全操作",
+			"security plan option": "安全计划选项",
+			"security scan": "安全扫描",
+		};
+		return `未知${map[k] ?? k}：${v}`;
+	} },
+	{ re: /^Invalid credential id:\s*(.+)$/, replace: "无效的凭据 ID：$1" },
+	{ re: /^Invalid lookback:\s*(.+)$/, replace: "无效的回溯时间范围：$1" },
+	{ re: /^(\S+)\s+requires a value$/, replace: "$1 需要提供参数值" },
+	{ re: /^(\S+)\s+requires a rationale$/, replace: "$1 需要提供理由说明" },
+	{ re: /^\/([a-z0-9:_-]+)\s+takes text only;\s*remove the images to run it$/, replace: "/$1 仅接受纯文本；请先移除图片后再运行" },
+	{ re: /^A \/cleanse run is already active\s*—\s*(.+?)\s+cancels it\.?$/, replace: "当前已有 /cleanse 任务在运行 — 按 $1 取消。" },
+	{ re: /^Bash command failed:\s*(.+)$/, replace: "Bash 命令执行失败：$1" },
+	{ re: /^Python execution failed:\s*(.+)$/, replace: "Python 执行失败：$1" },
+	{ re: /^Custom share failed:\s*(.+)$/, replace: "自定义分享失败：$1" },
+	{ re: /^Cannot create\s+"([^"]+)":\s*parent directory does not exist$/, replace: '无法创建 "$1"：父目录不存在' },
+	{ re: /^Cannot\s+(\S+)\s+a directory while streaming\.?$/, replace: "流式输出期间无法执行目录操作（$1）。" },
+	{ re: /^Directory does not exist:\s*(.+)$/, replace: "目录不存在：$1" },
+	{ re: /^Not a directory:\s*(.+)$/, replace: "不是目录：$1" },
+	{ re: /^No active session to\s+(\S+)\.?$/, replace: "当前没有活跃会话可执行 $1。" },
+	{ re: /^Session\s+"([^"]+)"\s+not found\.?$/, replace: '未找到会话 "$1"。' },
+	{ re: /^Session-only secret #(\d+) not found\.?$/, replace: "未找到当前会话专用密钥 #$1。" },
+	{ re: /^No task matched\s+"([^"]+)"\.\s*Use \/todo to list current tasks\.?$/, replace: '未找到匹配 "$1" 的任务。请使用 /todo 查看当前任务。' },
+	{ re: /^No task or phase matched\s+"([^"]+)"\.?$/, replace: '未找到匹配 "$1" 的任务或阶段。' },
+	{ re: /^Could not parse\s+([^:]+):\s*(.+)$/s, replace: "无法解析 $1：$2" },
+	{ re: /^Could not load provider accounts:\s*(.+)$/, replace: "无法加载提供商账号：$1" },
+	{ re: /^Could not load stored credentials:\s*(.+)$/, replace: "无法加载已保存的凭据：$1" },
+	{ re: /^Could not set the\s+(\S+)\s+icon:\s*(.+)$/, replace: "无法设置 $1 图标：$2" },
+	{ re: /^Failed to (copy advisor history|copy session|create directory|export session|fetch usage data|open trace|save pending settings|share session|switch workspace|write debug transcript|write session dump|open external editor|suspend|delete session|read todos|write todos|apply the browser mode|join collab session|render collab QR code|start collab session|add SSH host|list SSH hosts|remove SSH host|list MCP servers|remove MCP server):\s*(.+)$/, replace: (_m, op, err) => {
+		const map: Record<string, string> = {
+			"copy advisor history": "复制顾问历史",
+			"copy session": "复制会话",
+			"create directory": "创建目录",
+			"export session": "导出会话",
+			"fetch usage data": "获取用量数据",
+			"open trace": "打开追踪",
+			"save pending settings": "保存待应用设置",
+			"share session": "分享会话",
+			"switch workspace": "切换工作区",
+			"write debug transcript": "写入调试记录",
+			"write session dump": "写入会话转储",
+			"open external editor": "打开外部编辑器",
+			suspend: "挂起进程",
+			"delete session": "删除会话",
+			"read todos": "读取待办",
+			"write todos": "写入待办",
+			"apply the browser mode": "应用浏览器模式",
+			"join collab session": "加入协作会话",
+			"render collab QR code": "渲染协作二维码",
+			"start collab session": "启动协作会话",
+			"add SSH host": "添加 SSH 主机",
+			"list SSH hosts": "列出 SSH 主机",
+			"remove SSH host": "移除 SSH 主机",
+			"list MCP servers": "列出 MCP 服务器",
+			"remove MCP server": "移除 MCP 服务器",
+		};
+		return `${map[op] ?? op}失败：${err}`;
+	} },
+	{ re: /^Failed to (list|persist)\s+(.+?)\s+sessions?:\s*(.+)$/, replace: (_m, op, src, err) => `${op === "list" ? "列出" : "保存"} ${src} 会话失败：${err}` },
+	{ re: /^Failed to (add|remove|test|enable|disable|reauth|unauth|reconnect|reload)\s+MCP server:\s*(.+)$/, replace: (_m, op, err) => `${op} MCP 服务器失败：${err}` },
+	{ re: /^Failed to reauthorize server\s+"([^"]+)":\s*(.+)$/, replace: '重新授权服务器 "$1" 失败：$2' },
+	{ re: /^Connection to\s+"([^"]+)"\s+failed:\s*(.+)$/, replace: '连接 "$1" 失败：$2' },
+	{ re: /^Move failed:\s*(.+)$/, replace: "移动失败：$1" },
+	{ re: /^Rename failed:\s*(.+)$/, replace: "重命名失败：$1" },
+	{ re: /^Install failed:\s*(.+)$/, replace: "安装失败：$1" },
+	{ re: /^Uninstall failed:\s*(.+)$/, replace: "卸载失败：$1" },
+	{ re: /^Login failed:\s*(.+)$/, replace: "登录失败：$1" },
+	{ re: /^Logout failed:\s*(.+)$/, replace: "退出登录失败：$1" },
+	{ re: /^Worktree creation failed:\s*(.+)$/, replace: "创建 worktree 失败：$1" },
+	{ re: /^Marketplace error:\s*(.+)$/, replace: "插件市场错误：$1" },
+	{ re: /^Plugin error:\s*(.+)$/, replace: "插件错误：$1" },
+	{ re: /^Stats dashboard failed:\s*(.+)$/, replace: "统计仪表盘失败：$1" },
+	{ re: /^Extension sendMessage failed:\s*(.+)$/, replace: "扩展 sendMessage 失败：$1" },
+	{ re: /^Extension sendUserMessage failed:\s*(.+)$/, replace: "扩展 sendUserMessage 失败：$1" },
+	{ re: /^Suspend\s*\((.+?)\)\s*is not supported on this platform$/, replace: "当前平台不支持挂起（$1）" },
+	{ re: /^That command runs in the main session\s*—\s*press\s+(.+?)\s+to return first$/, replace: "该指令需在主会话中运行 — 请先按 $1 返回" },
+	{ re: /^No local file backs\s+(.+)$/, replace: "$1 没有对应的本地文件" },
+	{ re: /^Conversation changed before \/([a-z0-9:_-]+) ran;\s*returned it to the editor$/, replace: "在 /$1 执行前对话已变更，已退回输入框" },
+	{ re: /^Failed to roll back move:\s*(.+)$/, replace: "回滚移动失败：$1" },
+	{ re: /^Failed to restore source workspace after rollback:\s*workspace remains at\s*(.+)$/, replace: "回滚后无法恢复源工作区：当前仍位于 $1" },
+	{ re: /^Worktree created,\s*but cleaning source checkout failed:\s*(.+)$/, replace: "已创建 worktree，但清理源工作区失败：$1" },
+	{ re: /^Refresh failed for\s+(\S+):\s*(.+)$/, replace: "刷新 $1 失败：$2" },
+	{ re: /^Seed failed for\s+(\S+):\s*(.+)$/, replace: "初始化 $1 失败：$2" },
+	{ re: /^(.+?)\s+skipped:\s*context is already compacting$/, replace: "$1 已跳过：上下文正在压缩中" },
+	{ re: /^Todo update failed:\s*(.+)$/, replace: "待办更新失败：$1" },
+	{ re: /^Retry failed after\s+(\d+)\s+attempts:\s*(.+)$/, replace: "重试 $1 次后仍失败：$2" },
+	{ re: /^Extension\s+(.+?)\s+failed to render:\s*(.+)$/, replace: "扩展 $1 渲染失败：$2" },
+	{ re: /^Tern could not open the fork:\s*(.+)$/, replace: "Tern 无法打开分支：$1" },
+	{ re: /^Tern did not confirm the fork:\s*(.+)$/, replace: "Tern 未确认打开分支：$1" },
+	{ re: /^Cannot change working directory to\s+([^:]+):\s*(.+)$/, replace: "无法切换工作目录至 $1：$2" },
+	{ re: /^Cannot branch \/btw:\s*(.+)$/, replace: "无法基于 /btw 创建分支：$1" },
+	{ re: /^Could not start recording:\s*(.+)$/, replace: "无法开始录制：$1" },
+	{ re: /^Invalid plan save path:\s*(.+)$/, replace: "无效的计划保存路径：$1" },
+	{ re: /^Failed to save plan to\s+([^:]+):\s*(.+)$/, replace: "无法保存计划至 $1：$2" },
+	{ re: /^Failed to (save|read|finalize approved|refine) plan:\s*(.+)$/, replace: (_m, op, err) => {
+		const map: Record<string, string> = {
+			save: "保存",
+			read: "读取",
+			"finalize approved": "定稿已批准",
+			refine: "优化",
+		};
+		return `${map[op] ?? op}计划失败：${err}`;
+	} },
+	{ re: /^Failed to open plan review:\s*(.+)$/, replace: "无法打开计划审查：$1" },
+	{ re: /^Plan review failed:\s*(.+)$/, replace: "计划审查失败：$1" },
+	{ re: /^Plan file not found at\s+(.+)$/, replace: "未找到计划文件：$1" },
+	{ re: /^Shutdown failed:\s*(.+)$/, replace: "关闭失败：$1" },
+	{ re: /^Could not move the session here from missing\s+([^:]+):\s*(.+)$/, replace: "无法从不存在的目录 $1 将会话移至此：$2" },
+	{ re: /^Failed to persist\s+(.+?)\s+session$/, replace: "保存 $1 会话失败" },
+	{ re: /^Selected\s+(.+?)\s+session is no longer available$/, replace: "所选的 $1 会话已不可用" },
+	{ re: /^Session directory\s+(.+?)\s+is missing or cannot be entered;\s*continuing in\s+(.+)$/, replace: "会话目录 $1 不存在或无法进入；将在 $2 中继续" },
+	{ re: /^Agent\s+(\S+)\s+is homed on another thread and can only be viewed from the main thread\.?$/, replace: "子代理 $1 归属于其他线程，仅可在主线程中查看。" },
+	{ re: /^Agent\s+(\S+)\s+runs outside this session:\s*open its transcript in the Agent Hub\.?$/, replace: "子代理 $1 运行于当前会话之外：请在子代理中心打开其记录。" },
+	{ re: /^A :(\S+) suffix sets the main session's service tier;\s*unfocus the subagent first\.?$/, replace: ":$1 后缀用于设置主会话的服务层级；请先取消聚焦子代理。" },
+	{ re: /^(\/\S+|\S+)\s+is host-only during a collab session\.?$/, replace: "协作会话期间 $1 仅限主持人使用。" },
+	{ re: /^Security scan\s+(\S+)\s+has no SARIF result$/, replace: "安全扫描 $1 没有 SARIF 结果" },
+	{ re: /^Security scan\s+(\S+)\s+has no report$/, replace: "安全扫描 $1 没有报告" },
+	{ re: /^Security:\s*(.+)$/, replace: "安全：$1" },
+	{ re: /^Skills:\s*(.+)$/, replace: "技能：$1" },
+	{ re: /^Server\s+"([^"]+)"\s+not found in user or project config\.?$/, replace: '在用户或项目配置中未找到服务器 "$1"。' },
+	{ re: /^Server\s+"([^"]+)"\s+not found\.\s*Run \/mcp list to see configured servers\.?$/, replace: '未找到服务器 "$1"。运行 /mcp list 查看已配置的服务器。' },
+	{ re: /^Server\s+"([^"]+)"\s+not found\.\s+Tip:\s*Run\s+\/mcp list\s+to see available servers\.?$/s, replace: '未找到服务器 "$1"。\n\n提示：运行 /mcp list 查看可用服务器。' },
+	{ re: /^\/mcp\s+(\S+)\s+requires OAuth or browser flows only available in the TUI client\.?$/, replace: "/mcp $1 需要 OAuth 或浏览器流程，仅限 TUI 客户端使用。" },
+	{ re: /^\/todo\s+(\S+)\s+controls the interactive HUD and is unavailable in this mode\.?$/, replace: "/todo $1 用于控制交互式 HUD，当前模式下不可用。" },
+	{ re: /^OAuth login already in progress for\s+(.+?)\.\s*Complete or cancel it before starting MCP OAuth\.?$/, replace: "$1 的 OAuth 登录正在进行中，请先完成或取消后再启动 MCP OAuth。" },
+	{ re: /^Authentication required for\s+"([^"]+)",\s*but OAuth endpoints could not be discovered\.?/, replace: '"$1" 需要认证，但无法自动发现 OAuth 端点。' },
+	{ re: /^Use \/mcp help for available subcommands\.?$/, replace: "使用 /mcp help 查看可用子命令。" },
+	{ re: /^Use \/ssh help for available subcommands\.?$/, replace: "使用 /ssh help 查看可用子命令。" },
+	{ re: /^Moved to\s+(.+?)\.?$/, replace: "已切换至 $1。" },
+	{ re: /^Session renamed to\s+(.+?)\.?$/, replace: "会话已重命名为 $1。" },
+	{ re: /^Debug transcript written to:\s*\n(.+)$/s, replace: "调试记录已写入：\n$1" },
+	{ re: /^Next turn forced to use\s+(.+?)\.?$/, replace: "下一轮已强制使用工具 $1。" },
+	{ re: /^Forgot learned skill\s+"([^"]+)"\.?$/, replace: '已忘记学习到的技能 "$1"。' },
+	{ re: /^Browser mode:\s*(headless|visible)$/, replace: (_m, m) => `浏览器模式：${m === "headless" ? "无头模式" : "可见模式"}` },
+	{ re: /^Tool output expansion:\s*(enabled|disabled)$/, replace: (_m, s) => `工具输出展开：${s === "enabled" ? "已开启" : "已关闭"}` },
+	{ re: /^Logout skipped:\s*no stored credentials for\s+(.+?)\.(.*)$/, replace: "已跳过退出登录：没有已保存的 $1 凭据。$2" },
+	{ re: /^Logout skipped:\s*(.+?)\s+is no longer stored for\s+(.+?)\.?$/, replace: "已跳过退出登录：$2 中已不存在 $1。" },
+	{ re: /^(\S+)\s+is no longer available to pin\.?$/, replace: "$1 已不可用于固定。" },
 	// Autoresearch notifications & git warnings (`autoresearch/index.ts`, `autoresearch/git.ts`)
 	{ re: /^Reset worktree to baseline\s+([^\s.]+)\.?$/, replace: "已将工作树重置至基线 $1。" },
 	{ re: /^Failed to reset worktree to baseline:\s*(.+)$/, replace: "重置工作树至基线失败：$1" },
@@ -224,6 +374,8 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Left out\s+(\d+)\s+blank placeholder images?$/, replace: "已忽略 $1 张空白占位图片" },
 	{ re: /^Kept\s+(\d+)\s+of\s+(\d+)\s+from\s+(.+?)\.(.*)$/, replace: "已从 $3 保留 $1 / $2$4" },
 	{ re: /^Agent\s+(\S+)\s+is\s+(\S+);\s*returned to\s+(.+)$/, replace: "智能体 $1 状态：$2；已返回 $3" },
+	// Fallback for short `<Label> failed: <error>` notices (kept AFTER all specific `failed:` rules)
+	{ re: /^([A-Za-z0-9][A-Za-z0-9 _/:.-]{0,38})\s+failed:\s*(.+)$/, replace: (_m, lbl, err) => `${lbl} 失败：${err}` },
 
 	// Dynamic slash-command autocomplete descriptions (`getTuiAutocompleteDescription`)
 	// Format: "<命令功能说明>。当前状态：<动态值>" — explains what the command DOES, not just its current option.
@@ -1395,7 +1547,8 @@ const MODEL_KIND_TAB_MAP: Readonly<Record<string, string>> = {
  * Preserves box-border right edges (`│` / `╮` / `╯`) by recalculating padding with `visibleWidth()`.
  */
 export function postProcessChromeRow(row: string, targetWidth?: number, role?: string): string {
-	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
+	const isNoticeRole = role === "omp.notice" || role?.startsWith("omp.notice.");
+	if (!enabled || !row || (!/[a-zA-Z]/.test(row) && !(isNoticeRole && /(?:错误|警告):/.test(row)))) return row;
 
 	const isModelScreen =
 		role === "omp.model-hub" || role === "omp.model-picker" || role === "omp.model-browser";
@@ -1545,6 +1698,19 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 						changed = true;
 					}
 					re.lastIndex = 0;
+				}
+			}
+			// 0b2. Notice lines (`omp.notice.*`): safety net for `Error: ...` / `Warning: ...` rows
+			if (role === "omp.notice" || role?.startsWith("omp.notice.")) {
+				const nMatch = cur.match(/^(\s*)(Error|Warning|错误|警告)(:\s*|：\s*)(.+)$/);
+				if (nMatch) {
+					const zhLabel = nMatch[2] === "Error" ? "错误" : nMatch[2] === "Warning" ? "警告" : nMatch[2]!;
+					const zhBody = translateGlobal(nMatch[4]!);
+					const next = `${nMatch[1]}${zhLabel}：${zhBody}`;
+					if (next !== cur) {
+						changed = true;
+						return next;
+					}
 				}
 			}
 			// 0c. Command report views (`omp.report`: /ssh, /mcp, /advisor, /jobs, /memory)

@@ -197,7 +197,7 @@ const SHORT_VALUE_KEYS = new Set<string>(["label", "badge", "status", "value", "
 const NESTED_KEYS = new Set<string>([
 	"items", "rows", "sections", "pages", "tabs", "buttons", "options", "controls",
 	"groups", "actions", "choices", "fields", "entries", "columns", "blocks",
-	"control", "term", "meta", "footer", "header", "tip", "spans", "text",
+	"control", "term", "line", "meta", "footer", "header", "tip", "spans", "text",
 	"label", "detail", "description", "hint", "empty", "warning", "disabled",
 ]);
 

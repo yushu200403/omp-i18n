@@ -1653,6 +1653,21 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 
 			// 0b. Agent Hub (`omp.hub`, Alt+A / double-tap left) key:action footers & section/status labels
 			if (isHubScreen) {
+				// Recent-activity tool row (`21:59:20 ✓ bash Checking repo states`)
+				const hubConciseMatch = plainRow.match(/^(\s*[│┃\s]*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
+				if (hubConciseMatch && hubConciseMatch[2]! in BUILTIN_TOOL_LABEL_MAP) {
+					const tName = hubConciseMatch[2]!;
+					const zhTool = BUILTIN_TOOL_LABEL_MAP[tName]!;
+					if (cur.trim() === tName && !plainRow.includes(` ${tName} ${tName}`)) {
+						changed = true;
+						return cur.replace(tName, zhTool);
+					}
+					const inlineM = cur.match(/^(\s*[│┃\s]*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
+					if (inlineM && inlineM[2]! in BUILTIN_TOOL_LABEL_MAP) {
+						changed = true;
+						return `${inlineM[1]}${BUILTIN_TOOL_LABEL_MAP[inlineM[2]!]}${cur.slice(inlineM[0].length)}`;
+					}
+				}
 				for (const [re, rep] of HUB_COLON_HINTS) {
 					if (re.test(cur)) {
 						cur = cur.replace(re, rep);
@@ -2059,6 +2074,19 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					changed = true;
 					return `${sLead}… 收起${sTrail}`;
 				}
+				// Live-preview tool call row (`└ grep: pattern`, `└ ✔ bash: npm test`)
+				if (/^[│┃\s]*[└╰├]/.test(plainRow) && sCore in BUILTIN_TOOL_LABEL_MAP) {
+					// Avoid rewriting arbitrary text after `: ` by checking `cur` precedes `: ` or end
+					if (!plainRow.includes(`: ${sCore}`)) {
+						changed = true;
+						return `${sLead}${BUILTIN_TOOL_LABEL_MAP[sCore]!}${sTrail}`;
+					}
+				}
+				const callMatch = sCore.match(/^([└╰├][─\s]*(?:[✔✓✘✗⚠]\s*)?)([a-z][a-z0-9_-]*)(?=$|:|\s)/);
+				if (callMatch && callMatch[2]! in BUILTIN_TOOL_LABEL_MAP) {
+					changed = true;
+					return `${sLead}${callMatch[1]}${BUILTIN_TOOL_LABEL_MAP[callMatch[2]!]}${sCore.slice(callMatch[0].length)}${sTrail}`;
+				}
 				return cur;
 			}
 			// 0h. `/jobs` sheet (`omp.jobs.sheet` / `omp.jobs.*`)
@@ -2076,6 +2104,8 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					Cancelled: "已取消",
 				};
 				const typeMap: Readonly<Record<string, string>> = {
+					bash: "命令",
+					eval: "执行代码",
 					task: "子代理",
 					service: "服务",
 				};
@@ -2581,8 +2611,61 @@ export function translateWorkingMessage(msg: string): string {
 	return msg;
 }
 
+/** Built-in lowercase tool IDs shown in `concise` rows, subagent live previews, `/jobs`, and tool headers. */
+const BUILTIN_TOOL_LABEL_MAP: Readonly<Record<string, string>> = {
+	bash: "命令",
+	shell: "命令",
+	sh: "命令",
+	read: "读取",
+	write: "写入",
+	edit: "编辑",
+	ast_edit: "语法树编辑",
+	ast_grep: "语法树搜索",
+	grep: "内容搜索",
+	find: "语义查找",
+	glob: "文件匹配",
+	web_search: "网页搜索",
+	read_url: "读取网页",
+	"read-url": "读取网页",
+	fetch: "抓取网页",
+	eval: "执行代码",
+	task: "子智能体",
+	todo: "待办",
+	ask: "询问用户",
+	wait: "等待",
+	yield: "让出控制权",
+	lsp: "语言服务",
+	mcp: "MCP",
+	memory: "记忆",
+	debug: "调试",
+	goal: "目标",
+	github: "GitHub",
+	changes: "变更",
+	proc_read: "进程查看",
+	"proc-read": "进程查看",
+	resolve: "处理",
+	think: "思考",
+	vibe: "Vibe",
+	propose: "提议",
+	autoresearch: "自动研究",
+	init_experiment: "初始化实验",
+	log_experiment: "记录实验",
+	run_experiment: "运行实验",
+	update_notes: "更新笔记",
+	recall: "检索记忆",
+	reflect: "记忆反思",
+	retain: "保存记忆",
+	learn: "学习规则",
+	browser: "浏览器",
+	computer: "桌面操作",
+	python: "Python",
+	"tool-command": "工具命令",
+	"write-card": "写入",
+};
+
 /** Exact tool titles shown in frame edges & unframed search/file headers (TitleCase so commands aren't touched). */
 const TOOL_TITLE_MAP: Readonly<Record<string, string>> = {
+	...BUILTIN_TOOL_LABEL_MAP,
 	"AST Edit": "语法树编辑",
 	"AST Grep": "语法树搜索",
 	"Web Search": "网页搜索",
@@ -2767,16 +2850,44 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 		!isFrameEdge &&
 		!/^\s*│/.test(plain) &&
 		TOOL_HEAD_RE.test(plain);
+	// `display.toolActivity: concise` rows (`21:59:20 ✓ bash Checking repo states`)
+	const conciseMatch = !isFrameEdge
+		? plain.match(/^(\s*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/)
+		: null;
+	const isConciseRow = Boolean(conciseMatch && conciseMatch[2]! in BUILTIN_TOOL_LABEL_MAP);
 
-	if (!isFrameEdge && !isHintRow && !isUnframedHead && !isElidedOrPending) {
+	if (!isFrameEdge && !isHintRow && !isUnframedHead && !isElidedOrPending && !isConciseRow) {
 		return row;
 	}
 
 	let changed = false;
+	let conciseDone = false;
 	const out = row.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
 		if (ansi !== undefined) return ansi;
 		if (!text) return match;
 		let cur = text;
+
+		// Translate ONLY the tool ID slot on `display.toolActivity: concise` rows (never touch intent/summary!)
+		if (isConciseRow && !conciseDone) {
+			const tName = conciseMatch![2]!;
+			const zhTool = BUILTIN_TOOL_LABEL_MAP[tName]!;
+			const inlineM = cur.match(/^(\s*\d{2}:\d{2}:\d{2}\s+\S+\s+)([a-z][a-z0-9_-]*)(?=\s|$)/);
+			if (inlineM && inlineM[2] === tName) {
+				conciseDone = true;
+				changed = true;
+				return `${inlineM[1]}${zhTool}${cur.slice(inlineM[0].length)}`;
+			}
+			// Split ANSI run: `theme.fg("muted", line.title)` holds just the tool name
+			if (cur.trim() === tName) {
+				conciseDone = true;
+				changed = true;
+				return cur.replace(tName, zhTool);
+			}
+			return cur;
+		}
+		if (isConciseRow) {
+			return cur;
+		}
 
 		// Translate tool title/section label in frame edges & unframed headers (allows leading status/spinner glyph like `✔`, `✗`, `⏳`, `⠋`)
 		if (isFrameEdge || isUnframedHead) {

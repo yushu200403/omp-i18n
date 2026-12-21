@@ -798,7 +798,7 @@ function makeWrapper(original: PainterFn, kind: string, fixedRole?: string): Pai
 				const block = unwrapBlockHits(assistantRoot
 					? original(wrapAssistantRoot(real), wrapContext(cx))
 					: original(real, cx));
-				return mapRows(block, row => postProcessAssistantMetaRow(row, options));
+				return mapRows(block, row => postProcessAssistantMetaRow(row, options, cx.width));
 			}
 			if (recap) return mapRows(unwrapBlockHits(original(real, cx)), row => postProcessRecapRow(row));
 			if (isContentContainer && !Object.hasOwn(CONTENT_CONTROL_KINDS, kind)) {
@@ -809,7 +809,7 @@ function makeWrapper(original: PainterFn, kind: string, fixedRole?: string): Pai
 			if (kind === "editor" || kind === "input") return block;
 			if (isToolPostProcess(kind, role)) return mapRows(block, row => postProcessToolRow(row, cx.width));
 			let translated = shouldPostProcess(kind, role) ? mapRows(block, row => postProcessChromeRow(row, cx.width, role)) : block;
-			if (kind === "canvas" && !role) translated = mapRows(translated, row => postProcessMcpCanvasRow(row));
+			if (kind === "canvas" && !role) translated = mapRows(translated, row => postProcessMcpCanvasRow(row, cx.width));
 			return translated;
 		} finally {
 			renderScopes.pop();

@@ -4,7 +4,7 @@
 
 **面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-[![Version](https://img.shields.io/badge/version-v0.6.4-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
+[![Version](https://img.shields.io/badge/version-v0.6.5-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
 [![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
 [![Dict](https://img.shields.io/badge/词条-4%2C604%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
 [![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)

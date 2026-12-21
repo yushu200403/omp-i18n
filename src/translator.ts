@@ -33,7 +33,26 @@ export interface TemplateRule {
 	readonly replace: string | ((...args: any[]) => string);
 }
 
-const ANSI_RE = /(\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])/g;
+const ANSI_CSI_SOURCE = "\\x1b\\[[0-?]*[ -/]*[@-~]";
+const ANSI_OSC_SOURCE = "\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)";
+const ANSI_SEQ_SOURCE = `(?:${ANSI_CSI_SOURCE}|${ANSI_OSC_SOURCE}|\\x1b[@-Z\\\\-_])`;
+const ANSI_RE = new RegExp(`(${ANSI_SEQ_SOURCE})`, "g");
+const CLOSING_ANSI_RE = /^(?:\x1b\[(?:0|22|23|24|25|27|28|29|39|49|59)?m|\x1b\]8;;(?:\x07|\x1b\\))$/;
+// Single-column right-edge scrollbar glyphs (preceded by non-block char so progress bars like `████` aren't peeled).
+const SCROLLBAR_TRAILING_RE = new RegExp(
+	`(?<![█▓▒░▐▌▍▎▋▊▉▏▕])((?:${ANSI_SEQ_SOURCE})*[┃║█▓▒░▐▌▍▎▋▊▉▏▕╿╽╵╷╹╻┆┇┊┋╎╏](?:${ANSI_SEQ_SOURCE})*\\s*)$`,
+);
+
+function stripTrailingScrollbar(row: string): { body: string; tail: string } {
+	if (!row) return { body: row, tail: "" };
+	const match = SCROLLBAR_TRAILING_RE.exec(row);
+	if (!match) return { body: row, tail: "" };
+	const tail = match[1]!;
+	const body = row.slice(0, match.index);
+	// Never peel the sole character of a 1-column row.
+	if (!body.replace(ANSI_RE, "")) return { body: row, tail: "" };
+	return { body, tail };
+}
 
 /** Common status/key/update phrases rendered with dynamic numbers or versions. */
 const TEMPLATE_RULES: readonly TemplateRule[] = [
@@ -1149,9 +1168,9 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string | ((...a
 
 function translateFooterSegments(text: string): { out: string; changed: boolean } {
 	if (!text.includes(" · ")) return { out: text, changed: false };
-	// Preserve leading/trailing box borders (`│` / `┤`) and optional `[...]` hint brackets
-	const leadMatch = text.match(/^([│├]\s*\[?|\s*\[)/);
-	const trailMatch = text.match(/(\]?\s*[│┤]|\s*\]\s*)$/);
+	// Preserve leading/trailing box borders (`│` / `┤` / `┃` / `║`) and optional `[...]` hint brackets
+	const leadMatch = text.match(/^([│┃║├]\s*\[?|\s*\[)/);
+	const trailMatch = text.match(/(\]?\s*[│┃║┤┫╣]|\s*\]\s*)$/);
 	const lead = leadMatch?.[1] ?? "";
 	const trail = trailMatch?.[1] ?? "";
 	const inner = text.slice(lead.length, text.length - trail.length);
@@ -1852,6 +1871,7 @@ const MODEL_KIND_TAB_MAP: Readonly<Record<string, string>> = {
 export function postProcessChromeRow(row: string, targetWidth?: number, role?: string): string {
 	const isNoticeRole = role === "omp.notice" || role?.startsWith("omp.notice.");
 	if (!enabled || !row || (!/[a-zA-Z]/.test(row) && !(isNoticeRole && /(?:错误|警告):/.test(row)))) return row;
+	const { body: workRow, tail: scrollTail } = stripTrailingScrollbar(row);
 
 	const isModelScreen =
 		role === "omp.model-hub" ||
@@ -1895,7 +1915,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		role === "omp.agent" || role?.startsWith("omp.agent.") ||
 		role === "omp.job" || role?.startsWith("omp.job.") ||
 		role === "omp.fleet" || role?.startsWith("omp.fleet.");
-	const plainRow = row.replace(ANSI_RE, "");
+	const plainRow = workRow.replace(ANSI_RE, "");
 	const isCompactionDividerLine =
 		/^\s*─+.*\b(?:remote[\s-]?compacted|snap[\s-]?compacted|soft[\s-]?compacted|auto[\s-]?compacted|compacted|handed[\s-]?off|smol[\s-]?scanned|shaken|compaction summary|branch summary|context compacted|context was compacted)\b.*─+\s*$/i.test(plainRow);
 	const isCompactionDivider = isCompactionDividerRole || isCompactionDividerLine;
@@ -1903,8 +1923,8 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
 
 	let changed = false;
-	const out = row.replace(
-		/((?:\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])+)|([^\x1b]+)/g,
+	const out = workRow.replace(
+		new RegExp(`(${ANSI_SEQ_SOURCE}+)|([^\\x1b]+)`, "g"),
 		(match, ansi: string | undefined, text: string | undefined) => {
 			if (ansi !== undefined) return ansi;
 			if (!text) return match;
@@ -1933,13 +1953,13 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 						const padDelta = origW - zhW;
 						const tail = tagMatch[3]!;
 						// Preserve column padding inside Roles table (`padEnd(tagWidth)`)
+						const tailSpaces = tail.match(/(\s*)$/)?.[1]?.length ?? 0;
+						const trimCount = padDelta < 0 ? Math.min(tailSpaces, -padDelta) : 0;
 						const nextTail =
 							tagMatch[2] === tagMatch[2]!.toUpperCase() && padDelta !== 0
 								? padDelta > 0
 									? tail + hostWidth.spaces(padDelta)
-									: tail.length >= -padDelta
-										? tail.slice(0, tail.length + padDelta)
-										: tail
+									: tail.slice(0, tail.length - trimCount)
 								: tail;
 						return `${tagMatch[1]}${zhTag}${nextTail}`;
 					}
@@ -2227,10 +2247,13 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					changed = true;
 					const zh = arZh;
 					// Preserve table cell width for fixed-column headers & status cells (`commit`/`status`/`description`/`keep`/etc.)
-					if (arCore === "commit" || arCore === "status" || arCore === "description" || arCore === "keep" || arCore === "discard" || arCore === "crash" || arCore === "checks_failed") {
+					if (arCore === "commit" || arCore === "status" || arCore === "description" || arCore === "keep" || arCore === "discard" || arCore === "crash" || arCore === "checks_failed" || arCore === "passed" || arCore === "failed") {
 						const delta = hostWidth.visibleWidth(arCore) - hostWidth.visibleWidth(zh);
 						if (delta > 0) return arLead + zh + arTrail + hostWidth.spaces(delta);
-						if (delta < 0 && arTrail.length >= -delta) return arLead + zh + arTrail.slice(0, arTrail.length + delta);
+						if (delta < 0) {
+							const trimCount = Math.min(arTrail.length, -delta);
+							return arLead + zh + arTrail.slice(0, arTrail.length - trimCount);
+						}
 					}
 					return arLead + zh + arTrail;
 				}
@@ -2297,8 +2320,8 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"[Arguments unavailable]": "[参数不可用]",
 					"unknown": "未知",
 				};
-				const ctxLead = cur.match(/^([│┃\s]*)/)?.[1] ?? "";
-				const ctxTrail = cur.match(/([\s│]*)$/)?.[1] ?? "";
+				const ctxLead = cur.match(/^([│┃║\s]*)/)?.[1] ?? "";
+				const ctxTrail = cur.match(/([\s│┃║]*)$/)?.[1] ?? "";
 				const ctxCore = cur.slice(ctxLead.length, cur.length - ctxTrail.length);
 				const ctxZh = ownValue(ctxLabels, ctxCore);
 				if (ctxZh !== undefined) {
@@ -2306,13 +2329,11 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					const zh = ctxZh;
 					// Keep trailing padding adjusted for CJK width so legend token/share columns stay aligned
 					const delta = hostWidth.visibleWidth(ctxCore) - hostWidth.visibleWidth(zh);
-					if (ctxTrail.length > 0 && delta !== 0 && !ctxTrail.includes("│")) {
+					if (ctxTrail.length > 0 && delta !== 0 && !/[│┃║]/.test(ctxTrail)) {
 						const nextTrail =
 							delta > 0
 								? ctxTrail + hostWidth.spaces(delta)
-								: ctxTrail.length >= -delta
-									? ctxTrail.slice(0, ctxTrail.length + delta)
-									: ctxTrail;
+								: ctxTrail.slice(0, ctxTrail.length - Math.min(ctxTrail.length, -delta));
 						return ctxLead + zh + nextTrail;
 					}
 					return ctxLead + zh + ctxTrail;
@@ -2936,39 +2957,60 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 
 	if (!changed) return row;
 
-	// For selected `/context` legend rows, ANSI resets right after the label before padding spaces,
+	// For `/context` legend rows, ANSI resets right after the label before padding spaces,
 	// so re-align the gap immediately before the right-hand token/share column.
 	let aligned = out;
-	if (isContextScreen && !plainRow.includes("·")) {
-		const origW = hostWidth.visibleWidth(row);
+	if (isContextScreen) {
+		const origW = hostWidth.visibleWidth(workRow);
 		const outW = hostWidth.visibleWidth(out);
 		const delta = origW - outW;
-		if (delta > 0 && /(?:\d[\d,]*|—)\s+(?:<?\d+(?:\.\d+)?%)?\s*│?\s*$/.test(plainRow)) {
-			aligned = out.replace(/(\s{2,})((?:\x1b\[[0-9;?]*[ -/]*[@-~])*\s*(?:[\d,]+|—))/, `$1${hostWidth.spaces(delta)}$2`);
+		if (delta !== 0 && /(?:\d[\d,]*|—)\s+(?:<?\d+(?:\.\d+)?%)?\s*[│┃║]?\s*$/.test(plainRow)) {
+			const gapRe = new RegExp(`(\\s{2,})((?:${ANSI_SEQ_SOURCE})*\\s*(?:[\\d,]+|—)(?:${ANSI_SEQ_SOURCE})*\\s+(?:<?\\d+(?:\\.\\d+)?%)?\\s*[│┃║]?\\s*)$`);
+			if (delta > 0) {
+				aligned = out.replace(gapRe, `$1${hostWidth.spaces(delta)}$2`);
+			} else {
+				aligned = out.replace(gapRe, (_m, gap: string, tail: string) => {
+					const keep = Math.max(1, gap.length + delta);
+					return `${" ".repeat(keep)}${tail}`;
+				});
+			}
 		}
 	}
 
 	if (isCompactionDividerLine && !BORDER_CHARS_RE.test(plainRow)) {
-		const origW = hostWidth.visibleWidth(row);
+		const origW = hostWidth.visibleWidth(workRow);
 		const outW = hostWidth.visibleWidth(aligned);
-		const delta = origW - outW;
+		let delta = origW - outW;
+		const trailRuleRe = new RegExp(`(─+)((?:${ANSI_SEQ_SOURCE})*\\s*)$`);
+		const leadRuleRe = new RegExp(`^(\\s*(?:${ANSI_SEQ_SOURCE})*)(─+)`);
 		if (delta > 0) {
-			aligned = aligned.replace(/(─{2,})((?:\x1b\[[0-9;?]*[ -/]*[@-~])*\s*)$/, `$1${"─".repeat(delta)}$2`);
+			aligned = aligned.replace(trailRuleRe, `$1${"─".repeat(delta)}$2`);
 		} else if (delta < 0) {
-			aligned = aligned.replace(/(─{2,})((?:\x1b\[[0-9;?]*[ -/]*[@-~])*\s*)$/, (_m, dashes: string, tail: string) => {
-				const keep = Math.max(2, dashes.length + delta);
-				return `${"─".repeat(keep)}${tail}`;
+			aligned = aligned.replace(trailRuleRe, (_m, dashes: string, tail: string) => {
+				const shrink = Math.min(-delta, Math.max(0, dashes.length - 1));
+				delta += shrink;
+				return `${"─".repeat(dashes.length - shrink)}${tail}`;
 			});
+			if (delta < 0) {
+				aligned = aligned.replace(leadRuleRe, (_m, lead: string, dashes: string) => {
+					const shrink = Math.min(-delta, Math.max(0, dashes.length - 1));
+					delta += shrink;
+					return `${lead}${"─".repeat(dashes.length - shrink)}`;
+				});
+			}
+			if (delta < 0 && hostWidth.visibleWidth(aligned) > origW) {
+				aligned = truncateDisplayText(aligned, origW);
+			}
 		}
 	}
 
-	// Re-align every box cell (including split-pane `│`, `┬`, `┴`, `┼` and right borders `│`, `╮`, `╯`, `┤`)
-	// against the ORIGINAL row's exact column widths, ANSI-safely!
-	return realignRowBorders(row, aligned, targetWidth);
+	// Re-align every box cell and pin any right-edge scrollbar back to its EXACT original column.
+	return realignRowBorders(row, aligned + scrollTail, targetWidth);
 }
 
-const ANSI_TOKEN_RE = /((?:\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])+)|([^\x1b]+)/g;
-const BORDER_CHARS_RE = /[│┬┴┼╮╯┤┘]/;
+const ANSI_TOKEN_RE = new RegExp(`(${ANSI_SEQ_SOURCE}+)|([^\\x1b]+)`, "g");
+const BORDER_CHARS_RE = /[│┃║┬┴┼╮╯┤┘┐┓┛┫┳┻╋╗╝╣╦╩╬╢╟╡╞]/;
+const RULE_RIGHT_BORDER_RE = /[╮╯┘┤┬┴┼┓┛┫┳┻╋╗╝╣╦╩╬]/;
 
 /** Split a row into alternating `[contentSegment, borderChar, contentSegment, ...]` preserving ANSI codes. */
 function splitByBorderChars(s: string): { parts: string[]; borders: string[] } {
@@ -3034,7 +3076,7 @@ function trimTrailingSpacesAnsi(segment: string, toTrim: number): { out: string;
  */
 function appendFillerAnsi(segment: string, filler: string): string {
 	if (!filler) return segment;
-	const trailAnsi = segment.match(/((?:\x1b\[[0-9;?]*[ -/]*[@-~])+)$/)?.[1] ?? "";
+	const trailAnsi = segment.match(new RegExp(`((?:${ANSI_CSI_SOURCE})+)$`))?.[1] ?? "";
 	if (trailAnsi) {
 		return segment.slice(0, segment.length - trailAnsi.length) + filler + trailAnsi;
 	}
@@ -3045,17 +3087,19 @@ let displayGraphemes: Intl.Segmenter | undefined;
 
 /** 普通文本复用宿主截断器；链接或缺少宿主能力时保留完整字素及原有关闭序列。 */
 function truncateDisplayText(text: string, width: number): string {
-	if (hostWidth.truncate && !text.includes("\x1b]8;")) return hostWidth.truncate(text, width, "…");
+	const safeWidth = Math.max(0, width);
+	if (hostWidth.visibleWidth(text) <= safeWidth) return text;
+	if (hostWidth.truncate && !text.includes("\x1b]8;")) return hostWidth.truncate(text, safeWidth, "…");
 	const ellipsisWidth = hostWidth.visibleWidth("…");
-	const ellipsis = ellipsisWidth <= width ? "…" : "";
-	const limit = width - (ellipsis ? ellipsisWidth : 0);
+	const ellipsis = ellipsisWidth <= safeWidth ? "…" : "";
+	const limit = safeWidth - (ellipsis ? ellipsisWidth : 0);
 	let out = "";
 	let used = 0;
 	let clipped = false;
-	ANSI_TOKEN_RE.lastIndex = 0;
-	for (const match of text.matchAll(ANSI_TOKEN_RE)) {
+	const tokenRe = new RegExp(`(${ANSI_SEQ_SOURCE})|([^\\x1b]+)`, "g");
+	for (const match of text.matchAll(tokenRe)) {
 		if (match[1] !== undefined) {
-			out += match[1];
+			if (!clipped || CLOSING_ANSI_RE.test(match[1])) out += match[1];
 		} else if (!clipped && match[2]) {
 			for (const { segment } of (displayGraphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" })).segment(match[2])) {
 				const cells = hostWidth.visibleWidth(segment);
@@ -3072,26 +3116,65 @@ function truncateDisplayText(text: string, width: number): string {
 	return out;
 }
 
+function fitSegmentWidth(origSeg: string, nextSeg: string, targetW: number, exact: boolean): string {
+	const nW = hostWidth.visibleWidth(nextSeg);
+	const diff = targetW - nW;
+	if (diff === 0) return nextSeg;
+	if (diff > 0) {
+		return exact ? appendFillerAnsi(nextSeg, hostWidth.spaces(diff)) : nextSeg;
+	}
+	const trimmed = trimTrailingSpacesAnsi(nextSeg, -diff);
+	let fixed = trimmed.out;
+	if (trimmed.remaining > 0) {
+		fixed = truncateDisplayText(fixed, targetW);
+		if (exact) {
+			const padding = targetW - hostWidth.visibleWidth(fixed);
+			if (padding > 0) fixed = appendFillerAnsi(fixed, hostWidth.spaces(padding));
+		}
+	}
+	return fixed;
+}
+
 /**
- * Force every border character (`│`, `┬`, `┴`, `┼`, `╮`, `╯`, `┤`) in `nextRow` back to the EXACT
- * visible column it occupied in `origRow`. Works identically for single boxes, split-pane hubs, and
- * top/bottom horizontal borders — even with ANSI resets between content and borders!
+ * Force every border character and trailing right-edge scrollbar in `nextRow` back to the EXACT
+ * visible column it occupied in `origRow`. Works for boxes, split-panes, scrollbars, and divider lines.
  */
 function realignRowBorders(origRow: string, nextRow: string, targetWidth?: number): string {
-	const origSplit = splitByBorderChars(origRow);
-	const nextSplit = splitByBorderChars(nextRow);
+	const origPeeled = stripTrailingScrollbar(origRow);
+	const nextPeeled = stripTrailingScrollbar(nextRow);
+	const hasScrollbar = origPeeled.tail.length > 0;
+	const origBody = hasScrollbar ? origPeeled.body : origRow;
+	const nextBody = hasScrollbar ? (nextPeeled.tail ? nextPeeled.body : nextRow) : nextRow;
+	const tail = hasScrollbar ? origPeeled.tail : "";
+	const tailW = tail ? hostWidth.visibleWidth(tail) : 0;
+	const origBodyW = hostWidth.visibleWidth(origBody);
+	const bodyTarget = targetWidth !== undefined ? Math.max(0, targetWidth - tailW) : undefined;
+	const preserveBodyWidth = hasScrollbar || (bodyTarget !== undefined && origBodyW === bodyTarget);
 
-	// 无边框行也保留译文，只限制其可见宽度。
+	const origSplit = splitByBorderChars(origBody);
+	const nextSplit = splitByBorderChars(nextBody);
+
+	// 无边框行（含带右侧滚动条的行）
 	if (origSplit.borders.length === 0) {
-		if (targetWidth !== undefined && hostWidth.visibleWidth(nextRow) > Math.max(0, targetWidth)) {
-			return truncateDisplayText(nextRow, Math.max(0, targetWidth));
+		if (preserveBodyWidth) {
+			return fitSegmentWidth(origBody, nextBody, origBodyW, true) + tail;
 		}
-		return nextRow;
+		if (bodyTarget !== undefined && hostWidth.visibleWidth(nextBody) > bodyTarget) {
+			return truncateDisplayText(nextBody, bodyTarget) + tail;
+		}
+		return nextBody + tail;
 	}
 
 	// Only do per-cell realignment when border topology matches identically
-	if (origSplit.borders.length !== nextSplit.borders.length) {
-		return nextRow;
+	const topologyMatches =
+		origSplit.borders.length === nextSplit.borders.length &&
+		origSplit.borders.every((ch, idx) => ch === nextSplit.borders[idx]);
+	if (!topologyMatches) {
+		if (preserveBodyWidth) return fitSegmentWidth(origBody, nextBody, origBodyW, true) + tail;
+		if (bodyTarget !== undefined && hostWidth.visibleWidth(nextBody) > bodyTarget) {
+			return truncateDisplayText(nextBody, bodyTarget) + tail;
+		}
+		return nextBody + tail;
 	}
 
 	let rebuilt = "";
@@ -3109,46 +3192,45 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 			continue;
 		}
 
-		// Detect horizontal rule fill cell (top/bottom/divider borders with `─`)
-		const isRuleCell = (borderCh === "╮" || borderCh === "╯" || borderCh === "┘" || borderCh === "┤" || borderCh === "┬" || borderCh === "┴" || borderCh === "┼") && oSeg.includes("─") && nSeg.includes("─");
+		// Detect horizontal rule fill cell (top/bottom/divider borders with `─` / `━` / `═`)
+		const ruleChar = oSeg.includes("─") && nSeg.includes("─") ? "─" : oSeg.includes("━") && nSeg.includes("━") ? "━" : oSeg.includes("═") && nSeg.includes("═") ? "═" : undefined;
+		const isRuleCell = RULE_RIGHT_BORDER_RE.test(borderCh) && ruleChar !== undefined;
 
 		if (isRuleCell) {
-			const lastDash = nSeg.lastIndexOf("─");
+			const lastDash = nSeg.lastIndexOf(ruleChar);
 			if (diff > 0) {
-				rebuilt += nSeg.slice(0, lastDash) + "─".repeat(diff) + nSeg.slice(lastDash) + borderCh;
+				rebuilt += nSeg.slice(0, lastDash) + ruleChar.repeat(diff) + nSeg.slice(lastDash) + borderCh;
 			} else {
-				const avail = countTrailingCharBefore(nSeg, lastDash + 1, "─");
-				// Always keep at least 1 `─` if possible
+				const avail = countTrailingCharBefore(nSeg, lastDash + 1, ruleChar);
 				const shrink = Math.min(-diff, Math.max(0, avail - 1));
 				let fixed = shrink > 0 ? nSeg.slice(0, lastDash + 1 - shrink) + nSeg.slice(lastDash + 1) : nSeg;
 				if (hostWidth.visibleWidth(fixed) > oW) fixed = truncateDisplayText(fixed, oW);
 				const padAfter = oW - hostWidth.visibleWidth(fixed);
 				if (padAfter > 0) {
-					fixed = appendFillerAnsi(fixed, "─".repeat(padAfter));
+					fixed = appendFillerAnsi(fixed, ruleChar.repeat(padAfter));
 				}
 				rebuilt += fixed + borderCh;
 			}
 			continue;
 		}
 
-		// Regular text cell
-		if (diff > 0) {
-			rebuilt += appendFillerAnsi(nSeg, hostWidth.spaces(diff)) + borderCh;
-		} else {
-			const trimmed = trimTrailingSpacesAnsi(nSeg, -diff);
-			let fixed = trimmed.out;
-			if (trimmed.remaining > 0) {
-				fixed = truncateDisplayText(fixed, oW);
-				const padding = oW - hostWidth.visibleWidth(fixed);
-				if (padding > 0) fixed = appendFillerAnsi(fixed, hostWidth.spaces(padding));
-			}
-			rebuilt += fixed + borderCh;
-		}
+		rebuilt += fitSegmentWidth(oSeg, nSeg, oW, true) + borderCh;
 	}
 
-	// Trailing segment after the last border (usually just `\x1b[0m` or empty)
-	rebuilt += nextSplit.parts[nextSplit.parts.length - 1] ?? "";
-	return rebuilt;
+	// Trailing segment after the last border (also align when scrollbar or targetWidth requires it!)
+	const lastIdx = origSplit.parts.length - 1;
+	const oLast = origSplit.parts[lastIdx] ?? "";
+	const nLast = nextSplit.parts[lastIdx] ?? "";
+	const oLastW = hostWidth.visibleWidth(oLast);
+	if (preserveBodyWidth) {
+		rebuilt += fitSegmentWidth(oLast, nLast, oLastW, true);
+	} else if (bodyTarget !== undefined && hostWidth.visibleWidth(rebuilt + nLast) > bodyTarget) {
+		const remain = Math.max(0, bodyTarget - hostWidth.visibleWidth(rebuilt));
+		rebuilt += truncateDisplayText(nLast, remain);
+	} else {
+		rebuilt += nLast;
+	}
+	return rebuilt + tail;
 }
 
 function countTrailingCharBefore(s: string, end: number, ch: string): number {
@@ -3689,19 +3771,20 @@ function translateToolMetaRun(s: string): { out: string; changed: boolean } {
  */
 export function postProcessToolRow(row: string, targetWidth?: number): string {
 	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
-	const plain = row.replace(ANSI_RE, "");
+	const { body: workRow, tail: scrollTail } = stripTrailingScrollbar(row);
+	const plain = workRow.replace(ANSI_RE, "");
 
 	const isFrameEdge =
-		(/^[╭├╰]/.test(plain) && /[╮┤╯]$/.test(plain)) ||
+		(/^[╭├╰]/.test(plain) && /[╮┤╯]\s*$/.test(plain)) ||
 		/^[╭╰]─/.test(plain) ||
-		/^───\s+.*───$/.test(plain);
+		/^───\s+.*───\s*$/.test(plain);
 	const isElidedOrPending =
 		/tool calls?\s+elided\s*—/.test(plain) ||
 		/\bEdit:\s*\d+\s+more files?\s+pending…/.test(plain);
 	const isHintRow =
 		/^\s*(?:│\s*)?(?:…|\.{3}|[├└]─\s*…|⟦|\[)[^│]*\b(?:more(?:\s+(?:lines?|hunks?|matches?|hits?|files?|items?|sources?|recipients?|log lines?|processes?|active todos?|todos?|settled|agents?|jobs?|findings?|yields?|diagnostics?))?|earlier(?: lines?)?|content above|Expand|Collapse|to expand|to collapse|no output|no answer|image|nested task)\b/i.test(plain) ||
-		/^\s*(?:│\s*)?\d+\s+more\s+lines?\s*(?:│)?\s*$/i.test(plain) ||
-		/^\s*(?:│\s*)?(?:Args|No sources returned|No response data|No background jobs or services\.|No changes were made|\(no output\)|\(no answer\)|\(image\)|auto-selected after timeout — not a user choice|Matched too often: notify is off for it)\s*(?:│)?\s*$/.test(plain) ||
+		/^\s*(?:│\s*)?\d+\s+more\s+lines?\s*(?:[│┃║])?\s*$/i.test(plain) ||
+		/^\s*(?:│\s*)?(?:Args|No sources returned|No response data|No background jobs or services\.|No changes were made|\(no output\)|\(no answer\)|\(image\)|auto-selected after timeout — not a user choice|Matched too often: notify is off for it)\s*(?:[│┃║])?\s*$/.test(plain) ||
 		/^\s*(?:│\s*)?(?:⟦|\[)?(?:Query|Provider|Usage|Timeout|Backgrounded|Full output|Resolved path|Output truncated|skipped missing|truncated)(?::|\s*·)/.test(plain) ||
 		/^\s*(?:│\s*)?Backgrounded as job\s+/.test(plain) ||
 		/^\s*(?:│\s*)?Read local:\/\/\S+\.log for full output/.test(plain) ||
@@ -3727,7 +3810,7 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 
 	let changed = false;
 	let conciseDone = false;
-	const out = row.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
+	const out = workRow.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
 		if (ansi !== undefined) return ansi;
 		if (!text) return match;
 		let cur = text;
@@ -3808,7 +3891,7 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
 	});
 
 	if (!changed) return row;
-	return realignRowBorders(row, out, targetWidth);
+	return realignRowBorders(row, out + scrollTail, targetWidth);
 }
 
 /**
@@ -3823,9 +3906,10 @@ export function postProcessToolRow(row: string, targetWidth?: number): string {
  *   - `omp.marker.*`: `Served ... · requested ... · via ...`, `Cache miss · N tokens`
  *   - `omp.assistant.abort`: `Request failed`, `Aborted`, `Operation aborted`
  */
-export function postProcessAssistantMetaRow(row: string, options?: { structuredRequest?: boolean; structuredUsage?: boolean }): string {
+export function postProcessAssistantMetaRow(row: string, options?: { structuredRequest?: boolean; structuredUsage?: boolean }, targetWidth?: number): string {
 	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
-	const plain = row.replace(ANSI_RE, "");
+	const { body: workRow, tail: scrollTail } = stripTrailingScrollbar(row);
+	const plain = workRow.replace(ANSI_RE, "");
 
 	const isTurnUsage = !options?.structuredUsage && /^\s*(?:◷|Copy answer\s*·|\d+(?:\.\d+)?[kKmM]?\s+tok(?:s)?\b)/.test(plain) && /\b(?:this turn|tok(?:s)?(?:\/s)?)\b/.test(plain);
 	const isPulse = /^\s*(?:[✻✼❉❊✺✹✸✶⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]\s+Thinking\b|[▸▾▶▼]\s*Thought\b)/.test(plain);
@@ -3847,7 +3931,7 @@ export function postProcessAssistantMetaRow(row: string, options?: { structuredR
 	}
 
 	let changed = false;
-	const out = row.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
+	const out = workRow.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
 		if (ansi !== undefined) return ansi;
 		if (!text) return match;
 		let cur = text;
@@ -4007,7 +4091,7 @@ export function postProcessAssistantMetaRow(row: string, options?: { structuredR
 		return cur;
 	});
 
-	return changed ? out : row;
+	return changed ? realignRowBorders(row, out + scrollTail, targetWidth) : row;
 }
 
 const MCP_CANVAS_RULES: ReadonlyArray<readonly [RegExp, string]> = [
@@ -4125,14 +4209,15 @@ const MCP_STATUS_WORD_MAP: Readonly<Record<string, string>> = {
  */
 export function postProcessMcpCanvasRow(row: string, targetWidth?: number): string {
 	if (!enabled || !row || !/[a-zA-Z]/.test(row)) return row;
-	const plain = row.replace(ANSI_RE, "");
+	const { body: workRow, tail: scrollTail } = stripTrailingScrollbar(row);
+	const plain = workRow.replace(ANSI_RE, "");
 	if (!MCP_CANVAS_FAST_RE.test(plain)) return row;
 
 	const hasCmdHint = plain.includes("/mcp ") || plain.includes("/ssh ");
 	const hasStatusPrefix = /\bStatus:\s*/.test(plain);
 	let changed = false;
 
-	const out = row.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
+	const out = workRow.replace(ANSI_TOKEN_RE, (match, ansi: string | undefined, text: string | undefined) => {
 		if (ansi !== undefined) return ansi;
 		if (!text) return match;
 		let cur = text;
@@ -4152,9 +4237,9 @@ export function postProcessMcpCanvasRow(row: string, targetWidth?: number): stri
 			if (/^(\s*)Status:\s*$/.test(cur)) {
 				cur = cur.replace(/^(\s*)Status:\s*$/, "$1状态：");
 				changed = true;
-			} else if (/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*)$/.test(cur)) {
+			} else if (/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*(?:[│┃║])?\s*)$/.test(cur)) {
 				cur = cur.replace(
-					/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*)$/,
+					/^(\s*)Status:\s*(Connected|Connecting|Not connected yet|connected|connecting|not connected)(\s*(?:[│┃║])?\s*)$/,
 					(_m, pre: string, st: string, post: string) => `${pre}状态：${ownValue(MCP_STATUS_WORD_MAP, st) ?? st}${post}`,
 				);
 				changed = true;
@@ -4170,5 +4255,5 @@ export function postProcessMcpCanvasRow(row: string, targetWidth?: number): stri
 		return cur;
 	});
 
-	return changed ? realignRowBorders(row, out, targetWidth) : row;
+	return changed ? realignRowBorders(row, out + scrollTail, targetWidth) : row;
 }

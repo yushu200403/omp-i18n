@@ -226,6 +226,51 @@ describe("词典事务与提示结构", () => {
 		expect(snapOut).not.toContain("Snapcompacted");
 		expect(width(snapOut)).toBe(width(snapRow));
 		expect(postProcessChromeRow("─ snapcompacted · 120K→45K ─", 80, "omp.compaction")).toContain("快照压缩");
+		const singleDash = "─ snapcompacted · 120K→45K ─";
+		expect(width(postProcessChromeRow(singleDash, 80, "omp.compaction"))).toBe(width(singleDash));
+		// 右侧滚动条字符固定在原列位（覆盖提问工具/弹窗/工具行/无边框补齐行/左边框行/溢出截断）
+		for (const bar of ["┃", "║", "█", "▓", "▒", "░", "▐", "▌", "▏", "▕", "╿"]) {
+			const askFooter = `  ↑↓ select · Enter confirm · Esc cancel        ${bar}`;
+			const askOut = postProcessChromeRow(askFooter, width(askFooter), "omp.ask");
+			expect(askOut).toContain("选择");
+			expect(askOut.endsWith(bar)).toBe(true);
+			expect(width(askOut)).toBe(width(askFooter));
+			const leftBorder = `│ Press Enter to select                  ${bar}`;
+			const leftOut = postProcessChromeRow(leftBorder, width(leftBorder), "omp.ask");
+			expect(leftOut.endsWith(bar)).toBe(true);
+			expect(width(leftOut)).toBe(width(leftBorder));
+		}
+		const borderlessPadded = "  ↑↓ select · Enter confirm · Esc cancel          ";
+		expect(width(postProcessChromeRow(borderlessPadded, width(borderlessPadded), "omp.ask"))).toBe(width(borderlessPadded));
+		const askOverflow = "  Ask: Which option?     ┃";
+		const askOverflowOut = postProcessToolRow(askOverflow, width(askOverflow));
+		expect(askOverflowOut).toContain("询问用户");
+		expect(askOverflowOut.endsWith("┃")).toBe(true);
+		expect(width(askOverflowOut)).toBe(width(askOverflow));
+		const grepOverflow = "  Grep: foo bar         ┃";
+		const grepOverflowOut = postProcessToolRow(grepOverflow, width(grepOverflow));
+		expect(grepOverflowOut.endsWith("┃")).toBe(true);
+		expect(width(grepOverflowOut)).toBe(width(grepOverflow));
+		const dividerBar = "─── compacted · ctrl+o ───┃";
+		const dividerBarOut = postProcessChromeRow(dividerBar, width(dividerBar), "omp.compaction");
+		expect(dividerBarOut).toContain("已压缩");
+		expect(dividerBarOut.endsWith("┃")).toBe(true);
+		expect(width(dividerBarOut)).toBe(width(dividerBar));
+		const metaBar = "◷ 12 tok this turn · 3 reads · 2 writes   ┃";
+		const metaBarOut = postProcessAssistantMetaRow(metaBar, undefined, width(metaBar));
+		expect(metaBarOut.endsWith("┃")).toBe(true);
+		expect(width(metaBarOut)).toBe(width(metaBar));
+		const colonSgr = "│ \x1b[4:3mSettings\x1b[0m          │";
+		const colonOut = postProcessChromeRow(colonSgr, width(colonSgr), "omp.welcome");
+		expect(plain(colonOut)).toContain("设置");
+		expect(width(colonOut)).toBe(width(colonSgr));
+		const clipLeak = "│ Long\x1b[41m\x1b]8;;https://secret.test\x1b\\Y\x1b]8;;\x1b\\ │";
+		save("base.json", { Long: "非常长的中文标签", Settings: "设置" });
+		loadDictionaries(directory, null);
+		const clipOut = postProcessChromeRow(clipLeak, width(clipLeak), "omp.welcome");
+		expect(clipOut).not.toContain("\x1b[41m");
+		expect(clipOut).not.toContain("https://secret.test");
+		expect(width(clipOut)).toBe(width(clipLeak));
 	});
 
 	test("覆盖词典缺失动态键位占位符时保留旧状态", () => {

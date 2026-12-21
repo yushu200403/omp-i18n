@@ -198,7 +198,7 @@ const NESTED_KEYS = new Set<string>([
 	"items", "rows", "sections", "pages", "tabs", "buttons", "options", "controls",
 	"groups", "actions", "choices", "fields", "entries", "columns", "blocks",
 	"control", "term", "line", "meta", "footer", "header", "tip", "spans", "text",
-	"label", "detail", "description", "hint", "empty", "warning", "disabled", "parts", "marks",
+	"label", "detail", "description", "hint", "empty", "warning", "disabled", "parts", "marks", "menu",
 ]);
 
 /** Skip translating raw props of plain `text` / `row` / `col` only when clearly user/assistant content. */

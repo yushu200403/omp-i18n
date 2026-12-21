@@ -339,6 +339,10 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Past auto-compaction at\s+(<?\d+(?:\.\d+)?%)$/, replace: "已超过自动压缩阈值（$1）" },
 	{ re: /^Auto-compaction at\s+(<?\d+(?:\.\d+)?%)\s*·\s*([\d,]+)\s+tokens$/, replace: "自动压缩阈值 $1 · $2 Token" },
 	{ re: /^([\d,]+)\s+free$/, replace: "剩余 $1" },
+	{ re: /^Cancel job:\s*(.+)$/, replace: "取消任务：$1" },
+	{ re: /^written by\s+(.+)$/, replace: "由 $1 写入" },
+	{ re: /^\+(\d+)\s+more$/, replace: "+$1 更多" },
+	{ re: /^…\s*(\d+)\s+more command lines$/, replace: "… 还有 $1 行命令" },
 	{ re: /^Debug transcript written to:\s*\n(.+)$/s, replace: "调试记录已写入：\n$1" },
 	{ re: /^Next turn forced to use\s+(.+?)\.?$/, replace: "下一轮已强制使用工具 $1。" },
 	{ re: /^Forgot learned skill\s+"([^"]+)"\.?$/, replace: '已忘记学习到的技能 "$1"。' },
@@ -1567,6 +1571,10 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		role === "omp.autoresearch" ||
 		role?.startsWith("omp.autoresearch.");
 	const isContextScreen = role === "omp.context" || role?.startsWith("omp.context.");
+	const isJobsHud = role === "omp.hud.jobs" || role?.startsWith("omp.hud.job");
+	const isSubagentsHud = role === "omp.hud.subagents";
+	const isJobsSheet = role === "omp.jobs" || role?.startsWith("omp.jobs.");
+	const isAsyncNotice = role === "omp.status-block" || role === "omp.notice.async" || role?.startsWith("omp.notice.async.");
 	const plainRow = row.replace(ANSI_RE, "");
 	const isModelKindRow =
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
@@ -1999,6 +2007,109 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 				for (const [re, rep] of ctxRules) {
 					if (re.test(cur)) {
 						cur = cur.replace(re, rep as never);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
+			}
+			// 0f. Live Background Jobs HUD (`omp.hud.jobs` / `omp.hud.job*`)
+			if (isJobsHud) {
+				const jLead = cur.match(/^(\s*(?:[├─└│▸›]\s*)*)/)?.[1] ?? "";
+				const jTrail = cur.match(/(\s*)$/)?.[1] ?? "";
+				const jCore = cur.slice(jLead.length, cur.length - jTrail.length);
+				// Handle `queued` after `▸`, `›`, or any single Unicode/Nerd Font `nav.expand` glyph
+				const qMatch = cur.match(/^(\s*(?:[├─└│▸›]\s*|[^\x00-\x7f]\s+)?)queued(\s*)$/);
+				if (qMatch) {
+					changed = true;
+					return `${qMatch[1]}排队中${qMatch[2]}`;
+				}
+				const moreMatch = jCore.match(/^\+(\d+)\s+more$/);
+				if (moreMatch) {
+					changed = true;
+					return `${jLead}+${moreMatch[1]} 更多${jTrail}`;
+				}
+				// Do NOT run global chrome regexes on user command names / live stdout tails!
+				return cur;
+			}
+			// 0g. Live Subagents HUD (`omp.hud.subagents`)
+			if (isSubagentsHud) {
+				const sLead = cur.match(/^(\s*)/)?.[1] ?? "";
+				const sTrail = cur.match(/(\s*)$/)?.[1] ?? "";
+				const sCore = cur.slice(sLead.length, cur.length - sTrail.length);
+				if (sCore === "Subagents") {
+					changed = true;
+					return `${sLead}子代理${sTrail}`;
+				}
+				const runMatch = sCore.match(/^([·•]\s*)(\d+)\s+running$/);
+				if (runMatch) {
+					changed = true;
+					return `${sLead}${runMatch[1]}${runMatch[2]} 个运行中${sTrail}`;
+				}
+				const headMatch = sCore.match(/^Subagents(\s*[·•]\s*)(\d+)\s+running$/);
+				if (headMatch) {
+					changed = true;
+					return `${sLead}子代理${headMatch[1]}${headMatch[2]} 个运行中${sTrail}`;
+				}
+				const expMatch = sCore.match(/^…\s*(\d+)\s+more\s*—\s*expand$/);
+				if (expMatch) {
+					changed = true;
+					return `${sLead}… 还有 ${expMatch[1]} 个 — 展开${sTrail}`;
+				}
+				if (sCore === "… show less") {
+					changed = true;
+					return `${sLead}… 收起${sTrail}`;
+				}
+				return cur;
+			}
+			// 0h. `/jobs` sheet (`omp.jobs.sheet` / `omp.jobs.*`)
+			if (isJobsSheet) {
+				const statusMap: Readonly<Record<string, string>> = {
+					running: "运行中",
+					completed: "已完成",
+					failed: "失败",
+					cancelled: "已取消",
+					queued: "排队中",
+					pending: "等待中",
+					Running: "运行中",
+					Done: "已完成",
+					Failed: "失败",
+					Cancelled: "已取消",
+				};
+				const typeMap: Readonly<Record<string, string>> = {
+					task: "子代理",
+					service: "服务",
+				};
+				const jsRules: ReadonlyArray<readonly [RegExp, string | ((...args: string[]) => string)]> = [
+					[/^(\s*)Background jobs(\s*[·•]\s*)(\d+)\s+running/g, "$1后台任务$2$3 个运行中"],
+					[/^(\s*)No background jobs(\s*)$/g, "$1暂无后台任务$2"],
+					[/^(\s*)…\s*(\d+)\s+more command lines(\s*)$/g, "$1… 还有 $2 行命令$3"],
+					[
+						/^([>\s]*[├─└│\s]*)(running|completed|failed|cancelled|queued|pending)(\s{2,})(bash|task|eval|service)(\s+\S+\s{2,})/g,
+						(_m, pre: string, st: string, gap: string, tp: string, tail: string) =>
+							`${pre}${statusMap[st] ?? st}${gap}${typeMap[tp] ?? tp}${tail}`,
+					],
+					[/\bexit\s+(\d+)\b/g, "退出码 $1"],
+				];
+				for (const [re, rep] of jsRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep as never);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
+			}
+			// 0i. Async background job result / notify cards (`omp.status-block` / `omp.notice.async`)
+			if (isAsyncNotice) {
+				const aRules: ReadonlyArray<readonly [RegExp, string]> = [
+					[/\bBackground job completed\b/g, "后台任务已完成"],
+					[/\bBackground job failed\b/g, "后台任务失败"],
+					[/\bBackground job cancelled\b/g, "后台任务已取消"],
+					[/\bBackground job output\b/g, "后台任务输出"],
+					[/\bSupervised process output\b/g, "托管进程输出"],
+				];
+				for (const [re, rep] of aRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep);
 						changed = true;
 					}
 					re.lastIndex = 0;

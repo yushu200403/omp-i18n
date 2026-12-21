@@ -343,6 +343,11 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^written by\s+(.+)$/, replace: "由 $1 写入" },
 	{ re: /^\+(\d+)\s+more$/, replace: "+$1 更多" },
 	{ re: /^…\s*(\d+)\s+more command lines$/, replace: "… 还有 $1 行命令" },
+	// Generic `<Action>  <key>` tooltip rule (e.g. `Close  esc`, `Refresh  r`, `Accept  ⇥`)
+	{ re: /^([A-Za-z][A-Za-z0-9 &/'()-]{1,64})(\s{2,})([a-zA-Z0-9⌃⌥⌘⇧⎋↵⏎⇥←→↑↓+/_-]+)$/, replace: (m, action: string, gap: string, key: string) => {
+		const zh = exactMap.get(action);
+		return zh && zh !== action ? `${zh}${gap}${key}` : m;
+	} },
 	{ re: /^Debug transcript written to:\s*\n(.+)$/s, replace: "调试记录已写入：\n$1" },
 	{ re: /^Next turn forced to use\s+(.+?)\.?$/, replace: "下一轮已强制使用工具 $1。" },
 	{ re: /^Forgot learned skill\s+"([^"]+)"\.?$/, replace: '已忘记学习到的技能 "$1"。' },
@@ -527,8 +532,6 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["No items", "暂无项目"],
 	["1 match", "1 处匹配"],
 	["Preview:", "预览："],
-	["Plugins", "插件"],
-	["Settings", "设置"],
 	// Model Hub / Model Browser / Model Picker hardcoded UI strings
 	["Model roles — f adds a retry fallback, cleared roles fall back to auto-selection", "模型角色 — 按 f 添加重试回退，清空后回退到自动选择"],
 	["cycle is empty — press c on a role to add it", "轮换列表为空 — 在角色上按 c 添加"],
@@ -682,7 +685,6 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	[" to collapse", " 折叠"],
 	[" to close", " 关闭"],
 	[" to save", " 保存"],
-	[" to edit", " 编辑"],
 	["to edit all queued messages", "编辑所有排队消息"],
 	["to restore queued message", "恢复排队消息"],
 	["Steering · ", "引导 · "],
@@ -717,7 +719,6 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["※ recap:", "※ 回顾："],
 	["New Session", "新会话"],
 	["New session", "新会话"],
-	["Other", "其他"],
 ];
 
 /**
@@ -869,7 +870,7 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	}],
 	[/\bto edit all queued messages\b/gi, "编辑所有排队消息"],
 	[/\bto restore queued message\b/gi, "恢复排队消息"],
-	[/\bto edit\b/gi, "编辑"],
+	[/(?<=(?:Alt\+↑|⌥↑)\s)to edit\b/gi, "编辑"],
 	[/\brepeated in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
 	[/\bshown in full in the transcript when the agent pauses\b/g, "智能体暂停时将在对话中完整展示"],
 	[/^\s*Queued\s*$/g, "排队中"],
@@ -933,7 +934,7 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\bexpires\s+/g, "过期时间 "],
 	[/\b[Cc]ontext:\s*(\S+)\s+exceeds\s+(\S+)\s+limit\b/g, "上下文：$1 超出 $2 上限"],
 	[/\bcontext\s+(\S+)\s+exceeds\s+(\S+)\s+limit\b/g, "上下文 $1 超出 $2 上限"],
-	[/\bPress\s+/g, "按 "],
+	[/\bPress\s+(?=(?:[⌃⌥⌘⇧⎋↵←→↑↓]|Ctrl|Alt|Shift|Meta|Cmd|Esc|Enter|Tab|Space|PgUp|PgDn|Up|Down|Left|Right|F\d+|\[|[a-z](?:\s|$)|[0-9]))/g, "按 "],
 	[/^([│ ]\s*)Recent(\s+\d+)?(?=\s*(?:│|$))/gm, "$1最近使用$2"],
 	[/^([│ ]\s*)Roles(\s+\d+)?(?=\s*(?:│|$))/gm, "$1角色$2"],
 ];
@@ -1575,6 +1576,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 	const isSubagentsHud = role === "omp.hud.subagents";
 	const isJobsSheet = role === "omp.jobs" || role?.startsWith("omp.jobs.");
 	const isAsyncNotice = role === "omp.status-block" || role === "omp.notice.async" || role?.startsWith("omp.notice.async.");
+	const isCollabQr = role === "omp.collab.qrcode";
 	const plainRow = row.replace(ANSI_RE, "");
 	const isModelKindRow =
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
@@ -1777,6 +1779,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					"Available Tools": "可用工具",
 					"No tools are currently visible to the agent.": "当前智能体没有任何可见工具。",
 					"No description provided.": "未提供说明。",
+					"Live provider requests": "实时提供商请求",
 				};
 				const rLead = cur.match(/^(\s*)/)?.[1] ?? "";
 				const rTrail = cur.match(/(\s*)$/)?.[1] ?? "";
@@ -2179,6 +2182,25 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					}
 					re.lastIndex = 0;
 				}
+			}
+			// 0j. Collab QR fallback (`omp.collab.qrcode`)
+			if (isCollabQr) {
+				if (cur.trim() === "Join") {
+					changed = true;
+					return cur.replace("Join", "加入");
+				}
+				const qrRules: ReadonlyArray<readonly [RegExp, string]> = [
+					[/QR code hidden:\s*terminal width\s+(\d+);\s*need\s+(\d+)\.?/g, "二维码已隐藏：终端宽度 $1，需要 $2。"],
+					[/QR code hidden:\s*viewport height\s+(\d+);\s*need\s+(\d+)\.?/g, "二维码已隐藏：视口高度 $1，需要 $2。"],
+				];
+				for (const [re, rep] of qrRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
+				return cur;
 			}
 			// 1. Exact whole-run dictionary lookup (handles hardcoded English labels/sentences inside chrome painters!)
 			// Strictly skip bare lowercase identifiers, `/commands`, `@mentions`, and `--flags` so command names are NEVER altered.
@@ -2652,6 +2674,7 @@ const BUILTIN_TOOL_LABEL_MAP: Readonly<Record<string, string>> = {
 	shell: "命令",
 	sh: "命令",
 	read: "读取",
+	"read-group": "批量读取",
 	write: "写入",
 	edit: "编辑",
 	ast_edit: "语法树编辑",

@@ -164,6 +164,7 @@ const CHROME_POSTPASS_ROLES = [
 	"omp.figure.pending",
 	"omp.transcript.browser",
 	"omp.autoresearch",
+	"omp.collab.qrcode",
 ];
 
 /** Tool kinds/roles processed via the surgical `postProcessToolRow` (never mutates code/diff/stdout bodies). */

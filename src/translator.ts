@@ -2929,6 +2929,37 @@ function appendFillerAnsi(segment: string, filler: string): string {
 	return segment + filler;
 }
 
+let displayGraphemes: Intl.Segmenter | undefined;
+
+/** 普通文本复用宿主截断器；链接或缺少宿主能力时保留完整字素及原有关闭序列。 */
+function truncateDisplayText(text: string, width: number): string {
+	if (hostWidth.truncate && !text.includes("\x1b]8;")) return hostWidth.truncate(text, width, "…");
+	const ellipsisWidth = hostWidth.visibleWidth("…");
+	const ellipsis = ellipsisWidth <= width ? "…" : "";
+	const limit = width - (ellipsis ? ellipsisWidth : 0);
+	let out = "";
+	let used = 0;
+	let clipped = false;
+	ANSI_TOKEN_RE.lastIndex = 0;
+	for (const match of text.matchAll(ANSI_TOKEN_RE)) {
+		if (match[1] !== undefined) {
+			out += match[1];
+		} else if (!clipped && match[2]) {
+			for (const { segment } of (displayGraphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" })).segment(match[2])) {
+				const cells = hostWidth.visibleWidth(segment);
+				if (used + cells > limit) {
+					out += ellipsis;
+					clipped = true;
+					break;
+				}
+				out += segment;
+				used += cells;
+			}
+		}
+	}
+	return out;
+}
+
 /**
  * Force every border character (`│`, `┬`, `┴`, `┼`, `╮`, `╯`, `┤`) in `nextRow` back to the EXACT
  * visible column it occupied in `origRow`. Works identically for single boxes, split-pane hubs, and
@@ -2938,10 +2969,10 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 	const origSplit = splitByBorderChars(origRow);
 	const nextSplit = splitByBorderChars(nextRow);
 
-	// Fast fallback when row has no box borders at all (just truncate if wider than targetWidth)
+	// 无边框行也保留译文，只限制其可见宽度。
 	if (origSplit.borders.length === 0) {
-		if (targetWidth && targetWidth > 0 && hostWidth.visibleWidth(nextRow) > targetWidth) {
-			return origRow;
+		if (targetWidth !== undefined && hostWidth.visibleWidth(nextRow) > Math.max(0, targetWidth)) {
+			return truncateDisplayText(nextRow, Math.max(0, targetWidth));
 		}
 		return nextRow;
 	}
@@ -2978,7 +3009,7 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 				// Always keep at least 1 `─` if possible
 				const shrink = Math.min(-diff, Math.max(0, avail - 1));
 				let fixed = shrink > 0 ? nSeg.slice(0, lastDash + 1 - shrink) + nSeg.slice(lastDash + 1) : nSeg;
-				if (hostWidth.visibleWidth(fixed) > oW) return origRow;
+				if (hostWidth.visibleWidth(fixed) > oW) fixed = truncateDisplayText(fixed, oW);
 				const padAfter = oW - hostWidth.visibleWidth(fixed);
 				if (padAfter > 0) {
 					fixed = appendFillerAnsi(fixed, "─".repeat(padAfter));
@@ -2993,8 +3024,12 @@ function realignRowBorders(origRow: string, nextRow: string, targetWidth?: numbe
 			rebuilt += appendFillerAnsi(nSeg, hostWidth.spaces(diff)) + borderCh;
 		} else {
 			const trimmed = trimTrailingSpacesAnsi(nSeg, -diff);
-			const fixed = trimmed.out;
-			if (trimmed.remaining > 0) return origRow;
+			let fixed = trimmed.out;
+			if (trimmed.remaining > 0) {
+				fixed = truncateDisplayText(fixed, oW);
+				const padding = oW - hostWidth.visibleWidth(fixed);
+				if (padding > 0) fixed = appendFillerAnsi(fixed, hostWidth.spaces(padding));
+			}
 			rebuilt += fixed + borderCh;
 		}
 	}

@@ -15,6 +15,7 @@ beforeAll(() => {
 		Save: "保存", Cancel: "取消", Settings: "设置", Appearance: "外观", Theme: "主题",
 		"Type a message": "输入消息", "Copy current line": "复制当前行", dark: "深色",
 		Thinking: "思考中", "Working…": "处理中…", "No items": "没有项目",
+		"All models": "全部模型", Roles: "角色", Recent: "最近使用",
 	}));
 });
 beforeEach(() => {
@@ -136,6 +137,61 @@ describe("原有汉化覆盖与结构值", () => {
 		expect(cx.paint(node).rows).toEqual(["保存"]);
 		expect(node.props()).toBe(props);
 		expect(props).toEqual({ text: "Save", value: "Save", path: "Save" });
+	});
+
+	test("普通选项标签可译而选项身份原值及受保护正文不变", () => {
+		const { registry, cx } = harness();
+		registry.definePainter("item", node => {
+			const props = node.props() as { label: string; value: string; id: string };
+			return { rows: [`${props.label}|${props.value}|${props.id}`] };
+		});
+		const props = { label: "Save", value: "Save", id: "Save" };
+		const item = ui("item", props);
+		installPainterHooks();
+		expect(cx.paint(item).rows).toEqual(["保存|Save|Save"]);
+		expect(cx.paint(ui("code", {}, [item])).rows).toEqual(["Save|Save|Save"]);
+		expect(item.props()).toBe(props);
+		expect(props.label).toBe("Save");
+	});
+
+	test("模型侧栏在截断前汉化并随选中状态和语言开关实时读取", () => {
+		const { registry, cx } = harness();
+		const entries = [
+			{ id: "all", kind: "all", label: "All models" },
+			{ id: "roles", kind: "roles", label: "Roles" },
+			{ id: "recent", kind: "recent", label: "Recent" },
+			{ id: "Save", kind: "provider", label: "Save", providerId: "Save" },
+		];
+		class ModelHub {
+			#selected = 0;
+			get entries() { return entries; }
+			activeEntry() { return entries[this.#selected]!; }
+			select(index: number) { this.#selected = index; }
+		}
+		const hub = new ModelHub();
+		registry.defineRolePainter("picker", "omp.model-hub", node => {
+			// 节点由本测试夹具构造，term.hub 始终是其模型实例。
+			const props = node.props() as { term: { hub: ModelHub } };
+			const shown = props.term.hub;
+			const selected = shown.activeEntry().id;
+			return { rows: shown.entries.map(entry => `${entry.id === selected ? ">" : " "}${entry.label.slice(0, 4)}|${entry.id}`) };
+		});
+		const props = { role: "omp.model-hub", term: { hub } };
+		const node = ui("picker", props);
+		installPainterHooks();
+		expect(cx.paint(node).rows).toEqual([">全部模型|all", " 角色|roles", " 最近使用|recent", " Save|Save"]);
+		hub.select(1);
+		expect(cx.paint(node).rows).toEqual([" 全部模型|all", ">角色|roles", " 最近使用|recent", " Save|Save"]);
+		hub.select(0);
+		expect(cx.paint(node).rows[0]).toBe(">全部模型|all");
+		setEnabled(false);
+		expect(cx.paint(node).rows[0]).toBe(">All |all");
+		setEnabled(true);
+		expect(cx.paint(node).rows[0]).toBe(">全部模型|all");
+		expect(node.props()).toBe(props);
+		expect(hub.entries).toBe(entries);
+		expect(hub.activeEntry()).toBe(entries[0]!);
+		expect(entries.map(entry => entry.label)).toEqual(["All models", "Roles", "Recent", "Save"]);
 	});
 
 	test("设置标签与显示枚举可译而控件原值不变", () => {

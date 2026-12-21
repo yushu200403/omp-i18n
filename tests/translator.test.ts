@@ -12,7 +12,7 @@ import {
 
 const ansi = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 const plain = (value: string) => value.replace(ansi, "");
-const width = (value: string) => [...plain(value)].reduce((sum, ch) => sum + (/[\u2e80-\u9fff]/.test(ch) ? 2 : 1), 0);
+const width = (value: string) => Bun.stringWidth(value);
 let directory: string;
 const save = (name: string, value: unknown) => fs.writeFileSync(path.join(directory, name), JSON.stringify(value));
 
@@ -108,10 +108,59 @@ describe("翻译来源与结构保护", () => {
 		expect(linked).toContain("\x1b]8;;\x1b\\");
 	});
 
-	test("无截断器时不会撑破已有边框或指定宽度", () => {
-		save("base.json", { A: "非常长的标签" });
+	test("无宿主截断器时保留中文并限制边框及无边框行宽", () => {
+		save("base.json", { Tag: "非常长的标签" });
 		loadDictionaries(directory, null);
-		expect(postProcessChromeRow("│ A │", 5, "omp.welcome")).toBe("│ A │");
+		const result = postProcessChromeRow("│ Tag│", 6, "omp.welcome");
+		expect(result).toBe("│ 非…│");
+		expect(width(result)).toBe(6);
+		expect(postProcessChromeRow("Tag", 4, "omp.welcome")).toBe("非…");
+		expect(postProcessChromeRow("Tag", 1, "omp.welcome")).toBe("…");
+		expect(postProcessChromeRow("Tag", 0, "omp.welcome")).toBe("");
+	});
+
+	test("右栏页签溢出不撤销左栏全部模型的中文且各栏边界不移动", () => {
+		const left = " All models    ";
+		const right = " \x1b[2mKind:\x1b[0m \x1b[1mall\x1b[0m \x1b[2mtts\x1b[0m \x1b[2mstt\x1b[0m ";
+		const row = `│${left}│${right}│`;
+		const result = postProcessChromeRow(row, width(row), "omp.model-hub");
+		expect(plain(result)).toContain("全部模型");
+		expect(plain(result)).toContain("类型：");
+		expect(plain(result)).not.toContain("All models");
+		expect(plain(result)).toContain("…");
+		expect(plain(result).split("│").map(width)).toEqual(plain(row).split("│").map(width));
+	});
+
+	test("局部截断保留ANSI样式和OSC链接关闭序列", () => {
+		save("base.json", { Settings: "非常长的设置标签" });
+		loadDictionaries(directory, null);
+		const open = "\x1b]8;;https://example.test/Settings\x1b\\";
+		const close = "\x1b]8;;\x1b\\";
+		const row = `│ ${open}\x1b[1mSettings\x1b[22m${close} │`;
+		const result = postProcessChromeRow(row, width(row), "omp.welcome");
+		expect(plain(result)).toContain("非常");
+		expect(plain(result)).not.toContain("Settings");
+		expect(result).toContain(open);
+		expect(result).toContain(close);
+		expect(result).toContain("\x1b[22m");
+		expect(width(result)).toBe(width(row));
+	});
+
+	test("超宽标题与含组合表情的单元格保留中文且不拆分字素", () => {
+		save("base.json", { Icon: "👩‍💻界面选择" });
+		loadDictionaries(directory, null);
+		const title = "╭─ \x1b[2mKind:\x1b[0m \x1b[1mtts\x1b[0m ─╮";
+		const titleResult = postProcessChromeRow(title, width(title), "omp.model-hub");
+		expect(titleResult).toContain("类型：");
+		expect(titleResult).toContain("语");
+		expect(titleResult).not.toContain("Kind:");
+		expect(titleResult).toEndWith("╮");
+		expect(width(titleResult)).toBe(width(title));
+		const cell = "│ Icon  │";
+		const cellResult = postProcessChromeRow(cell, width(cell), "omp.welcome");
+		expect(cellResult).toContain("👩‍💻界");
+		expect(cellResult).not.toContain("面");
+		expect(width(cellResult)).toBe(width(cell));
 	});
 });
 

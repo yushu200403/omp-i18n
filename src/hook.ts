@@ -149,7 +149,7 @@ const proxyToReal = new WeakMap<UiNodeLike, UiNodeLike>();
 const nodeProxyCache = new WeakMap<UiNodeLike, { kind: string; role: string | undefined; proxy: UiNodeLike }>();
 const placeholderProxyCache = new WeakMap<UiNodeLike, UiNodeLike>();
 const autocompleteProxyCache = new WeakMap<UiNodeLike, UiNodeLike>();
-const contextModelCache = new WeakMap<object, object>();
+const displayModelCache = new WeakMap<object, { role: string; proxy: object }>();
 const assistantMetadataProxyCache = new WeakMap<UiNodeLike, { role: string; proxy: UiNodeLike }>();
 const assistantRootProxyCache = new WeakMap<UiNodeLike, UiNodeLike>();
 
@@ -353,7 +353,7 @@ function translateField(
 ): unknown {
 	if (value === null || value === undefined) return value;
 	if (key === "tip" && (role === "omp.welcome" || role?.startsWith("omp.welcome."))) return translateTipValue(value);
-	if (key === "label" && (kind === "item" || role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) return translateActionLabel(value);
+	if (key === "label" && (role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) return translateActionLabel(value);
 	if (typeof value === "string") return translateGlobal(value, Object.hasOwn(SHORT_VALUE_KEYS, key) || kind === "prefs" || kind === "tabs" || kind === "badge");
 	if (Array.isArray(value)) {
 		if (value.length > 0 && value.every(item => typeof item === "string" || (item && typeof item === "object" && "t" in item))) {
@@ -405,7 +405,7 @@ function translateObject(
 		if ((key === "k" || key === "v") && kind !== "kv") continue;
 		const original = rec[key];
 		let next = original;
-		if (key === "label" && (kind === "item" || role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) {
+		if (key === "label" && (role === "omp.autocomplete" || role?.startsWith("omp.autocomplete."))) {
 			next = translateActionLabel(original);
 		} else if (key === "spans" && Array.isArray(original)) {
 			next = role === "omp.welcome.tip-text" ? translateTipValue(original) : translateTspText(original);
@@ -505,35 +505,50 @@ function translateActionLabel(value: unknown): unknown {
 	return translated === plain ? value : [{ t: translated }];
 }
 
-/** 展示模型的方法始终绑定真实实例，避免私有字段访问失去接收者。 */
-function wrapContextModel(real: object): object {
-	const cached = contextModelCache.get(real);
-	if (cached) return cached;
+/** 展示模型的方法绑定真实实例，显示字段在宿主测量宽度前读取译文。 */
+function wrapDisplayModel(real: object, role: "omp.context" | "omp.model-hub"): object {
+	const cached = displayModelCache.get(real);
+	if (cached?.role === role) return cached.proxy;
 	const proxy = new Proxy(real, {
 		get(target, prop) {
 			const value = Reflect.get(target, prop, target);
-			if (prop === "rows" && Array.isArray(value)) {
-				return value.map(row => {
-					if (!row || typeof row.label !== "string") return row;
-					const next = translateContextText(row.label);
-					return next === row.label ? row : { ...row, label: next };
-				});
+			if (role === "omp.model-hub" && prop === "entries" && Array.isArray(value)) {
+				let next: unknown[] | undefined;
+				for (let index = 0; index < value.length; index++) {
+					const entry = value[index];
+					if (!entry || typeof entry.label !== "string" || (entry.kind !== "all" && entry.kind !== "recent" && entry.kind !== "roles")) continue;
+					const label = translateGlobal(entry.label, true);
+					if (label !== entry.label) {
+						next ??= value.slice();
+						next[index] = { ...entry, label };
+					}
+				}
+				return next ?? value;
 			}
-			if (prop === "notes" && Array.isArray(value)) return value.map(note => typeof note === "string" ? translateContextText(note) : note);
-			if (prop === "modelLabel" && typeof value === "string") return translateContextText(value);
-			if (prop === "category" && value && typeof value.label === "string") {
-				const next = translateContextText(value.label);
-				return next === value.label ? value : { ...value, label: next };
+			if (role === "omp.context") {
+				if (prop === "rows" && Array.isArray(value)) {
+					return value.map(row => {
+						if (!row || typeof row.label !== "string") return row;
+						const next = translateContextText(row.label);
+						return next === row.label ? row : { ...row, label: next };
+					});
+				}
+				if (prop === "notes" && Array.isArray(value)) return value.map(note => typeof note === "string" ? translateContextText(note) : note);
+				if (prop === "modelLabel" && typeof value === "string") return translateContextText(value);
+				if (prop === "category" && value && typeof value.label === "string") {
+					const next = translateContextText(value.label);
+					return next === value.label ? value : { ...value, label: next };
+				}
+				if (prop === "summary" && typeof value === "function") return (...args: unknown[]) => {
+					const lines = value.apply(target, args);
+					return Array.isArray(lines) ? lines.map(line => typeof line === "string" ? translateContextText(line) : line) : lines;
+				};
 			}
-			if (prop === "summary" && typeof value === "function") return (...args: unknown[]) => {
-				const lines = value.apply(target, args);
-				return Array.isArray(lines) ? lines.map(line => typeof line === "string" ? translateContextText(line) : line) : lines;
-			};
 			return typeof value === "function" && !("peek" in value) ? value.bind(target) : value;
 		},
 		set: (target, prop, value) => Reflect.set(target, prop, value, target),
 	});
-	contextModelCache.set(real, proxy);
+	displayModelCache.set(real, { role, proxy });
 	return proxy;
 }
 
@@ -624,7 +639,10 @@ function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiN
 				return original;
 			}
 			if (role === "omp.context" && term?.model && typeof term.model === "object") {
-				return { ...rec, term: { ...term, model: wrapContextModel(term.model) } };
+				return { ...rec, term: { ...term, model: wrapDisplayModel(term.model, role) } };
+			}
+			if (role === "omp.model-hub" && term?.hub && typeof term.hub === "object") {
+				return { ...rec, term: { ...term, hub: wrapDisplayModel(term.hub, role) } };
 			}
 			if (role === "omp.errorBanner" && typeof term?.message === "string") {
 				const message = translateErrorText(term.message);

@@ -4,7 +4,7 @@
 
 **面向 [oh-my-pi (`omp`)](https://github.com/can1357/oh-my-pi) 官方便携版二进制的零侵入简体中文 TUI 汉化插件**
 
-[![Version](https://img.shields.io/badge/version-v0.6.0-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases/tag/v0.6.0)
+[![Version](https://img.shields.io/badge/version-v0.6.1-0ea5e9?style=for-the-badge)](https://github.com/yushu200403/omp-i18n/releases)
 [![Upstream](https://img.shields.io/badge/oh--my--pi-v19.8.4-6366f1?style=for-the-badge)](https://github.com/can1357/oh-my-pi)
 [![Dict](https://img.shields.io/badge/词条-4%2C604%20条%20%2F%2018%20模块-10b981?style=for-the-badge)](#-覆盖范围)
 [![Zero Patch](https://img.shields.io/badge/Zero--Patch-保留官方签名-f59e0b?style=for-the-badge)](#-核心亮点)
@@ -206,6 +206,9 @@ flowchart LR
 
 - 通过 `Proxy` 代理 `props()` / `children()`，节点方法绑定真实对象，并还原焦点、悬停和点击命中的节点身份。
 - **指令本体**（如 `/model`、`/copy`、`/undo`）与说明分别处理；控件原始值不替换为中文，显示值单独提供。
+- 选项、页签、标题和状态等低风险文案优先保证汉化覆盖率；普通选项标签默认尝试翻译，自动补全中的命令与路径标签保持原样。
+- 模型中心的内置侧栏分类在宽度计算前汉化，选中与未选中状态使用同一显示译文；供应商名称、模型 ID 和控件原值不变。
+- 硬编码界面后处理发生溢出时，只截断当前单元格并保持边框对齐，不因某格放不下译文而把整行恢复为英文。
 - 插件运行时只写入 `~/.omp/i18n.json` 和自身采集导出文件，不修改 `config.yml`、原始消息、工具执行或更新逻辑。安装器另会安装文件并配置 PATH。
 
 ### 混排内容的保真限制
@@ -223,7 +226,7 @@ flowchart LR
 | **斜杠指令弹层 (`/`)** | 全部内建指令右侧功能说明、动态状态文案（如 `修改模型。当前模型：…`）、子命令说明与参数提示 |
 | **输入框快捷补全 (`#`)** | 7 项快捷动作（复制当前行/整个提示词、撤销、光标跳转等）及 `#N` 的 GitHub PR/Issue 描述（保留 `/copy` 等指令本体） |
 | **设置面板 (`/settings`)** | 全部页签、分组标题、设置项标签、说明文本、警告提示、开关/枚举值、空态与底部快捷键指引 |
-| **模型中心 (`/model`)** | `全部可用模型`、顶部 `类型：` / `角色：` 筛选栏、子代理角色标签、思维链层级（`关/最低/低/中/高/超高/最高/Ultra`） |
+| **模型中心 (`/model`)** | 侧栏 `全部模型` / `角色` / `最近使用`、`全部可用模型`、顶部 `类型：` / `角色：` 筛选栏、子代理角色标签、思维链层级（`关/最低/低/中/高/超高/最高/Ultra`） |
 | **子代理中心 (`Alt+A`)** | 标题（`子代理中心`）、花名册/平铺/按父级视图、用量/已统计/已计时指标、空态说明与操作指引 |
 | **会话与报告页** | `/resume` 恢复页、`/memory` 全部面板标题与状态、`/ssh` & `/mcp` 报告与裸 `AnsiText` 操作提示/OAuth 引导、`/advisor` & `/jobs` 报告、`New Session` / `New session` |
 | **自动研究 (`autoresearch`)** | 仪表盘小部件、展开卡片与全屏浮层、表格列头与状态（保留固定列宽对齐）、实验工具卡片与 Git/会话通知 |

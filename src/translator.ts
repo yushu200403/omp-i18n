@@ -332,6 +332,13 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^Use \/ssh help for available subcommands\.?$/, replace: "使用 /ssh help 查看可用子命令。" },
 	{ re: /^Moved to\s+(.+?)\.?$/, replace: "已切换至 $1。" },
 	{ re: /^Session renamed to\s+(.+?)\.?$/, replace: "会话已重命名为 $1。" },
+	// /context viewer native pre-pass templates
+	{ re: /^Used\s+([\d,]+)\s+of\s+([\d,]+)\s+tokens\s*·\s*(<?\d+(?:\.\d+)?%)$/, replace: "已用 $1 / $2 Token · $3" },
+	{ re: /^of\s+([\d,]+)\s+tokens\s*·\s*(<?\d+(?:\.\d+)?%)$/, replace: "/ $1 Token · $2" },
+	{ re: /^([\d,]+)\s+left before auto-compaction at\s+(<?\d+(?:\.\d+)?%)$/, replace: "距自动压缩（$2）还剩 $1" },
+	{ re: /^Past auto-compaction at\s+(<?\d+(?:\.\d+)?%)$/, replace: "已超过自动压缩阈值（$1）" },
+	{ re: /^Auto-compaction at\s+(<?\d+(?:\.\d+)?%)\s*·\s*([\d,]+)\s+tokens$/, replace: "自动压缩阈值 $1 · $2 Token" },
+	{ re: /^([\d,]+)\s+free$/, replace: "剩余 $1" },
 	{ re: /^Debug transcript written to:\s*\n(.+)$/s, replace: "调试记录已写入：\n$1" },
 	{ re: /^Next turn forced to use\s+(.+?)\.?$/, replace: "下一轮已强制使用工具 $1。" },
 	{ re: /^Forgot learned skill\s+"([^"]+)"\.?$/, replace: '已忘记学习到的技能 "$1"。' },
@@ -1559,6 +1566,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		role === "omp.app.autoresearch" ||
 		role === "omp.autoresearch" ||
 		role?.startsWith("omp.autoresearch.");
+	const isContextScreen = role === "omp.context" || role?.startsWith("omp.context.");
 	const plainRow = row.replace(ANSI_RE, "");
 	const isModelKindRow =
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
@@ -1875,6 +1883,115 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					re.lastIndex = 0;
 				}
 			}
+			// 0e. Context Viewer (`/context`: `omp.context` / `omp.context.*`)
+			if (isContextScreen) {
+				const ctxLabels: Readonly<Record<string, string>> = {
+					"System Prompt": "系统提示词",
+					"Instruction Files": "指令文件",
+					"Skills": "技能",
+					"Built-in Tools": "内置工具",
+					"Custom Tools": "自定义工具",
+					"User / Developer Messages": "用户 / 开发者消息",
+					"Assistant Messages": "助手消息",
+					"Assistant Thinking": "助手思考",
+					"Tool Calls": "工具调用",
+					"Tool Output": "工具输出",
+					"Auto-Compact Buffer": "自动压缩缓冲",
+					"Autocompact buffer": "自动压缩缓冲",
+					"Free Space": "剩余空间",
+					"Free space": "剩余空间",
+					"Context": "上下文",
+					"no model": "无模型",
+					"Category totals split Used by estimated share; the entries inside may not add up to them.":
+						"分类总计按估算占比拆分“已用”总量；内部条目之和可能与其略有差异。",
+					"Snapcompact: inactive (model has no image input)": "快照压缩：未启用（当前模型不支持图像输入）",
+					"Snapcompact (estimated wire savings)": "快照压缩（预估传输节省）",
+					"N/A · Interrupted": "不适用 · 已中断",
+				};
+				const ctxLead = cur.match(/^([│┃\s]*)/)?.[1] ?? "";
+				const ctxTrail = cur.match(/([\s│]*)$/)?.[1] ?? "";
+				const ctxCore = cur.slice(ctxLead.length, cur.length - ctxTrail.length);
+				if (ctxCore in ctxLabels) {
+					changed = true;
+					const zh = ctxLabels[ctxCore]!;
+					// Keep trailing padding adjusted for CJK width so legend token/share columns stay aligned
+					const delta = hostWidth.visibleWidth(ctxCore) - hostWidth.visibleWidth(zh);
+					if (ctxTrail.length > 0 && delta !== 0 && !ctxTrail.includes("│")) {
+						const nextTrail =
+							delta > 0
+								? ctxTrail + hostWidth.spaces(delta)
+								: ctxTrail.length >= -delta
+									? ctxTrail.slice(0, ctxTrail.length + delta)
+									: ctxTrail;
+						return ctxLead + zh + nextTrail;
+					}
+					return ctxLead + zh + ctxTrail;
+				}
+				const ctxReasonMap: Readonly<Record<string, string>> = {
+					"image budget exhausted": "图像预算已耗尽",
+					"nothing to image": "无内容可转图",
+					"frames would not save tokens": "转图不会节省 Token",
+				};
+				const ctxRules: ReadonlyArray<readonly [RegExp, string | ((...args: string[]) => string)]> = [
+					[/\bContext\s*·\s*/g, "上下文 · "],
+					[/\bno model\b(?=\s*─|\s*│|\s*$)/g, "无模型"],
+					[/^(\s*)Used\s+([\d,]+)\s+of\s+([\d,]+)\s+tokens\s*·\s*(<?\d+(?:\.\d+)?%)/g, "$1已用 $2 / $3 Token · $4"],
+					[/^(\s*)of\s+([\d,]+)\s+tokens\s*·\s*(<?\d+(?:\.\d+)?%)/g, "$1/ $2 Token · $3"],
+					[/^(\s*)([\d,]+)\s+left before auto-compaction at\s+(<?\d+(?:\.\d+)?%)/g, "$1距自动压缩（$3）还剩 $2"],
+					[/^(\s*)Past auto-compaction at\s+(<?\d+(?:\.\d+)?%)/g, "$1已超过自动压缩阈值（$2）"],
+					[/^(\s*)([\d,]+)\s+free(?=\s*(?:│|$))/g, "$1剩余 $2"],
+					[/\bAuto-compaction at\s+(<?\d+(?:\.\d+)?%)\s*·\s*([\d,]+)\s+tokens\b/g, "自动压缩阈值 $1 · $2 Token"],
+					[/\bContext usage by category\b/g, "按分类统计的上下文占用"],
+					[/\bCategory totals split Used by estimated share; the entries inside may not add up to them\./g, "分类总计按估算占比拆分“已用”总量；内部条目之和可能与其略有差异。"],
+					[/\bSnapcompact: inactive \(model has no image input\)/g, "快照压缩：未启用（当前模型不支持图像输入）"],
+					[/\bSnapcompact \(estimated wire savings\)/g, "快照压缩（预估传输节省）"],
+					[
+						/^(\s*)System prompt\s*\(([^)]+)\):\s*saves ~([\d,]+)\s*\(([\d,]+)\s+text\s*→\s*(\d+)\s+frames?\s*≈\s*([\d,]+)\)/g,
+						"$1系统提示词（$2）：节省约 $3（$4 文本 → $5 帧 ≈ $6）",
+					],
+					[
+						/^(\s*)System prompt\s*\(([^)]+)\):\s*stays text\s*\(([^)]+)\)/g,
+						(_m, ind: string, scope: string, reason: string) =>
+							`${ind}系统提示词（${scope}）：保持文本（${ctxReasonMap[reason] ?? reason}）`,
+					],
+					[
+						/^(\s*)Tool results:\s*saves ~([\d,]+)\s*\((\d+\/\d+)\s+imaged,\s*([\d,]+)\s+text\s*→\s*(\d+)\s+frames?\s*≈\s*([\d,]+)\)/g,
+						"$1工具结果：节省约 $2（已转图 $3，$4 文本 → $5 帧 ≈ $6）",
+					],
+					[
+						/^(\s*)Tool results:\s*none imaged\s*\((\d+)\s+in history\)/g,
+						"$1工具结果：未转图（历史共 $2 条）",
+					],
+					[
+						/^(\s*)Next request:\s*~([\d,]+)\s+tokens on the wire/g,
+						"$1下次请求：实际传输约 $2 Token",
+					],
+					[/^(\s*)System Block\s+(\d+)\s*$/g, "$1系统块 $2"],
+					[/^(\s*)Message\s+(\d+)\s*$/g, "$1消息 $2"],
+					[/^(\s*)Thinking\s+(\d+\/\d+)\s*·\s*message\s+(\d+)/g, "$1思考 $2 · 消息 $3"],
+					[/^(\s*)([a-zA-Z0-9_-]+)\s*·\s*message\s+(\d+)/g, "$1$2 · 消息 $3"],
+					[/^(\s*\]\s*)N\/A\s*·\s*Interrupted/g, "$1不适用 · 已中断"],
+					[/(\]\s*[\d,]+)\s+tokens?\b/g, "$1 Token"],
+					[/(\·\s*[\d,]+)\s+tokens?\b/g, "$1 Token"],
+					[/\bView Content\b/g, "查看内容"],
+					[/(\s*…\s*)more\b/g, "$1更多"],
+					// Footer key hints (`↑/↓ select/scroll · enter open · esc close`)
+					[/\bselect\/scroll\b(?=\s*·|\s*│|\s*$)/g, "选择/滚动"],
+					[/\bselect\b(?=\s*·|\s*│|\s*$)/g, "选择"],
+					[/\bscroll\b(?=\s*·|\s*│|\s*$)/g, "滚动"],
+					[/\bpage\b(?=\s*·|\s*│|\s*$)/g, "翻页"],
+					[/\bopen\b(?=\s*·|\s*│|\s*$)/g, "打开"],
+					[/\bclose\b(?=\s*·|\s*│|\s*$)/g, "关闭"],
+					[/\bback\b(?=\s*·|\s*│|\s*$)/g, "返回"],
+				];
+				for (const [re, rep] of ctxRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep as never);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
+			}
 			// 1. Exact whole-run dictionary lookup (handles hardcoded English labels/sentences inside chrome painters!)
 			// Strictly skip bare lowercase identifiers, `/commands`, `@mentions`, and `--flags` so command names are NEVER altered.
 			const leadWs = cur.match(/^([│├┤─\s]*)/)?.[1] ?? "";
@@ -1920,9 +2037,21 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 
 	if (!changed) return row;
 
+	// For selected `/context` legend rows, ANSI resets right after the label before padding spaces,
+	// so re-align the gap immediately before the right-hand token/share column.
+	let aligned = out;
+	if (isContextScreen && !plainRow.includes("·")) {
+		const origW = hostWidth.visibleWidth(row);
+		const outW = hostWidth.visibleWidth(out);
+		const delta = origW - outW;
+		if (delta > 0 && /(?:\d[\d,]*|—)\s+(?:<?\d+(?:\.\d+)?%)?\s*│?\s*$/.test(plainRow)) {
+			aligned = out.replace(/(\s{2,})((?:\x1b\[[0-9;?]*[ -/]*[@-~])*\s*(?:[\d,]+|—))/, `$1${hostWidth.spaces(delta)}$2`);
+		}
+	}
+
 	// Re-align every box cell (including split-pane `│`, `┬`, `┴`, `┼` and right borders `│`, `╮`, `╯`, `┤`)
 	// against the ORIGINAL row's exact column widths, ANSI-safely!
-	return realignRowBorders(row, out, targetWidth);
+	return realignRowBorders(row, aligned, targetWidth);
 }
 
 const ANSI_TOKEN_RE = /((?:\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_])+)|([^\x1b]+)/g;

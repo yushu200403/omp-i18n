@@ -16,6 +16,7 @@ import {
 	postProcessChromeRow,
 	postProcessMcpCanvasRow,
 	postProcessToolRow,
+	translateContextText,
 	translateErrorText,
 	translateGlobal,
 	translateTipValue,
@@ -186,7 +187,7 @@ const TEXT_KEYS = new Set<string>([
 	"caption", "subtitle", "sub", "badge", "tooltip", "confirmLabel", "cancelLabel",
 	"okLabel", "defaultLabel", "disabled", "lead", "body", "prompt", "status",
 	"emptyText", "loadingText", "errorText", "searchPlaceholder", "headerTitle",
-	"tabLabel", "sectionTitle", "tip",
+	"tabLabel", "sectionTitle", "tip", "aria",
 ]);
 
 /** Keys whose value may be a short enum/word like "on", "off", "auto", "default". */
@@ -197,7 +198,7 @@ const NESTED_KEYS = new Set<string>([
 	"items", "rows", "sections", "pages", "tabs", "buttons", "options", "controls",
 	"groups", "actions", "choices", "fields", "entries", "columns", "blocks",
 	"control", "term", "line", "meta", "footer", "header", "tip", "spans", "text",
-	"label", "detail", "description", "hint", "empty", "warning", "disabled",
+	"label", "detail", "description", "hint", "empty", "warning", "disabled", "parts", "marks",
 ]);
 
 /** Skip translating raw props of plain `text` / `row` / `col` only when clearly user/assistant content. */
@@ -486,6 +487,67 @@ function decoratePrefsValues(props: Record<string, unknown>): Record<string, unk
 }
 
 /**
+ * Display-only `Proxy` for `/context`'s `ContextViewerModel`.
+ * Translates `rows[].label`, `notes[]`, `summary()`, `modelLabel`, and `category.label`
+ * BEFORE `paintContext()` wraps notes, measures CJK legend columns, or truncates titles.
+ * Uses `Proxy` (not `Object.create`) so `#private` class fields (like `#nativeScroll`)
+ * keep working without `TypeError`. Never mutates the real model or `data.categories` identities.
+ */
+function wrapContextModel(real: object): object {
+	return new Proxy(real, {
+		get(target, prop, _receiver) {
+			if (prop === "rows") {
+				const rows = Reflect.get(target, prop, target);
+				if (Array.isArray(rows)) {
+					return rows.map((row: Record<string, unknown>) => {
+						if (!row || typeof row.label !== "string") return row;
+						const next = translateContextText(row.label);
+						return next === row.label ? row : { ...row, label: next };
+					});
+				}
+				return rows;
+			}
+			if (prop === "notes") {
+				const notes = Reflect.get(target, prop, target);
+				if (Array.isArray(notes)) {
+					return notes.map(n => (typeof n === "string" ? translateContextText(n) : n));
+				}
+				return notes;
+			}
+			if (prop === "modelLabel") {
+				const lbl = Reflect.get(target, prop, target);
+				return typeof lbl === "string" ? translateContextText(lbl) : lbl;
+			}
+			if (prop === "category") {
+				const cat = Reflect.get(target, prop, target) as Record<string, unknown> | undefined;
+				if (cat && typeof cat.label === "string") {
+					const next = translateContextText(cat.label);
+					return next === cat.label ? cat : { ...cat, label: next };
+				}
+				return cat;
+			}
+			if (prop === "summary") {
+				const origSummary = Reflect.get(target, prop, target);
+				if (typeof origSummary === "function") {
+					return () => {
+						const lines = origSummary.call(target);
+						return Array.isArray(lines)
+							? lines.map(l => (typeof l === "string" ? translateContextText(l) : l))
+							: lines;
+					};
+				}
+				return origSummary;
+			}
+			const val = Reflect.get(target, prop, target);
+			return typeof val === "function" ? val.bind(target) : val;
+		},
+		set(target, prop, value, _receiver) {
+			return Reflect.set(target, prop, value, target);
+		},
+	});
+}
+
+/**
  * Lightweight UiNode proxy preserving original prototype and identity for `key()`, handlers, etc.
  * Translates `props()` on demand. For `omp.autocomplete`, also wraps `list` -> `item` children
  * so `paintPopup` reads translated `term.detail` / `detail` / `label`.
@@ -530,6 +592,17 @@ function wrapNode(node: UiNodeLike, kind: string, role: string | undefined): UiN
 					}
 				}
 				return orig;
+			}
+			// `omp.context`: proxy `term.model` so notes/legend/summary/category title translate BEFORE wrapping!
+			if (role === "omp.context") {
+				const rec = orig as Record<string, unknown>;
+				const term = rec.term as Record<string, unknown> | undefined;
+				if (term && term.model && typeof term.model === "object") {
+					return {
+						...rec,
+						term: { ...term, model: wrapContextModel(term.model as object) },
+					};
+				}
 			}
 			// `omp.errorBanner`: translate `term.message` BEFORE `paintErrorBanner` wraps lines!
 			if (role === "omp.errorBanner") {

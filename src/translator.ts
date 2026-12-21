@@ -1886,27 +1886,16 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 			// 0e. Context Viewer (`/context`: `omp.context` / `omp.context.*`)
 			if (isContextScreen) {
 				const ctxLabels: Readonly<Record<string, string>> = {
-					"System Prompt": "系统提示词",
-					"Instruction Files": "指令文件",
-					"Skills": "技能",
-					"Built-in Tools": "内置工具",
-					"Custom Tools": "自定义工具",
-					"User / Developer Messages": "用户 / 开发者消息",
-					"Assistant Messages": "助手消息",
-					"Assistant Thinking": "助手思考",
-					"Tool Calls": "工具调用",
-					"Tool Output": "工具输出",
-					"Auto-Compact Buffer": "自动压缩缓冲",
-					"Autocompact buffer": "自动压缩缓冲",
-					"Free Space": "剩余空间",
-					"Free space": "剩余空间",
-					"Context": "上下文",
-					"no model": "无模型",
+					...CONTEXT_LABEL_MAP,
 					"Category totals split Used by estimated share; the entries inside may not add up to them.":
 						"分类总计按估算占比拆分“已用”总量；内部条目之和可能与其略有差异。",
 					"Snapcompact: inactive (model has no image input)": "快照压缩：未启用（当前模型不支持图像输入）",
 					"Snapcompact (estimated wire savings)": "快照压缩（预估传输节省）",
 					"N/A · Interrupted": "不适用 · 已中断",
+					"[Encrypted thinking]": "[已加密思考]",
+					"[Content unavailable]": "[内容不可用]",
+					"[Arguments unavailable]": "[参数不可用]",
+					"unknown": "未知",
 				};
 				const ctxLead = cur.match(/^([│┃\s]*)/)?.[1] ?? "";
 				const ctxTrail = cur.match(/([\s│]*)$/)?.[1] ?? "";
@@ -1927,11 +1916,6 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					}
 					return ctxLead + zh + ctxTrail;
 				}
-				const ctxReasonMap: Readonly<Record<string, string>> = {
-					"image budget exhausted": "图像预算已耗尽",
-					"nothing to image": "无内容可转图",
-					"frames would not save tokens": "转图不会节省 Token",
-				};
 				const ctxRules: ReadonlyArray<readonly [RegExp, string | ((...args: string[]) => string)]> = [
 					[/\bContext\s*·\s*/g, "上下文 · "],
 					[/\bno model\b(?=\s*─|\s*│|\s*$)/g, "无模型"],
@@ -1943,6 +1927,16 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[/\bAuto-compaction at\s+(<?\d+(?:\.\d+)?%)\s*·\s*([\d,]+)\s+tokens\b/g, "自动压缩阈值 $1 · $2 Token"],
 					[/\bContext usage by category\b/g, "按分类统计的上下文占用"],
 					[/\bCategory totals split Used by estimated share; the entries inside may not add up to them\./g, "分类总计按估算占比拆分“已用”总量；内部条目之和可能与其略有差异。"],
+					[
+						/((?:\d+\s+instruction files?(?:\s+and\s+\d+\s+skills?)?|\d+\s+skills?))\s+stays?\s+in System Prompt:\s*the system prompt changed after it was built\s*\(e\.g\.\s*by an extension hook or SDK callback\)\.?/g,
+						(_m, rawCounts: string) => {
+							const counts = rawCounts
+								.replace(/(\d+)\s+instruction files?/g, "$1 个指令文件")
+								.replace(/(\d+)\s+skills?/g, "$1 个技能")
+								.replace(/\s+and\s+/g, "和 ");
+							return `${counts} 保留在系统提示词中：系统提示词在构建后发生变更（例如被扩展钩子或 SDK 回调修改）。`;
+						},
+					],
 					[/\bSnapcompact: inactive \(model has no image input\)/g, "快照压缩：未启用（当前模型不支持图像输入）"],
 					[/\bSnapcompact \(estimated wire savings\)/g, "快照压缩（预估传输节省）"],
 					[
@@ -1952,7 +1946,7 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					[
 						/^(\s*)System prompt\s*\(([^)]+)\):\s*stays text\s*\(([^)]+)\)/g,
 						(_m, ind: string, scope: string, reason: string) =>
-							`${ind}系统提示词（${scope}）：保持文本（${ctxReasonMap[reason] ?? reason}）`,
+							`${ind}系统提示词（${scope}）：保持文本（${CONTEXT_SNAPCOMPACT_REASONS[reason] ?? reason}）`,
 					],
 					[
 						/^(\s*)Tool results:\s*saves ~([\d,]+)\s*\((\d+\/\d+)\s+imaged,\s*([\d,]+)\s+text\s*→\s*(\d+)\s+frames?\s*≈\s*([\d,]+)\)/g,
@@ -1966,10 +1960,28 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 						/^(\s*)Next request:\s*~([\d,]+)\s+tokens on the wire/g,
 						"$1下次请求：实际传输约 $2 Token",
 					],
+					// `context-view.ts` markers, opaque sizes, placeholders
+					[
+						/\[Shown in ([^:\]]+):\s*([^\]]+)\]/g,
+						(_m, cat: string, src: string) => `[已在${CONTEXT_LABEL_MAP[cat] ?? cat}中展示：${src}]`,
+					],
+					[/\[Encrypted thinking\]/g, "[已加密思考]"],
+					[/\[Content unavailable\]/g, "[内容不可用]"],
+					[/\[Arguments unavailable\]/g, "[参数不可用]"],
+					[/\[provider fallback:\s*([^\s\]]+)\s+to\s+([^\]]+)\]/g, "[提供商回退：$1 → $2]"],
+					[/\[image\s*·\s*([^·\]]+?)\s*·\s*~([\d,]+)\s+bytes\]/g, "[图片 · $1 · 约 $2 字节]"],
+					[/\[audio\s*·\s*([^·\]]+?)\s*·\s*~([\d,]+)\s+bytes\]/g, "[音频 · $1 · 约 $2 字节]"],
+					[/\[video\s*·\s*([^\]]+)\]/g, "[视频 · $1]"],
+					[/\b(signature|data|encrypted_content|encrypted_index)\s*·\s*([\d,]+)\s+chars\b/g, "$1 · $2 字符"],
+					[/^(\s*)Schema unavailable:\s*(.+)$/g, "$1Schema 不可用：$2"],
 					[/^(\s*)System Block\s+(\d+)\s*$/g, "$1系统块 $2"],
 					[/^(\s*)Message\s+(\d+)\s*$/g, "$1消息 $2"],
 					[/^(\s*)Thinking\s+(\d+\/\d+)\s*·\s*message\s+(\d+)/g, "$1思考 $2 · 消息 $3"],
-					[/^(\s*)([a-zA-Z0-9_-]+)\s*·\s*message\s+(\d+)/g, "$1$2 · 消息 $3"],
+					[
+						/^(\s*)([a-zA-Z0-9_-]+)\s*·\s*message\s+(\d+)/g,
+						(_m, ind: string, roleName: string, num: string) =>
+							`${ind}${CONTEXT_ROLE_MAP[roleName] ?? roleName} · 消息 ${num}`,
+					],
 					[/^(\s*\]\s*)N\/A\s*·\s*Interrupted/g, "$1不适用 · 已中断"],
 					[/(\]\s*[\d,]+)\s+tokens?\b/g, "$1 Token"],
 					[/(\·\s*[\d,]+)\s+tokens?\b/g, "$1 Token"],
@@ -2307,6 +2319,109 @@ const WORKING_EXACT_MAP: Readonly<Record<string, string>> = {
 	"Compacting context in the background…": "正在后台压缩上下文…",
 	"Retrying…": "重试中…",
 };
+
+/** Exact `/context` category / built-in labels shared between `wrapContextModel` and `postProcessChromeRow`. */
+const CONTEXT_LABEL_MAP: Readonly<Record<string, string>> = {
+	"System Prompt": "系统提示词",
+	"Instruction Files": "指令文件",
+	"Skills": "技能",
+	"Built-in Tools": "内置工具",
+	"Custom Tools": "自定义工具",
+	"User / Developer Messages": "用户 / 开发者消息",
+	"Assistant Messages": "助手消息",
+	"Assistant Thinking": "助手思考",
+	"Tool Calls": "工具调用",
+	"Tool Output": "工具输出",
+	"Auto-Compact Buffer": "自动压缩缓冲",
+	"Autocompact buffer": "自动压缩缓冲",
+	"Free Space": "剩余空间",
+	"Free space": "剩余空间",
+	"Context": "上下文",
+	"no model": "无模型",
+};
+
+const CONTEXT_ROLE_MAP: Readonly<Record<string, string>> = {
+	user: "用户",
+	developer: "开发者",
+	assistant: "助手",
+	text: "文本",
+	image: "图片",
+	audio: "音频",
+	video: "视频",
+	fallback: "回退",
+	custom: "自定义",
+	toolResult: "工具结果",
+	bashExecution: "Bash 执行",
+	pythonExecution: "Python 执行",
+};
+
+const CONTEXT_SNAPCOMPACT_REASONS: Readonly<Record<string, string>> = {
+	"image budget exhausted": "图像预算已耗尽",
+	"nothing to image": "无内容可转图",
+	"frames would not save tokens": "转图不会节省 Token",
+};
+
+/**
+ * Translate `/context` model strings BEFORE `wrap()` / `legendLine()` / `truncate()` run
+ * (used by `wrapContextModel` Proxy in `hook.ts` so wrapped notes and aligned legend columns
+ * never split English across rows or shift token/share columns).
+ */
+export function translateContextText(input: string): string {
+	if (!enabled || !input) return input;
+	const exact = CONTEXT_LABEL_MAP[input];
+	if (exact !== undefined) return exact;
+
+	if (input === "Category totals split Used by estimated share; the entries inside may not add up to them.") {
+		return "分类总计按估算占比拆分“已用”总量；内部条目之和可能与其略有差异。";
+	}
+	if (input === "Snapcompact: inactive (model has no image input)") {
+		return "快照压缩：未启用（当前模型不支持图像输入）";
+	}
+	if (input === "Snapcompact (estimated wire savings)") {
+		return "快照压缩（预估传输节省）";
+	}
+	if (input === "N/A · Interrupted") return "不适用 · 已中断";
+
+	// `changedPromptNotice()` from `session/context-view.ts`
+	const changedNotice = input.match(
+		/^((?:\d+\s+instruction files?(?:\s+and\s+\d+\s+skills?)?|\d+\s+skills?))\s+stays?\s+in System Prompt:\s*the system prompt changed after it was built\s*\(e\.g\.\s*by an extension hook or SDK callback\)\.?$/,
+	);
+	if (changedNotice) {
+		const counts = changedNotice[1]!
+			.replace(/(\d+)\s+instruction files?/g, "$1 个指令文件")
+			.replace(/(\d+)\s+skills?/g, "$1 个技能")
+			.replace(/\s+and\s+/g, "和 ");
+		return `${counts} 保留在系统提示词中：系统提示词在构建后发生变更（例如被扩展钩子或 SDK 回调修改）。`;
+	}
+
+	// Summary lines (`model.summary()`)
+	let m = input.match(/^Used\s+([\d,]+)\s+of\s+([\d,]+)\s+tokens\s*·\s*(<?\d+(?:\.\d+)?%)$/);
+	if (m) return `已用 ${m[1]} / ${m[2]} Token · ${m[3]}`;
+	m = input.match(/^([\d,]+)\s+left before auto-compaction at\s+(<?\d+(?:\.\d+)?%)$/);
+	if (m) return `距自动压缩（${m[2]}）还剩 ${m[1]}`;
+	m = input.match(/^Past auto-compaction at\s+(<?\d+(?:\.\d+)?%)$/);
+	if (m) return `已超过自动压缩阈值（${m[1]}）`;
+	m = input.match(/^([\d,]+)\s+free$/);
+	if (m) return `剩余 ${m[1]}`;
+
+	// Snapcompact notes (`snapcompactLines()`)
+	m = input.match(
+		/^(\s*)System prompt\s*\(([^)]+)\):\s*saves ~([\d,]+)\s*\(([\d,]+)\s+text\s*→\s*(\d+)\s+frames?\s*≈\s*([\d,]+)\)$/,
+	);
+	if (m) return `${m[1]}系统提示词（${m[2]}）：节省约 ${m[3]}（${m[4]} 文本 → ${m[5]} 帧 ≈ ${m[6]}）`;
+	m = input.match(/^(\s*)System prompt\s*\(([^)]+)\):\s*stays text\s*\(([^)]+)\)$/);
+	if (m) return `${m[1]}系统提示词（${m[2]}）：保持文本（${CONTEXT_SNAPCOMPACT_REASONS[m[3]!] ?? m[3]}）`;
+	m = input.match(
+		/^(\s*)Tool results:\s*saves ~([\d,]+)\s*\((\d+\/\d+)\s+imaged,\s*([\d,]+)\s+text\s*→\s*(\d+)\s+frames?\s*≈\s*([\d,]+)\)$/,
+	);
+	if (m) return `${m[1]}工具结果：节省约 ${m[2]}（已转图 ${m[3]}，${m[4]} 文本 → ${m[5]} 帧 ≈ ${m[6]}）`;
+	m = input.match(/^(\s*)Tool results:\s*none imaged\s*\((\d+)\s+in history\)$/);
+	if (m) return `${m[1]}工具结果：未转图（历史共 ${m[2]} 条）`;
+	m = input.match(/^(\s*)Next request:\s*~([\d,]+)\s+tokens on the wire$/);
+	if (m) return `${m[1]}下次请求：实际传输约 ${m[2]} Token`;
+
+	return input;
+}
 
 /**
  * Translate live `omp.working` status line BEFORE `paintWorking` splits it into

@@ -646,6 +646,7 @@ const TEMPLATE_RULES: readonly TemplateRule[] = [
 	{ re: /^…\s*(\d+)\s+more stages?$/, replace: "… 还有 $1 个阶段" },
 	{ re: /^\+(\d+)\s+earlier$/, replace: "+$1 条更早" },
 	{ re: /^Compacted\s+(\d+)\s+times$/, replace: "已压缩 $1 次" },
+	{ re: /^Compacted\s+from\s+([\d,.kKmM]+)\s+to\s+([\d,.kKmM]+)\s+tokens?$/i, replace: "已压缩：$1 → $2 Token" },
 	{ re: /^Auto-compact at\s+(\d+%)$/, replace: "自动压缩阈值 $1" },
 	{ re: /^Compaction summary starts at\s+(\d+%)$/, replace: "压缩摘要起始阈值 $1" },
 	{ re: /^Session cost\s+(.+)$/, replace: "会话费用 $1" },
@@ -858,8 +859,8 @@ const CHROME_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	[" for default", " 恢复默认"],
 	["to edit all queued messages", "编辑所有排队消息"],
 	["to restore queued message", "恢复排队消息"],
-	["Steering · ", "引导 · "],
-	["After yield · ", "返回结果后 · "],
+	["Steering · ", "立刻引导 · "],
+	["After yield · ", "本轮完成后发送 · "],
 	["Queued · ", "排队中 · "],
 	[" — resume", " — 恢复"],
 	["Esc to cancel", "Esc 取消"],
@@ -1078,7 +1079,7 @@ const CHROME_REGEX_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string | ((...a
 	[/\b(\d+)\s+queued outputs?\b/g, "$1 条排队输出"],
 	[/\b(\d+)\s+queued\b/g, "$1 条待处理"],
 	[/\b(Steering|After yield|Queued)(\s*[·•]\s*\d+)/g, (_m, lbl: string, rest: string) => {
-		const m: Record<string, string> = { Steering: "引导", "After yield": "返回结果后", Queued: "排队中" };
+		const m: Record<string, string> = { Steering: "立刻引导", "After yield": "本轮完成后发送", Queued: "排队中" };
 		return `${ownValue(m, lbl) ?? lbl}${rest}`;
 	}],
 	[/\bto edit all queued messages\b/gi, "编辑所有排队消息"],
@@ -1871,6 +1872,11 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 	const isTodoHud = role === "omp.hud.todo";
 	const isProgressHud = role === "omp.hud.progress" || role === "omp.hud.compaction";
 	const isQueueScreen = role === "omp.queue" || role?.startsWith("omp.queue.");
+	const isCompactionDividerRole =
+		role === "omp.compaction" || role?.startsWith("omp.compaction.") ||
+		role === "omp.divider" || role?.startsWith("omp.divider.") ||
+		role === "omp.handoff" || role?.startsWith("omp.handoff.") ||
+		role === "omp.branch" || role?.startsWith("omp.branch.");
 	const isWelcomeScreen = role === "omp.welcome" || role?.startsWith("omp.welcome.");
 	const isStatusScreen = role === "omp.status" || role?.startsWith("omp.status.");
 	const isJobsSheet = role === "omp.jobs" || role?.startsWith("omp.jobs.");
@@ -1890,6 +1896,9 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		role === "omp.job" || role?.startsWith("omp.job.") ||
 		role === "omp.fleet" || role?.startsWith("omp.fleet.");
 	const plainRow = row.replace(ANSI_RE, "");
+	const isCompactionDividerLine =
+		/^\s*─{2,}.*\b(?:remote-compacted|snap-compacted|soft-compacted|auto-compacted|compacted|handed-off|shaken|compaction summary|branch summary|context compacted|context was compacted)\b.*─{2,}\s*$/i.test(plainRow);
+	const isCompactionDivider = isCompactionDividerRole || isCompactionDividerLine;
 	const isModelKindRow =
 		isModelScreen && (/\b(?:Kind|Roles):/.test(plainRow) || /(?:类型|角色)：/.test(plainRow));
 
@@ -2533,6 +2542,45 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 					changed = true;
 					return `${qe[1]}${qe[2]}${qe[3]}编辑${qe[4]}`;
 				}
+				if (/\bAfter yield\b/.test(cur)) {
+					cur = cur.replace(/\bAfter yield\b/g, "本轮完成后发送");
+					changed = true;
+				}
+				if (/\bSteering\b/.test(cur)) {
+					cur = cur.replace(/\bSteering\b/g, "立刻引导");
+					changed = true;
+				}
+			}
+			// 0g5b. Compaction / handoff / branch horizontal divider lines
+			if (isCompactionDivider) {
+				const compRules: ReadonlyArray<readonly [RegExp, string]> = [
+					[/\bCompacted\s+from\s+([\d,.kKmM]+)\s+to\s+([\d,.kKmM]+)\s+tokens?\b/gi, "已压缩：$1 → $2 Token"],
+					[/\bcontext was compacted\b/gi, "上下文已压缩"],
+					[/\bContext compacted\b/gi, "上下文已压缩"],
+					[/\bCompaction summary in progress\b/gi, "正在生成压缩摘要"],
+					[/\bCompaction summary ready\b/gi, "压缩摘要已就绪"],
+					[/\bCompaction summary\b/gi, "压缩摘要"],
+					[/\bBranch summary\b/gi, "分支摘要"],
+					[/\bremote-compacted\b/gi, "远程压缩"],
+					[/\bsnap-compacted\b/gi, "快照压缩"],
+					[/\bsoft-compacted\b/gi, "软压缩"],
+					[/\bauto-compacted\b/gi, "自动压缩"],
+					[/\bhanded-off\b/gi, "已交接"],
+					[/\bCompacted once\b/gi, "已压缩 1 次"],
+					[/\bCompacted\s+(\d+)\s+times\b/gi, "已压缩 $1 次"],
+					[/\bcompacted\b/gi, "已压缩"],
+					[/\bshaken\b/gi, "已精简"],
+					[/\bHandoff\b/g, "交接"],
+					[/\bto expand\b/gi, "展开"],
+					[/\bto collapse\b/gi, "收起"],
+				];
+				for (const [re, rep] of compRules) {
+					if (re.test(cur)) {
+						cur = cur.replace(re, rep);
+						changed = true;
+					}
+					re.lastIndex = 0;
+				}
 			}
 			// 0g6. Status line (`omp.status.*`): translate standalone status tokens safely
 			if (isStatusScreen) {
@@ -2896,6 +2944,20 @@ export function postProcessChromeRow(row: string, targetWidth?: number, role?: s
 		const delta = origW - outW;
 		if (delta > 0 && /(?:\d[\d,]*|—)\s+(?:<?\d+(?:\.\d+)?%)?\s*│?\s*$/.test(plainRow)) {
 			aligned = out.replace(/(\s{2,})((?:\x1b\[[0-9;?]*[ -/]*[@-~])*\s*(?:[\d,]+|—))/, `$1${hostWidth.spaces(delta)}$2`);
+		}
+	}
+
+	if (isCompactionDividerLine && !BORDER_CHARS_RE.test(plainRow)) {
+		const origW = hostWidth.visibleWidth(row);
+		const outW = hostWidth.visibleWidth(aligned);
+		const delta = origW - outW;
+		if (delta > 0) {
+			aligned = aligned.replace(/(─{2,})((?:\x1b\[[0-9;?]*[ -/]*[@-~])*\s*)$/, `$1${"─".repeat(delta)}$2`);
+		} else if (delta < 0) {
+			aligned = aligned.replace(/(─{2,})((?:\x1b\[[0-9;?]*[ -/]*[@-~])*\s*)$/, (_m, dashes: string, tail: string) => {
+				const keep = Math.max(2, dashes.length + delta);
+				return `${"─".repeat(keep)}${tail}`;
+			});
 		}
 	}
 

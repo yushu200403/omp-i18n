@@ -473,5 +473,15 @@
   "No matching mentions": "没有匹配的引用",
   "Open chat": "打开对话",
   "Show this tangent": "展开此支线",
-  "to see running agents": "查看运行中的智能体"
+  "to see running agents": "查看运行中的智能体",
+  "Context compacted": "上下文已压缩",
+  "Compacted": "已压缩",
+  "Auto-compacted": "自动压缩",
+  "Compaction summary": "压缩摘要",
+  "remote-compacted": "远程压缩",
+  "snap-compacted": "快照压缩",
+  "soft-compacted": "软压缩",
+  "handed-off": "已交接",
+  "shaken": "已精简",
+  "Handoff": "交接"
 }

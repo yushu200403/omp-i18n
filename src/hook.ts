@@ -94,7 +94,7 @@ const SKIP_ROLE_PREFIXES = [
 	"omp.approval.shell", "omp.approval.cmd", "omp.approval.ps1", "omp.tool.spotlight", "omp.tool.code",
 ];
 const CHROME_POSTPASS_KINDS: Readonly<Record<string, true>> = {
-	prefs: true, picker: true, menu: true, toast: true, tabs: true, buttons: true,
+	prefs: true, picker: true, menu: true, toast: true, tabs: true, buttons: true, rule: true,
 };
 const CHROME_POSTPASS_ROLES = [
 	"omp.welcome", "omp.overlay", "omp.prefs", "omp.picker", "omp.model-hub", "omp.model-picker",
@@ -467,7 +467,7 @@ function translateObject(
 			next = translateGlobal(original, false);
 		} else if (key === "meta" && typeof original === "string") {
 			next = translateGlobal(original, false);
-		} else if (key === "text" && (kind === "text" || kind === "button" || kind === "badge" || kind === "tabs" || kind === "toast" || kind === "status" || kind === "menu" || kind === "section" || kind === "card" || role === "omp.welcome" || role === "omp.welcome.tip-text")) {
+		} else if (key === "text" && (kind === "text" || kind === "button" || kind === "badge" || kind === "tabs" || kind === "toast" || kind === "status" || kind === "menu" || kind === "section" || kind === "card" || kind === "rule" || role === "omp.welcome" || role === "omp.welcome.tip-text")) {
 			next = role === "omp.welcome.tip-text" ? translateTipValue(original) : translateDisplay(original, kind === "tabs" || kind === "badge");
 		} else if (Object.hasOwn(TEXT_KEYS, key)) {
 			next = translateField(key, original, role, kind, depth, seen);

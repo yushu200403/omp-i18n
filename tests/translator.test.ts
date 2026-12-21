@@ -205,6 +205,20 @@ describe("词典事务与提示结构", () => {
 		expect(postProcessToolRow("╭─ Read: /tmp/example ──────╮", 100)).not.toContain("Read:");
 		expect(translateWorkingMessage("Compacting context in the background")).toBe("正在后台压缩上下文");
 		expect(translateTipValue("You can /btw to ask a side question")).toBe("可以用 /btw 发起旁路提问");
+		expect(translateGlobal("After yield")).toBe("本轮完成后发送");
+		expect(translateGlobal("Steering")).toBe("立刻引导");
+		expect(postProcessChromeRow("After yield · 2", 80, "omp.queue")).toBe("本轮完成后发送 · 2");
+		expect(postProcessChromeRow("Steering · 1", 80, "omp.queue")).toBe("立刻引导 · 1");
+		const compactedRow = "─── ⟳ remote-compacted · 188K→163K · ctrl+o to expand ───";
+		const compactedOut = postProcessChromeRow(compactedRow, 80, "omp.compaction");
+		expect(compactedOut).toContain("远程压缩");
+		expect(compactedOut).toContain("展开");
+		expect(width(compactedOut)).toBe(width(compactedRow));
+		const plainCompacted = "─── compacted · ctrl+o ───";
+		const plainCompactedOut = postProcessChromeRow(plainCompacted, 80);
+		expect(plainCompactedOut).toContain("已压缩");
+		expect(width(plainCompactedOut)).toBe(width(plainCompacted));
+		expect(postProcessChromeRow("─── Compacted from 120,000 to 45,000 tokens ───", 80, "omp.divider")).toContain("已压缩：120,000 → 45,000 Token");
 	});
 
 	test("覆盖词典缺失动态键位占位符时保留旧状态", () => {

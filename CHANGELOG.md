@@ -2,6 +2,19 @@
 
 本文件从 `v0.6.0` 开始记录版本变更。更早版本请参见仓库标签和提交历史。
 
+## [0.6.3] - 2026-12-21
+
+兼容性基准：oh-my-pi `v19.8.4`。本插件不修改宿主二进制。
+
+### 改进
+
+- 将 `/queue` 提示词上方的 `After yield` 译文调整为“本轮完成后发送”，`Steering` 译文调整为“立刻引导”，并同步更新带计数前缀与 `omp.queue` 兜底规则。
+- 补齐上下文压缩、交接与分支横线分隔提示汉化（支持 `rule` 前置 `text` 翻译与后处理、`remote-compacted`/`snap-compacted`/`soft-compacted`/`auto-compacted`/`compacted`/`handed-off`/`shaken`/`Compacted from X to Y tokens`/`to expand`/`to collapse` 等），并自动对齐末尾 `─` 横线总宽。
+
+### 已知限制
+
+- 因本机无上游完整源码快照，压缩横线规则基于上游公开格式覆盖；如遇不同措辞可按原文补充。部分界面仍使用混排后处理，验证基于词典门禁与离线回归测试。
+
 ## [0.6.2] - 2026-12-21
 
 兼容性基准：oh-my-pi `v19.8.4`。本插件不修改宿主二进制。
@@ -80,6 +93,7 @@
 - 保留现有混排汉化覆盖，不将尚未获得独立显示接口的路径静默退回英文。彻底消除剩余歧义需要宿主提供标签格式化、语言表或结构化来源信息；需要绝对原文显示时可执行 `/zh off`。
 - Windows 真实 TUI 已验证状态命令、开关与设置页；请求状态由定向回归验证，未发送真实模型请求。离线安装测试不代表真实网络安装或 macOS 实机验证。
 
+[0.6.3]: https://github.com/yushu200403/omp-i18n/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/yushu200403/omp-i18n/compare/v0.6.0...v0.6.2
 [0.6.1]: https://github.com/yushu200403/omp-i18n/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/yushu200403/omp-i18n/compare/v0.5.1...v0.6.0
